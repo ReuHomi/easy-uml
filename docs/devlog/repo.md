@@ -1,6 +1,6 @@
 # devlog: repo
 
-형식은 .claude/skills/devlog-writer/SKILL.md를 따른다.
+형식은 .agents/skills/devlog-writer/SKILL.md를 따른다.
 
 ## 2026-09-30 팀 규칙, 맥락, 기록 파일 추가
 
@@ -15,3 +15,15 @@
 
 ### 결정
 - UMLet 원본 파일은 수정하지 않음. 문서와 설정 파일만 추가
+
+## 2026-09-30 에이전트 스킬 위치 이동
+
+- 브랜치: `chore/repo/agent-skills` / 작성: ReuHomi / 기록: 17:48
+
+### 변경
+- `.claude/skills/devlog-writer/SKILL.md` → `.agents/skills/devlog-writer/SKILL.md`: 이동, 내용 변경 없음
+- `docs/devlog/*.md`: 형식 참조 경로를 새 위치로 수정
+- `AGENTS.md`: 스킬 위치 한 줄 추가
+
+### 결정
+- `.claude/` 대신 `.agents/skills/` 사용. Claude 외 에이전트(Codex 등)도 인식하는 경로
