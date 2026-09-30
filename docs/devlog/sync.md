@@ -1,3 +1,3 @@
 # devlog: sync
 
-형식은 .claude/skills/devlog-writer/SKILL.md를 따른다.
+형식은 .agents/skills/devlog-writer/SKILL.md를 따른다.
