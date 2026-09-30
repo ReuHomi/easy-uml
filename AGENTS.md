@@ -9,7 +9,7 @@
 - 범위: 클래스·시퀀스 다이어그램. 출력은 PNG·JPG. 오프라인 동작. 최우선 기능은 노드를 옮기면 연결선이 붙어서 따라오는 것.
 - 기반: UMLet(GPL-3.0) 전체 이력을 가져온 저장소. 원본 코드는 `com.baselet` 패키지(Java, Maven).
 - 우리 코드: Java는 `com.easyuml.<영역>` 패키지, Mermaid 연결부는 `mermaid-bridge/`(Node).
-- 문서: 설계 기준은 `docs/ARCHITECTURE.md`, 영역 간 약속은 `docs/contracts/`, 개발 기록은 `docs/devlog/<영역>.md`.
+- 문서: 설계 기준은 `docs/ARCHITECTURE.md`, 영역 간 약속은 `docs/contracts/`, 개발 기록은 `docs/devlog/<영역>.md`. 에이전트 스킬은 `.agents/skills/`에 둔다.
 
 ## 2. 영역과 수정 가능한 경로
 
