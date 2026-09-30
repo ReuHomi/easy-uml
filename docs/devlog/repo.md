@@ -1,0 +1,17 @@
+# devlog: repo
+
+형식은 .claude/skills/devlog-writer/SKILL.md를 따른다.
+
+## 2026-09-30 팀 규칙, 맥락, 기록 파일 추가
+
+- 브랜치: `chore/repo/bootstrap` / 작성: ReuHomi / 기록: 17:34
+
+### 변경
+- `AGENTS.md`, `CLAUDE.md`: 팀 규칙과 맥락 추가. CLAUDE.md는 `@AGENTS.md` 한 줄
+- `.claude/skills/devlog-writer/SKILL.md`: 기록 스킬 추가
+- `docs/ARCHITECTURE.md`, `docs/contracts/README.md`: 설계 기준 문서와 약속 목록 추가
+- `docs/devlog/`: 영역별 6개 파일 추가
+- `.github/pull_request_template.md`: PR 템플릿 추가
+
+### 결정
+- UMLet 원본 파일은 수정하지 않음. 문서와 설정 파일만 추가
