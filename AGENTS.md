@@ -76,3 +76,8 @@
  * Contract: docs/contracts/model-json.md
  */
 ```
+
+하지 않는다
+- 코드가 이미 보여 주는 동작을 주석으로 반복하기
+- 전체 설계를 헤더에 쓰기. 설계는 `docs/ARCHITECTURE.md`, 영역 간 약속은 `docs/contracts/`가 맡는다.
+- 정의가 분명하지 않은 일반 함수에 수식 쓰기. 그런 함수는 1~3만 지킨다.
