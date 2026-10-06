@@ -1,0 +1,84 @@
+--- a/mermaid-bridge/grammar/patched/classDiagram.jison
++++ b/mermaid-bridge/grammar/patched/classDiagram.jison
+@@ -258,18 +258,18 @@
+     ;
+ 
+ statement
+-    : relationStatement       { yy.addRelation($1); }
+-    | relationStatement LABEL { $1.title =  yy.cleanupLabel($2); yy.addRelation($1);        }
+-    | namespaceStatement
+-    | classStatement
++    : relationStatement       { yy.loc && yy.loc('relation',$1,@$); yy.addRelation($1); }
++    | relationStatement LABEL { $1.title =  yy.cleanupLabel($2); yy.loc && yy.loc('relation',$1,@$); yy.addRelation($1);        }
++    | namespaceStatement  { yy.loc && yy.loc('namespace',$1,@$); }
++    | classStatement      { yy.loc && yy.loc('class',$1,@$); }
+     | memberStatement
+     | annotationStatement
+-    | clickStatement
++    | clickStatement      { yy.loc && yy.loc('click',$1,@$); }
+     | styleStatement
+     | cssClassStatement
+-    | noteStatement
++    | noteStatement       { yy.loc && yy.loc('note',$1,@$); }
+     | classDefStatement
+-    | direction
++    | direction           { yy.loc && yy.loc('direction',$1,@$); }
+     | acc_title acc_title_value  { $$=$2.trim();yy.setAccTitle($$); }
+     | acc_descr acc_descr_value  { $$=$2.trim();yy.setAccDescription($$); }
+     | acc_descr_multiline_value  { $$=$1.trim();yy.setAccDescription($$); }
+@@ -309,8 +309,8 @@
+     ;
+ 
+ classIdentifier
+-    : CLASS className                                    {$$=$2; yy.addClass($2);}
+-    | CLASS className classLabel                         {$$=$2; yy.addClass($2);yy.setClassLabel($2, $3);}
++    : CLASS className                                    {$$=$2; yy.addClass($2); yy.loc && yy.loc('class-head',$2,@$);}
++    | CLASS className classLabel                         {$$=$2; yy.addClass($2);yy.setClassLabel($2, $3); yy.loc && yy.loc('class-head',$2,@$);}
+     ;
+ 
+ 
+@@ -321,17 +321,17 @@
+     ;
+ 
+ annotationStatement
+-    : ANNOTATION_START alphaNumToken ANNOTATION_END className  { yy.addAnnotation($4,$2); }
++    : ANNOTATION_START alphaNumToken ANNOTATION_END className  { yy.addAnnotation($4,$2); yy.loc && yy.loc('annotation',$4,@$); }
+     ;
+ 
+ members
+-    : MEMBER { $$ = [$1]; }
+-    | MEMBER members { $2.push($1);$$=$2;}
++    : MEMBER { $$ = [$1]; yy.loc && yy.loc('member',$1,@1); }
++    | MEMBER members { $2.push($1);$$=$2; yy.loc && yy.loc('member',$1,@1);}
+     ;
+ 
+ memberStatement
+     : className {/*console.log('Rel found',$1);*/}
+-    | className LABEL {yy.addMember($1,yy.cleanupLabel($2));}
++    | className LABEL {yy.addMember($1,yy.cleanupLabel($2)); yy.loc && yy.loc('member-line',$1,@$);}
+     | MEMBER {/*console.warn('Member',$1);*/}
+     | SEPARATOR {/*console.log('sep found',$1);*/}
+     ;
+@@ -349,7 +349,7 @@
+     ;
+ 
+ classDefStatement
+-    : CLASSDEF classList stylesOpt {$$ = $CLASSDEF;yy.defineClass($classList,$stylesOpt);}
++    : CLASSDEF classList stylesOpt {$$ = $CLASSDEF;yy.defineClass($classList,$stylesOpt); yy.loc && yy.loc('classDef',$classList,@$);}
+     ;
+ 
+ classList
+@@ -406,11 +406,11 @@
+     ;
+ 
+ styleStatement
+-    :STYLE ALPHA stylesOpt                              {$$ = $STYLE;yy.setCssStyle($2,$stylesOpt);}
++    :STYLE ALPHA stylesOpt                              {$$ = $STYLE;yy.setCssStyle($2,$stylesOpt); yy.loc && yy.loc('style',$2,@$);}
+     ;
+ 
+ cssClassStatement
+-    : CSSCLASS STR ALPHA                            {yy.setCssClass($2, $3);}
++    : CSSCLASS STR ALPHA                            {yy.setCssClass($2, $3); yy.loc && yy.loc('cssClass',$2,@$);}
+     ;
+ 
+ stylesOpt

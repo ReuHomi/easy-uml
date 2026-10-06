@@ -1,0 +1,4 @@
+*.jison text eol=lf
+*.diff text eol=lf
+*.md text eol=lf
+test/fixtures/** text eol=lf

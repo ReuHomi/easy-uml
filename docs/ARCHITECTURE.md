@@ -1,6 +1,6 @@
 # easy-uml 아키텍처
 
-> 최초 작성: 2026-09-30 / 최종 갱신: 2026-09-30
+> 최초 작성: 2026-09-30 / 최종 갱신: 2026-10-05
 
 ## 1. 개요
 
@@ -16,7 +16,12 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 ## 3. 영역별 구조
 
 ### parser
-미작성
+- 위치: `mermaid-bridge/` (Node, ESM). 사용법은 `mermaid-bridge/README.md`
+- `grammar/upstream/`: Mermaid 12.0.0 원본 문법(classDiagram, sequenceDiagram.jison). 수정 금지
+- `grammar/patched/`, `grammar/patches/`: 동작 코드에 `yy.loc && yy.loc(...)`만 더한 수정본과 차이 파일
+- `scripts/build-grammar.mjs`: 수정본을 `dist/classParser.cjs`, `dist/sequenceParser.cjs`로 컴파일. `dist/`는 커밋 안 함
+- `scripts/check-patch.mjs`: 원본 + 차이 파일 = 수정본 확인
+- 외부 연결: 공식 ClassDB·SequenceDB(npm mermaid 12.0.0)를 파서의 `yy`로 사용. 날것 위치는 줄 1부터, 칸 0부터
 
 ### class
 미작성
@@ -44,6 +49,9 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 | 이름 | 버전 | 쓰는 영역 | 이유 |
 | --- | --- | --- | --- |
 | UMLet (upstream) | master, 가져온 시점의 마지막 커밋 | 전체 | 기반 코드 |
+| mermaid (npm) | 12.0.0 | parser | 공식 ClassDB·SequenceDB 재사용. 수정본 문법과 짝이라 고정 |
+| jsdom (npm) | 30.1.1 | parser | 공식 클래스 해석 코드의 브라우저 기능을 Node에서 흉내 |
+| jison (npm, dev) | 0.4.18 | parser | 수정본 문법 컴파일. Mermaid 빌드와 같은 버전 |
 
 ## 6. 현황
 
@@ -52,8 +60,8 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 | UMLet 원본 가져오기 | repo | 완료 | 파일 수정 없음 |
 | 웹·VS Code·Eclipse 모듈 제거 | app | 미구현 | 팀 합의 완료 |
 | 코드창 + 캔버스 화면 | app | 미구현 | |
-| Mermaid 클래스 문법 위치 출력 | parser | 미구현 | 실험으로 가능성 확인 |
-| Mermaid 시퀀스 문법 위치 출력 | parser | 미구현 | 미실험 |
+| Mermaid 클래스 문법 위치 출력 | parser | 구현 중 | 문법 수정·공식 비교 38/38. 전처리·모델 JSON 남음 |
+| Mermaid 시퀀스 문법 위치 출력 | parser | 구현 중 | 문법 수정·공식 비교 38/38. 전처리·모델 JSON 남음 |
 | 모델 → 클래스 상자·연결선 | class | 미구현 | |
 | 모델 → 시퀀스 요소 | sequence | 미구현 | 표현 방식 미정 |
 | 캔버스 편집 → 코드 반영 | sync | 미구현 | 구조 편집 범위 미정 |

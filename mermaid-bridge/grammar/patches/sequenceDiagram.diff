@@ -1,0 +1,47 @@
+--- a/mermaid-bridge/grammar/patched/sequenceDiagram.jison
++++ b/mermaid-bridge/grammar/patched/sequenceDiagram.jison
+@@ -145,8 +145,8 @@
+ 	;
+ 
+ line
+-	: SPACE statement { $$ = $2 }
+-	| statement { $$ = $1 }
++	: SPACE statement { $$ = $2; yy.loc && yy.loc($$,@2); }
++	| statement { $$ = $1; yy.loc && yy.loc($$,@1); }
+ 	| NEWLINE { $$=[]; }
+ 	| INVALID { $$=[]; }
+ 	;
+@@ -157,8 +157,8 @@
+ 	;
+ 
+ box_line
+-	: SPACE participant_statement { $$ = $2 }
+-	| participant_statement { $$ = $1 }
++	: SPACE participant_statement { $$ = $2; yy.loc && yy.loc($$,@2); }
++	| participant_statement { $$ = $1; yy.loc && yy.loc($$,@1); }
+ 	| NEWLINE { $$=[]; }
+ 	;
+ 
+@@ -245,19 +245,19 @@
+ option_sections
+ 	: document
+ 	| document option restOfLine option_sections
+-	{ $$ = $1.concat([{type: 'option', optionText:yy.parseMessage($3), signalType: yy.LINETYPE.CRITICAL_OPTION}, $4]); }
++	{ $$ = $1.concat([{type: 'option', optionText:yy.parseMessage($3), signalType: yy.LINETYPE.CRITICAL_OPTION, loc:@2}, $4]); }
+ 	;
+ 
+ par_sections
+ 	: document
+ 	| document and restOfLine par_sections
+-	{ $$ = $1.concat([{type: 'and', parText:yy.parseMessage($3), signalType: yy.LINETYPE.PAR_AND}, $4]); }
++	{ $$ = $1.concat([{type: 'and', parText:yy.parseMessage($3), signalType: yy.LINETYPE.PAR_AND, loc:@2}, $4]); }
+ 	;
+ 
+ else_sections
+ 	: document
+ 	| document else restOfLine else_sections
+-	{ $$ = $1.concat([{type: 'else', altText:yy.parseMessage($3), signalType: yy.LINETYPE.ALT_ELSE}, $4]); }
++	{ $$ = $1.concat([{type: 'else', altText:yy.parseMessage($3), signalType: yy.LINETYPE.ALT_ELSE, loc:@2}, $4]); }
+ 	;
+ 
+ participant_statement
