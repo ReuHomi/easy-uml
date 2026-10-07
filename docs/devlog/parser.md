@@ -22,3 +22,23 @@
 ### 남은 일
 - 위치 보존 전처리, DB 연결, 위치 정리, 모델 JSON 변환
 - npm audit high 9건 보류. 배포 묶음(PR 5) 전에 재점검
+
+## 2026-10-07 모델 JSON 약속 초안과 예시
+
+- 브랜치: `docs/parser/model-json-contract` / 작성: MeatYogurtSoup / 기록: 07:13
+
+### 변경
+- `docs/contracts/model-json.md`: 모델 JSON 약속 초안(schema 1). 입력 조건, 원문 위치, 클래스·시퀀스 형식, 주석, 미지원 기능, ID 원칙, 오류 형식
+- `docs/contracts/examples/`: 예시 9쌍(`.mmd` 원문, `.json` 기대 결과). 클래스 5, 시퀀스 2, 오류 2
+- `docs/contracts/examples/.gitattributes`: 예시 파일 LF 고정. offset이 `\n` 기준이기 때문
+
+### 결정
+- 원문 위치는 줄 1부터, 칸 0부터, 끝 미포함, UTF-16 글자 순번. 캔버스 좌표와 이름으로 구분(PR #4 리뷰 반영)
+- 파서는 영구 ID를 만들지 않음. 위치는 해석 1회 동안만 유효
+
+### 문제
+- 예시 05(namespace 안 클래스) 문장 위치는 문법 수정 PR에 의존 → 이 PR은 리뷰 반영 PR 다음에 병합
+
+### 남은 일
+- class, sequence, sync 담당 승인
+- 진짜 브리지 구현(다음 parser PR). 예시 9쌍을 테스트 정답으로 사용, 위치 자동 검사 포함
