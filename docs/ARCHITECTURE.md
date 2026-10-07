@@ -1,6 +1,6 @@
 # easy-uml 아키텍처
 
-> 최초 작성: 2026-09-30 / 최종 갱신: 2026-10-05
+> 최초 작성: 2026-09-30 / 최종 갱신: 2026-10-07
 
 ## 1. 개요
 
@@ -33,7 +33,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 미작성
 
 ### app
-미작성
+루트 `pom.xml`은 `umlet-elements`, `umlet-res`, `umlet-swing`, `umlet-standalone`만 빌드한다. `MainStandalone`은 설정을 읽은 뒤 GUI 테마가 비어 있으면 초기화한다. 웹·VS Code·Eclipse 소스 디렉터리는 아직 보존한다.
 
 ## 4. 약속 목록
 
@@ -58,7 +58,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 | 기능 | 영역 | 상태 | 비고 |
 | --- | --- | --- | --- |
 | UMLet 원본 가져오기 | repo | 완료 | 파일 수정 없음 |
-| 웹·VS Code·Eclipse 모듈 제거 | app | 미구현 | 팀 합의 완료 |
+| 웹·VS Code·Eclipse 모듈 제거 | app | 구현 중 | Maven reactor에서 제외, 소스 디렉터리 보존 |
 | 코드창 + 캔버스 화면 | app | 미구현 | |
 | Mermaid 클래스 문법 위치 출력 | parser | 구현 중 | 문법 수정·공식 비교 38/38. 전처리·모델 JSON 남음 |
 | Mermaid 시퀀스 문법 위치 출력 | parser | 구현 중 | 문법 수정·공식 비교 38/38. 전처리·모델 JSON 남음 |
