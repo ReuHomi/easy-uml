@@ -1,6 +1,6 @@
 # easy-uml 아키텍처
 
-> 최초 작성: 2026-09-30 / 최종 갱신: 2026-10-05
+> 최초 작성: 2026-09-30 / 최종 갱신: 2026-10-07
 
 ## 1. 개요
 
@@ -18,9 +18,9 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 ### parser
 - 위치: `mermaid-bridge/` (Node, ESM). 사용법은 `mermaid-bridge/README.md`
 - `grammar/upstream/`: Mermaid 12.0.0 원본 문법(classDiagram, sequenceDiagram.jison). 수정 금지
-- `grammar/patched/`, `grammar/patches/`: 동작 코드에 `yy.loc && yy.loc(...)`만 더한 수정본과 차이 파일
+- `grammar/patched/`, `grammar/patches/`: 동작 코드에 `yy.loc && yy.loc(...)`만 더한 수정본과 차이 파일. namespace 안 클래스도 `class` 위치를 보냄
 - `scripts/build-grammar.mjs`: 수정본을 `dist/classParser.cjs`, `dist/sequenceParser.cjs`로 컴파일. `dist/`는 커밋 안 함
-- `scripts/check-patch.mjs`: 원본 + 차이 파일 = 수정본 확인
+- `scripts/check-patch.mjs`: 원본 + 차이 파일 = 수정본 확인. 결과 OK / MISMATCH / ERROR, 종료 코드 0/1/2
 - 외부 연결: 공식 ClassDB·SequenceDB(npm mermaid 12.0.0)를 파서의 `yy`로 사용. 날것 위치는 줄 1부터, 칸 0부터
 
 ### class
