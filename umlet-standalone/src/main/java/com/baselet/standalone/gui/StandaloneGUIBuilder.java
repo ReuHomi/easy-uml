@@ -33,6 +33,7 @@ import com.baselet.gui.filedrop.FileDrop;
 import com.baselet.gui.filedrop.FileDropListener;
 import com.baselet.gui.listener.GUIListener;
 import com.baselet.gui.listener.UmletWindowFocusListener;
+import com.easyuml.app.CodeEditorPanel;
 
 public class StandaloneGUIBuilder extends BaseGUIBuilder {
 
@@ -81,9 +82,11 @@ public class StandaloneGUIBuilder extends BaseGUIBuilder {
 		mainFrame.setJMenuBar(menuBuilder.createMenu(createSearchPanel(), createZoomPanel(), createMailButton()));
 
 		JPanel diagramTabPanel = createDiagramTabPanel();
-		int mainDividerLoc = Math.min(mainFrame.getSize().width - Constants.MIN_MAIN_SPLITPANEL_SIZE, Config.getInstance().getMain_split_position());
+		final int codePaneWidth = 300;
+		int mainDividerLoc = Math.min(mainFrame.getSize().width - codePaneWidth - 220, Config.getInstance().getMain_split_position());
+		mainDividerLoc = Math.max(Constants.MIN_MAIN_SPLITPANEL_SIZE, mainDividerLoc);
 		JSplitPane baseSplitPane = initBase(diagramTabPanel, mainDividerLoc);
-		mainFrame.add(baseSplitPane);
+		mainFrame.add(CodeEditorPanel.besideCanvas(baseSplitPane, codePaneWidth));
 
 		ToolTipManager.sharedInstance().setInitialDelay(100);
 		mainFrame.setVisible(true);
