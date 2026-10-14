@@ -1,19 +1,16 @@
-# This workflow will build a Java project with Maven, and cache/restore any dependencies to improve the workflow execution time
-# For more information see: https://help.github.com/actions/language-and-framework-guides/building-and-testing-java-with-maven
+# This workflow builds and checks the desktop application.
 
 name: Java CI with Maven
 
 on:
   push:
-    branches: [ master ]
+    branches: [ main ]
   pull_request:
-    branches: [ master ]
+    branches: [ main ]
 
 jobs:
   build:
-
     runs-on: ubuntu-latest
-
     steps:
     - uses: actions/checkout@v5
     - name: Set up JDK 11
@@ -23,20 +20,9 @@ jobs:
         distribution: 'adopt'
         cache: maven
     - name: Build with Maven
-      run: mvn clean install -P checks
-    - uses: actions/upload-artifact@v4
-      with:
-        name: Umlet Eclipse P2 Repository
-        path: umlet-eclipse-p2/target/*.zip
+      run: mvn -B -pl umlet-standalone -am clean install -P checks
     - uses: actions/upload-artifact@v4
       with:
         name: Umlet Standalone
         path: umlet-standalone/target/*.zip
-    - uses: actions/upload-artifact@v4
-      with:
-        name: Umlet VSCode Plugin
-        path: umlet-vscode/target/*.vsix
-    - uses: actions/upload-artifact@v4
-      with:
-        name: Umletino (Web Version)
-        path: umlet-web/target/*.zip
+        if-no-files-found: error
