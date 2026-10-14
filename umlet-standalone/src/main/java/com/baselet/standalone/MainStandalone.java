@@ -158,6 +158,10 @@ public class MainStandalone {
 		readBuildInfoAndInitVersion(runtime);
 		initHomeProgramPath();
 		ConfigHandler.loadConfig();
+		// Empty config returns before initializing a theme; preserve configured scaling on later launches.
+		if (runtime != RuntimeType.BATCH && Config.getInstance().getUiManager() == null) {
+			Config.getInstance().initUiManager();
+		}
 	}
 
 	private static void startStandalone(String filenameToOpen) {
