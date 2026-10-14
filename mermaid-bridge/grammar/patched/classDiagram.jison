@@ -286,9 +286,9 @@ namespaceIdentifier
     ;
 
 classStatements
-    : classStatement                            {$$=[[$1], []]}
-    | classStatement NEWLINE                    {$$=[[$1], []]}
-    | classStatement NEWLINE classStatements    {$3[0].unshift($1); $$=$3}
+    : classStatement                            {yy.loc && yy.loc('class',$1,@1); $$=[[$1], []]}
+    | classStatement NEWLINE                    {yy.loc && yy.loc('class',$1,@1); $$=[[$1], []]}
+    | classStatement NEWLINE classStatements    {yy.loc && yy.loc('class',$1,@1); $3[0].unshift($1); $$=$3}
     | noteStatement                             {$$=[[], [$1]]}
     | noteStatement NEWLINE                     {$$=[[], [$1]]}
     | noteStatement NEWLINE classStatements     {$3[1].unshift($1); $$=$3}
