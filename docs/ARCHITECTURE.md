@@ -40,6 +40,8 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 
 `.github/workflows/maven.yml`은 main의 push와 PR에서 Java 11로 데스크톱 모듈을 빌드·검사한다. `-pl umlet-standalone -am`으로 필요한 모듈을 선택하며, standalone ZIP만 업로드하고 파일이 없으면 실패 처리한다.
 
+`umlet-standalone/pom.xml`은 Gson 2.14.0을 제공한다. parser·class·sequence·sync 코드는 같은 모듈에서 JSON 읽기에 사용할 수 있다. 기존 assembly 설정이 Gson JAR을 `Umlet/lib`에 포함하고 manifest의 classpath에도 기록한다. 파서 호출과 모델 변환은 별도 구현 대상이다.
+
 ## 4. 약속 목록
 
 | 약속 | 파일 | 정하는 영역 | 쓰는 영역 | 상태 |
@@ -57,6 +59,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 | mermaid (npm) | 12.0.0 | parser | 공식 ClassDB·SequenceDB 재사용. 수정본 문법과 짝이라 고정 |
 | jsdom (npm) | 30.1.1 | parser | 공식 클래스 해석 코드의 브라우저 기능을 Node에서 흉내 |
 | jison (npm, dev) | 0.4.18 | parser | 수정본 문법 컴파일. Mermaid 빌드와 같은 버전 |
+| Gson (Maven) | 2.14.0 | app, parser, class, sequence, sync | Java 8 호환 JSON 읽기·쓰기, umlet-standalone에서 제공 |
 
 ## 6. 현황
 
