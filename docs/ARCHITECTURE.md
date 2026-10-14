@@ -21,29 +21,6 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - `grammar/patched/`, `grammar/patches/`: 동작 코드에 `yy.loc && yy.loc(...)`만 더한 수정본과 차이 파일
 - `scripts/build-grammar.mjs`: 수정본을 `dist/classParser.cjs`, `dist/sequenceParser.cjs`로 컴파일. `dist/`는 커밋 안 함
 - `scripts/check-patch.mjs`: 원본 + 차이 파일 = 수정본 확인
-# easy-uml 아키텍처
-
-> 최초 작성: 2026-09-30 / 최종 갱신: 2026-10-14
-
-## 1. 개요
-
-Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥락은 `AGENTS.md` 참고.
-
-## 2. 전체 흐름
-
-```
-코드창(app) → parser → 모델 JSON(+위치) → class / sequence → UMLet 요소 → 캔버스(app)
-캔버스 편집 → sync → 코드창(주석·코드 갱신)
-```
-
-## 3. 영역별 구조
-
-### parser
-- 위치: `mermaid-bridge/` (Node, ESM). 사용법은 `mermaid-bridge/README.md`
-- `grammar/upstream/`: Mermaid 12.0.0 원본 문법(classDiagram, sequenceDiagram.jison). 수정 금지
-- `grammar/patched/`, `grammar/patches/`: 동작 코드에 `yy.loc && yy.loc(...)`만 더한 수정본과 차이 파일
-- `scripts/build-grammar.mjs`: 수정본을 `dist/classParser.cjs`, `dist/sequenceParser.cjs`로 컴파일. `dist/`는 커밋 안 함
-- `scripts/check-patch.mjs`: 원본 + 차이 파일 = 수정본 확인
 - 외부 연결: 공식 ClassDB·SequenceDB(npm mermaid 12.0.0)를 파서의 `yy`로 사용. 날것 위치는 줄 1부터, 칸 0부터
 
 ### class
@@ -93,6 +70,4 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 | 모델 → 시퀀스 요소 | sequence | 미구현 | 표현 방식 미정 |
 | 캔버스 편집 → 코드 반영 | sync | 미구현 | 구조 편집 범위 미정 |
 | 저장·불러오기 | app | 미구현 | 저장 형식 미정 |
-| PNG·JPG 내보내기 | app | 미구현 | UMLet 기능 재사용 |
-
 | PNG·JPG 내보내기 | app | 미구현 | UMLet 기능 재사용 |
