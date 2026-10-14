@@ -1,6 +1,6 @@
 # easy-uml 아키텍처
 
-> 최초 작성: 2026-09-30 / 최종 갱신: 2026-10-07
+> 최초 작성: 2026-09-30 / 최종 갱신: 2026-10-14
 
 ## 1. 개요
 
@@ -34,6 +34,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 
 ### app
 `umlet-standalone`의 `StandaloneGUIBuilder`가 `CodeEditorPanel`과 기존 UMLet 캔버스·팔레트를 좌우로 배치한다. `CodeEditorPanel`은 Mermaid 텍스트 입력을 화면 메모리에 보관한다. 파서 호출, 다이어그램 반영, 코드 저장은 아직 연결하지 않았다.
+`.github/workflows/maven.yml`은 main의 push와 PR에서 Java 11로 데스크톱 모듈을 빌드·검사한다. `-pl umlet-standalone -am`으로 필요한 모듈을 선택하며, standalone ZIP만 업로드하고 파일이 없으면 실패 처리한다.
 
 ## 4. 약속 목록
 
