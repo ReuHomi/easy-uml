@@ -1,6 +1,6 @@
 # easy-uml 아키텍처
 
-> 최초 작성: 2026-09-30 / 최종 갱신: 2026-10-07
+> 최초 작성: 2026-09-30 / 최종 갱신: 2026-10-14
 
 ## 1. 개요
 
@@ -18,9 +18,9 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 ### parser
 - 위치: `mermaid-bridge/` (Node, ESM). 사용법은 `mermaid-bridge/README.md`
 - `grammar/upstream/`: Mermaid 12.0.0 원본 문법(classDiagram, sequenceDiagram.jison). 수정 금지
-- `grammar/patched/`, `grammar/patches/`: 동작 코드에 `yy.loc && yy.loc(...)`만 더한 수정본과 차이 파일
+- `grammar/patched/`, `grammar/patches/`: 동작 코드에 `yy.loc && yy.loc(...)`만 더한 수정본과 차이 파일. namespace 안 클래스도 `class` 위치를 보냄
 - `scripts/build-grammar.mjs`: 수정본을 `dist/classParser.cjs`, `dist/sequenceParser.cjs`로 컴파일. `dist/`는 커밋 안 함
-- `scripts/check-patch.mjs`: 원본 + 차이 파일 = 수정본 확인
+- `scripts/check-patch.mjs`: 원본 + 차이 파일 = 수정본 확인. 결과 OK / MISMATCH / ERROR, 종료 코드 0/1/2
 - 외부 연결: 공식 ClassDB·SequenceDB(npm mermaid 12.0.0)를 파서의 `yy`로 사용. 날것 위치는 줄 1부터, 칸 0부터
 - 출력 형식: `docs/contracts/model-json.md`(초안, schema 1). 정답 예시 9쌍은 `docs/contracts/examples/`
 
@@ -34,7 +34,11 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 미작성
 
 ### app
-미작성
+`umlet-standalone`의 `StandaloneGUIBuilder`가 `CodeEditorPanel`과 기존 UMLet 캔버스·팔레트를 좌우로 배치한다. `CodeEditorPanel`은 Mermaid 텍스트 입력을 화면 메모리에 보관한다. 파서 호출, 다이어그램 반영, 코드 저장은 아직 연결하지 않았다.
+
+루트 `pom.xml`은 `umlet-elements`, `umlet-res`, `umlet-swing`, `umlet-standalone`만 빌드한다. `MainStandalone`은 설정을 읽은 뒤 GUI 테마가 비어 있으면 초기화한다. 웹·VS Code·Eclipse 소스 디렉터리는 아직 보존한다.
+
+`.github/workflows/maven.yml`은 main의 push와 PR에서 Java 11로 데스크톱 모듈을 빌드·검사한다. `-pl umlet-standalone -am`으로 필요한 모듈을 선택하며, standalone ZIP만 업로드하고 파일이 없으면 실패 처리한다.
 
 ## 4. 약속 목록
 
@@ -59,8 +63,8 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 | 기능 | 영역 | 상태 | 비고 |
 | --- | --- | --- | --- |
 | UMLet 원본 가져오기 | repo | 완료 | 파일 수정 없음 |
-| 웹·VS Code·Eclipse 모듈 제거 | app | 미구현 | 팀 합의 완료 |
-| 코드창 + 캔버스 화면 | app | 미구현 | |
+| 웹·VS Code·Eclipse 모듈 제거 | app | 구현 중 | Maven reactor에서 제외, 소스 디렉터리 보존 |
+| 코드창 + 캔버스 화면 | app | 구현 완료 | Java 11 패키징·구성 테스트 통과; 화면 배치 수동 검수 남음 |
 | Mermaid 클래스 문법 위치 출력 | parser | 구현 중 | 문법 수정·공식 비교 38/38. 전처리·모델 JSON 남음 |
 | Mermaid 시퀀스 문법 위치 출력 | parser | 구현 중 | 문법 수정·공식 비교 38/38. 전처리·모델 JSON 남음 |
 | 모델 → 클래스 상자·연결선 | class | 미구현 | |

@@ -26,6 +26,19 @@
      | acc_title acc_title_value  { $$=$2.trim();yy.setAccTitle($$); }
      | acc_descr acc_descr_value  { $$=$2.trim();yy.setAccDescription($$); }
      | acc_descr_multiline_value  { $$=$1.trim();yy.setAccDescription($$); }
+@@ -286,9 +286,9 @@
+     ;
+ 
+ classStatements
+-    : classStatement                            {$$=[[$1], []]}
+-    | classStatement NEWLINE                    {$$=[[$1], []]}
+-    | classStatement NEWLINE classStatements    {$3[0].unshift($1); $$=$3}
++    : classStatement                            {yy.loc && yy.loc('class',$1,@1); $$=[[$1], []]}
++    | classStatement NEWLINE                    {yy.loc && yy.loc('class',$1,@1); $$=[[$1], []]}
++    | classStatement NEWLINE classStatements    {yy.loc && yy.loc('class',$1,@1); $3[0].unshift($1); $$=$3}
+     | noteStatement                             {$$=[[], [$1]]}
+     | noteStatement NEWLINE                     {$$=[[], [$1]]}
+     | noteStatement NEWLINE classStatements     {$3[1].unshift($1); $$=$3}
 @@ -309,8 +309,8 @@
      ;
  

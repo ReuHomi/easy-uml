@@ -23,6 +23,25 @@
 - 위치 보존 전처리, DB 연결, 위치 정리, 모델 JSON 변환
 - npm audit high 9건 보류. 배포 묶음(PR 5) 전에 재점검
 
+## 2026-10-07 PR #4 리뷰 반영: namespace 클래스 위치, check:patch 결과 구분
+
+- 브랜치: `fix/parser/review-followups` / 작성: ReuHomi / 기록: 06:58
+
+### 변경
+- `mermaid-bridge/grammar/patches/classDiagram.diff`, `grammar/patched/classDiagram.jison`: `classStatements` 세 갈래에 `yy.loc('class',$1,@1)` 추가. 16줄 → 19줄
+- `mermaid-bridge/grammar/README.md`: 수정 줄 수 19줄, namespace 규칙 한 줄 추가
+- `mermaid-bridge/scripts/check-patch.mjs`: `NAMES`, `checkGrammar` 내보냄. 결과 OK / MISMATCH(첫 다른 줄) / ERROR(원인), 종료 코드 0/1/2
+- `mermaid-bridge/test/check-patch.test.mjs`: OK, MISMATCH, 파일 없음, git apply 실패 4건
+- `mermaid-bridge/test/loc.test.mjs`: namespace 골든 테스트 추가. 전체 11/11 통과, 공식 비교 38/38·38/38 유지
+
+### 결정
+- namespace 위치는 `classStatements` 규칙에서 보냄. 문법 규칙은 그대로 두고 동작 코드만 추가
+- check:patch 비교를 바이트에서 줄 단위로 변경. 처음 다른 줄을 보여 주기 위함
+
+### 남은 일
+- 위치 기준 명시 요청(@jbini3810-byte)은 모델 JSON 약속 PR에서 반영
+- `npm ci` 기준 npm audit 10건(low 1, high 9). 배포 묶음(PR 5) 전에 재점검
+
 ## 2026-10-07 모델 JSON 약속 초안과 예시
 
 - 브랜치: `docs/parser/model-json-contract` / 작성: MeatYogurtSoup / 기록: 07:13

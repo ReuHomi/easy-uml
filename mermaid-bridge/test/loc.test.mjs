@@ -86,3 +86,37 @@ test('sequence: 메시지의 날것 위치', async () => {
     ],
   );
 });
+
+test('class: namespace 안 클래스의 날것 위치', async () => {
+  const input = [
+    'classDiagram',
+    '  namespace Zoo {',
+    '    class Animal {',
+    '      +String name',
+    '    }',
+    '    class Keeper',
+    '  }',
+    '  Keeper --> Animal',
+  ].join('\n');
+  const db = await freshDb('class');
+  const records = attachClassLoc(db);
+  classParser.yy = db;
+  classParser.parse(input);
+
+  assert.deepEqual(
+    db.getRelations().map((r) => [r.id1, r.id2, fmt(r.loc)]),
+    [['Keeper', 'Animal', '8:2-8:19']],
+  );
+  assert.deepEqual(
+    records.map(([kind, key, loc]) => [kind, key, fmt(loc)]),
+    [
+      ['class-head', 'Animal', '3:4-3:16'],
+      ['member', '', '5:0-5:4'],
+      ['member', '+String name', '4:0-4:18'],
+      ['class-head', 'Keeper', '6:4-6:16'],
+      ['class', 'Keeper', '6:4-6:16'],
+      ['class', 'Animal', '3:4-5:5'],
+      ['namespace', 'Zoo', '2:2-7:3'],
+    ],
+  );
+});
