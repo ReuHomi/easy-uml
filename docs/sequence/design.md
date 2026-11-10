@@ -75,6 +75,7 @@ SequenceModel + 고정 위치 Map<이름, Point> + 이전 배치(선택)
 | --- | --- |
 | `participant` | `label` 한 줄 |
 | `actor` | `<<actor>>` 한 줄, 이어서 `label` 한 줄 |
+| 그 밖의 값 | `participant`와 같다 |
 
 - `name`이 아니라 `label`을 보인다.
 - UMLet이 설정으로 읽는 글자(`키=값`, `--`, `//`, `<<`·`>>`, `*`·`_`·`/`)는 앞에 `\`를 붙인다. class와 같은 이스케이프 함수를 쓴다. 단 `<<actor>>` 줄은 그대로 둔다.
