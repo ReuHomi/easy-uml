@@ -1,6 +1,6 @@
 # easy-uml 아키텍처
 
-> 최초 작성: 2026-09-30 / 최종 갱신: 2026-11-09
+> 최초 작성: 2026-09-30 / 최종 갱신: 2026-11-10
 
 ## 1. 개요
 
@@ -51,8 +51,8 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 | 약속 | 파일 | 정하는 영역 | 쓰는 영역 | 상태 |
 | --- | --- | --- | --- | --- |
 | 모델 JSON 형식 | `docs/contracts/model-json.md` | parser | class, sequence, sync | 구현 중 |
-| 요소 짝짓기(ID) 규칙 | `docs/contracts/id-rule.md` | class, sync | class, sequence, sync | 미구현 |
-| 배치 정보 주석 형식 | `docs/contracts/layout-comment.md` | sync | class, sequence, app | 미구현 |
+| 요소 짝짓기(ID) 규칙 | `docs/contracts/id-rule.md` | class, sync | class, sequence, sync | 구현 중 |
+| 배치 정보 주석 형식 | `docs/contracts/layout-comment.md` | sync | class, sequence, app | 구현 중 |
 | 파서 호출 시점·오류 표시 | `docs/contracts/parser-invocation.md` | app, parser | parser, app | 미구현 |
 
 ## 5. 의존성
