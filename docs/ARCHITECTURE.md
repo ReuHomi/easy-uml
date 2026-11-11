@@ -21,6 +21,13 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - `grammar/patched/`, `grammar/patches/`: 동작 코드에 `yy.loc && yy.loc(...)`만 더한 수정본과 차이 파일. namespace 안 클래스도 `class` 위치를 보냄
 - `scripts/build-grammar.mjs`: 수정본을 `dist/classParser.cjs`, `dist/sequenceParser.cjs`로 컴파일. `dist/`는 커밋 안 함
 - `scripts/check-patch.mjs`: 원본 + 차이 파일 = 수정본 확인. 결과 OK / MISMATCH / ERROR, 종료 코드 0/1/2
+- `src/prep.mjs`: 위치 보존 전처리. 글자 수·줄 수를 바꾸지 않음
+- `src/range.mjs`: Jison 위치 → range(줄 1부터, 칸 0부터, offset UTF-16, 끝 미포함)
+- `src/comments.mjs`: `%%` 주석 줄을 원문 그대로 추출
+- `src/db.mjs`: 공식 mermaid 12.0.0과 수정본 파서 준비, 빈 공식 DB 생성
+- `src/class.mjs`, `src/sequence.mjs`: 공식 DB + 위치 → 모델 JSON
+- `src/parse.mjs`: 입구 `parse(text)`. 문법 오류는 `ok: false` 결과
+- `src/server.mjs`, `src/main.mjs`: 한 줄 JSON 요청·응답 보조 프로그램. 실행 방법과 형식은 `docs/parser/bridge-protocol.md`
 - 외부 연결: 공식 ClassDB·SequenceDB(npm mermaid 12.0.0)를 파서의 `yy`로 사용. 날것 위치는 줄 1부터, 칸 0부터
 - 출력 형식: `docs/contracts/model-json.md`(초안, schema 1). 정답 예시 10쌍은 `docs/contracts/examples/`. lollipop 관계의 인터페이스 쪽 이름은 원래 이름으로 넘기고 `classes`에는 넣지 않음
 

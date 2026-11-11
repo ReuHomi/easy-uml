@@ -80,3 +80,24 @@
 - `docs/contracts/**` 변경이므로 쓰는 영역(class, sequence, sync) 담당 전원 승인 필요
 - layout-comment 약속 PR을 먼저 병합한 뒤 이 PR을 병합
 - 브리지 본체가 이 규칙대로 구현. 예시 10개를 테스트 정답으로 사용
+
+## 2026-11-11 브리지 본체: Mermaid 글 → 모델 JSON
+
+- 브랜치: `feat/parser/bridge-core` / 작성: ReuHomi / 기록: 02:14
+
+### 변경
+- `mermaid-bridge/src/prep.mjs`: 위치 보존 전처리. 공식 전처리와 달리 글자 수·줄 수를 바꾸지 않음
+- `mermaid-bridge/src/range.mjs`, `comments.mjs`: Jison 위치 → 약속 1절 range, `%%` 주석 줄 원문 추출
+- `mermaid-bridge/src/db.mjs`: 공식 mermaid 12.0.0과 `dist/` 수정본 파서 준비, 빈 공식 DB 생성
+- `mermaid-bridge/src/class.mjs`, `sequence.mjs`: 공식 DB + 위치 → 모델 JSON. lollipop 인터페이스 이름 규칙 포함
+- `mermaid-bridge/src/parse.mjs`, `server.mjs`, `main.mjs`: 입구 `parse(text)`, 한 줄 JSON 요청·응답 보조 프로그램
+- `docs/parser/bridge-protocol.md`: Java와 주고받는 형식(parser 내부 문서)
+- `mermaid-bridge/test/bridge-*.test.mjs` 5개: 예시 10쌍 일치, 공식 예제 76개(class 38, sequence 38) 호환, 위치 규칙, 입출력, 클래스 50개 1초 안. 전체 45/45 통과(기존 11 + 신규 34), `check:patch` OK
+
+### 결정
+- 문법 오류는 `error` 응답이 아니라 `op: "parse"`, `result.ok == false`. 요청 형식 오류와 구분하기 위함
+
+### 남은 일
+- Java `NodeMermaidParser` 연결(다음 PR)
+- app 요청: CI에 `mermaid-bridge`의 `npm ci && npm test` 추가. 현재 CI는 Maven만 실행
+- `npm ci` 기준 npm audit 12건(low 1, high 10, critical 1). 배포 묶음 전에 재점검
