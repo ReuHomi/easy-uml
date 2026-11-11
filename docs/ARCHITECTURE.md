@@ -40,7 +40,10 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - 외부 연결: 입력은 parser의 모델 Java 형식(`docs/contracts/model-json.md` §5), 고정 위치는 sync가 `layout-comment.md`에서 읽어 넘김
 
 ### sync
-미작성
+- 설계 문서·코드는 아직 없음. 약속: `docs/contracts/layout-comment.md`(정함), `docs/contracts/id-rule.md`(class와 공동)
+- 패키지 `com.easyuml.sync`. 코드창의 `%% @layout` 줄을 읽어 class·sequence에 고정 위치(`Map<이름, 위치>`)로 넘기고, 캔버스에서 상자를 옮기면 그 줄을 되씀
+- 좌표는 상자 왼쪽 위, 확대 100%(grid 10) 기준 절대 px, 정수. 손으로 옮긴 상자만 기록하고 짝 없는 줄은 지우지 않음
+- 외부 연결: 입력은 코드창 글(app), 출력은 고정 위치(class·sequence)와 코드창 글 수정(app)
 
 ### app
 `umlet-standalone`의 `StandaloneGUIBuilder`가 `CodeEditorPanel`과 기존 UMLet 캔버스·팔레트를 좌우로 배치한다. `CodeEditorPanel`은 Mermaid 텍스트 입력을 화면 메모리에 보관한다. 파서 호출, 다이어그램 반영, 코드 저장은 아직 연결하지 않았다.
@@ -56,8 +59,8 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 | 약속 | 파일 | 정하는 영역 | 쓰는 영역 | 상태 |
 | --- | --- | --- | --- | --- |
 | 모델 JSON 형식 | `docs/contracts/model-json.md` | parser | class, sequence, sync | 구현 중 |
-| 요소 짝짓기(ID) 규칙 | `docs/contracts/id-rule.md` | class, sync | class, sequence, sync | 미구현 |
-| 배치 정보 주석 형식 | `docs/contracts/layout-comment.md` | sync | class, sequence, app | 미구현 |
+| 요소 짝짓기(ID) 규칙 | `docs/contracts/id-rule.md` | class, sync | class, sequence, sync | 구현 중 |
+| 배치 정보 주석 형식 | `docs/contracts/layout-comment.md` | sync | class, sequence, app | 구현 중 |
 | 파서 호출 시점·오류 표시 | `docs/contracts/parser-invocation.md` | app, parser | parser, app | 미구현 |
 
 ## 5. 의존성
