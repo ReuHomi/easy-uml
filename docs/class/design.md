@@ -243,8 +243,8 @@ public final class ClassDiagramConverter {
 
 | 번호 | 대상 | 내용 | 상태 |
 | --- | --- | --- | --- |
-| 1 | parser | 모델 JSON을 담는 Java 형식(`com.easyuml.parser`, Gson)과 예시 JSON 읽기 도우미(`FakeMermaidParser`) | parser 다음 PR에서 진행 예정 |
+| 1 | parser | 모델 JSON을 담는 Java 형식(`com.easyuml.parser`, Gson)과 예시 JSON 읽기 도우미(`FakeMermaidParser`) | PR #15 리뷰 중 |
 | 2 | class·sync | `id-rule.md` 초안. 클래스는 `name`, 관계는 묶음 키 + 순번 | 반영됨(#13) |
 | 3 | sync | `layout-comment.md` 좌표 기준 "상자 왼쪽 위, 확대 100% 기준 절대 px, 정수" | 반영됨(#13) |
 | 4 | app | `DiagramApplier`를 class에 둘지 app에 둘지. `ElementFactorySwing.create`와 `DiagramHandler`만 쓰며 `com.baselet` 파일은 고치지 않음 | 답 대기. 13절 3단계 전까지 필요 |
-| 5 | parser | lollipop 인터페이스 이름을 따로 `class`로 선언한 경우(`class Drivable` + `Drivable ()-- Car`) `classes`에 들어가는지 약속에 명시. class는 이 경우에도 lollipop 쪽은 상자에 붙이지 않고 원으로 그림 | PR #14 리뷰로 요청 |
+| 5 | parser | lollipop 인터페이스 이름을 따로 `class`로 선언한 경우(`class Drivable` + `Drivable ()-- Car`) `classes`에 들어가는지 약속에 명시. class는 이 경우에도 lollipop 쪽은 상자에 붙이지 않고 원으로 그림 | #14 병합본에 이 경우가 없음. 이 PR 병합 후 parser에 요청 |
