@@ -20,3 +20,25 @@
 ### 남은 일
 - 열린 질문 4건(설계 14절) 팀 확인
 - 영역 밖 요청 4건(설계 15절): parser Java 모델 형식, `id-rule.md`, `layout-comment.md` 좌표 기준, `DiagramApplier` 위치
+
+## 2026-11-11 설계 보완: PR #11 리뷰 결과와 lollipop 그리기
+
+- 브랜치: `docs/class/design-followup` / 작성: Claude / 기록: 09:38
+
+### 변경
+- `docs/class/design.md`: 14절 열린 질문 4건을 결정 표로 정리, 6.1절 lollipop 그리기 추가, 4절 이스케이프 규칙 정정, 8·10·12절 lollipop 반영, 15절 요청 상태 표로 정리
+- `docs/ARCHITECTURE.md`: class 절에 lollipop·굵은 이름 반영, 최종 갱신 날짜
+
+### 결정
+- lollipop 인터페이스는 상자 없이 클래스 상자 오른쪽 40px 빈 자리에 원(`()`). PR #14로 인터페이스 쪽 이름이 `classes`에 들어가지 않기 때문
+- lollipop 관계는 계층 배치 그래프에서 뺌. 대신 그 상자의 폭을 넓게 보고 간격을 잡음
+- 이름 굵게는 `*이름*`만 씀. UMLet 서식은 줄 전체를 감쌀 때만 적용되어(`StringStyle.analyzeFormatLabels`) 이름 가운데 `*`는 이스케이프할 필요가 없음
+- `dotted` → `lt=.` 유지. UMLet `.`은 끊은 선(`LineType.DASHED`)이고 Mermaid `..`의 화면과 같음
+
+### 문제
+- 초안 4절은 `*`·`_`·`/` 앞에 `\`를 붙여 서식을 막는다고 적음 → UMLet `\` 이스케이프는 `<<`·`>>`에만 통함(`StringStyle.replaceNotEscaped`) → 서식 보호 방법은 구현 시 실제 출력 테스트로 정하도록 고침
+
+### 남은 일
+- PR #14 병합 후 이 PR 병합 (6.1절이 #14 규칙에 기댐)
+- app: `DiagramApplier` 위치 답 대기 (설계 15절 4번)
+- parser: lollipop 쪽 이름을 따로 `class`로 선언한 경우 약속 명시 요청 (설계 15절 5번)
