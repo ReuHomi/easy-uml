@@ -1,7 +1,8 @@
 # class 영역 설계: 모델 JSON → UMLet 클래스 상자·연결선
 
-> 상태: 초안 / 영역: class / 최초 작성: 2026-11-09
-> 입력 약속: `docs/contracts/model-json.md` (초안, schema 1), 예시 `01`~`05`
+> 상태: 초안 / 영역: class / 최초 작성: 2026-11-09 / 최종 갱신: 2026-11-11
+> 입력 약속: `docs/contracts/model-json.md` (초안, schema 1), 예시 `01`~`05`, `10`
+> 짝짓기·고정 위치: `docs/contracts/id-rule.md`, `docs/contracts/layout-comment.md`
 
 ## 1. 범위
 
@@ -59,7 +60,7 @@ Java 8 대상이므로 실제로는 `final` 클래스로 만든다.
 예시 01의 `Animal`:
 
 ```
-Animal
+*Animal*
 --
 +String name
 -int age
@@ -70,7 +71,7 @@ Animal
 | 모델 칸 | 패널 글 |
 | --- | --- |
 | `annotations` | 이름 위에 줄마다 `<<interface>>` |
-| `label` | 이름 줄. `name`이 아니라 `label`을 보인다(예시 04 `Duck` → `오리`) |
+| `label` | 이름 줄. `name`이 아니라 `label`을 보인다(예시 04 `Duck` → `오리`). Mermaid 화면과 같게 굵게(`*이름*`) |
 | `generic` | 이름 뒤에 `<T>`. Mermaid 화면과 같게 `Box<T>`. UMLet `template=`는 쓰지 않음 |
 | `members` | `kind`로 나눠 field 칸, method 칸. 원문 순서 유지 |
 | `styles` | 색 설정 줄. 5절 |
@@ -78,8 +79,12 @@ Animal
 규칙:
 - 멤버가 하나도 없으면 이름 칸만 둔다(예시 02의 자동 생성 클래스들).
 - 멤버가 있으면 field 칸과 method 칸을 모두 둔다. 한쪽이 비어도 칸을 남긴다(Mermaid와 같은 모양).
+- 이름 줄: `*`로 감싼다. UMLet 서식은 줄 전체가 같은 표시로 감싸였는지만 보므로 이름 가운데의 `*`는 그대로 둬도 된다(`A*B` → `*A*B*`, 굵은 `A*B`). 이름 자체가 `*`·`_`·`/`로 시작하고 끝나는 경우만 아래 서식 보호를 따른다.
 - 멤버 글 변환: `~T~` → `<T>`, 끝의 `$`(static) → `_글_`(밑줄), 끝의 `*`(abstract) → `/글/`(기울임).
-- 이스케이프: UMLet은 패널 글의 일부 줄을 설정으로 읽는다(`bg=`, `lt=`, `fontsize=` 등 `키=값`, `--`, `//` 주석, `<<`·`>>` 치환, `*`·`_`·`/` 서식). 사용자 글이 이렇게 읽히면 안 되므로 해당 글자 앞에 `\`(`StringStyle.ESCAPE_CHARACTER`)를 붙인다. 정확한 목록은 구현 시 테스트로 확정한다.
+- 이스케이프·서식 보호: UMLet은 패널 글의 일부 줄을 설정으로 읽는다(`bg=`, `lt=`, `fontsize=` 등 `키=값`, `--`, `//` 주석, `<<`·`>>` 치환, `*`·`_`·`/` 서식). 사용자 글이 이렇게 읽히면 안 된다.
+  - `<<`·`>>`: 앞에 `\`(`StringStyle.ESCAPE_CHARACTER`)를 붙인다. `StringStyle.replaceNotEscaped`가 이 두 표시만 이스케이프를 지원한다.
+  - `*`·`_`·`/` 서식: UMLet은 줄이 같은 표시로 시작하고 끝날 때만 서식으로 본다(`StringStyle.analyzeFormatLabels`). 이 서식에는 `\` 이스케이프가 없다. 사용자 글 한 줄이 이렇게 감싸인 경우의 보호 방법은 구현 시 실제 UMLet 출력 테스트로 정한다.
+  - `키=값`, `--`, `//`: 보호 방법은 구현 시 테스트로 확정한다.
 - `#9829;` 같은 특수 문자 표기는 1차에서 원문 그대로 보인다(약속 9절).
 
 ## 5. 색 (styles)
@@ -107,10 +112,22 @@ Animal
 | `dependency` | `<` | `>` |
 | `lollipop` | `()` | `()` |
 
-- 선 종류: `solid` → `-`, `dotted` → `.`
+- 선 종류: `solid` → `-`, `dotted` → `.`. UMLet에서 `.`은 끊은 선(`LineType.DASHED`), `..`은 점선이다. Mermaid의 `..`도 화면에 끊은 선으로 그리므로 `.`로 옮긴다.
 - 예: `Animal <|-- Dog` → `lt=<<-`, `Shape <|.. Circle` → `lt=<<.`, `Car *-- Engine` → `lt=<<<<<-`, `Owner --> Pet` → `lt=->`
 - 다중성: `fromCardinality` → `m1=`, `toCardinality` → `m2=`
 - 라벨: 패널 글 마지막 줄에 그대로. 이스케이프는 4절과 같음
+
+### 6.1 lollipop (예시 10)
+
+`lollipop` 표시가 붙은 쪽 이름은 인터페이스이며 `classes`에 없다(`model-json.md` 4절). 그쪽에는 상자를 만들지 않는다.
+
+- 연결선 한쪽 끝만 클래스 상자에 붙이고, 다른 끝은 빈 자리에 두어 UMLet 원(`()`, `ArrowEnd.CIRCLE`)을 그린다.
+  - `Drivable ()-- Car`: 끝점 순서는 그대로 `from` → `to`. 첫 점이 빈 자리, 마지막 점이 `Car` 테두리. `lt=()-`
+  - `Car --() Serializable`: 첫 점이 `Car` 테두리, 마지막 점이 빈 자리. `lt=-()`
+- 인터페이스 이름은 원 쪽 끝 글(`m1=` 또는 `m2=`)에 둔다. 이 끝에 다중성이 함께 있으면 `이름 다중성` 순서로 한 줄에 둔다.
+- 빈 자리 위치: 클래스 상자 오른쪽 변에서 오른쪽으로 40px. 한 상자에 lollipop이 여럿이면 `index` 순서로 오른쪽 변 위에서부터 30px 간격으로 놓는다. 시작 높이는 상자 위 변 + 20px.
+- 양쪽이 모두 `lollipop`이거나, 클래스 상자가 없는 이름끼리의 관계는 1차에서 그리지 않는다.
+- 고정 위치·이전 배치에는 들어가지 않는다. 원 위치는 상자 위치에서 늘 다시 계산한다(`layout-comment.md`는 클래스 상자만 적음).
 
 ## 7. 상자 크기 (BoxSizer)
 
@@ -133,7 +150,7 @@ interface TextMeasurer { double width(String line); double lineHeight(); }
    - `dependency`: 화살표를 보내는 쪽이 위
    - `none`·양쪽 같음: `from`이 위
 2. **순환 끊기**: 모델 순서대로 깊이 우선 탐색, 되돌아가는 간선만 뒤집는다. 결과가 입력 순서에만 달려서 늘 같다.
-3. **층 정하기**: 최장 경로. 뿌리가 0층. 관계가 없는 클래스는 0층 끝에 둔다.
+3. **층 정하기**: 최장 경로. 뿌리가 0층. 관계가 없는 클래스는 0층 끝에 둔다. lollipop 관계는 그래프에 넣지 않는다(인터페이스 쪽에 상자가 없음). 대신 lollipop이 달린 상자는 폭을 `40 + 인터페이스 이름 폭`만큼 넓게 보고 간격을 잡는다.
 4. **층 안 순서**: 처음은 모델 순서, 그다음 위·아래 이웃 평균 위치(barycenter)로 4번 쓸어 교차를 줄인다. 같은 값이면 모델 순서.
 5. **좌표**: 층 안 간격 60, 층 사이 간격 80. 각 층을 가장 넓은 층 기준 가운데 정렬. 시작 원점 (20, 20).
 6. **direction**: `TB`(기본) 그대로, `BT`는 위아래 뒤집기, `LR`·`RL`은 축을 바꿔 같은 계산.
@@ -160,6 +177,7 @@ interface TextMeasurer { double width(String line); double lineHeight(); }
 - 두 상자 중심을 잇는 선이 각 상자 테두리와 만나는 점을 끝점으로 쓴다. 점 2개짜리 직선.
 - 같은 두 상자 사이 연결선이 여럿이면(예시 03) 선과 수직으로 20px씩 벌린다. 순서는 `index` 순.
 - 자기 자신 관계(`A -- A`)는 오른쪽 위 모서리에 사각 고리(점 4개).
+- lollipop은 6.1절의 빈 자리까지 수평 직선(점 2개).
 - 연결선 `bounds` = 점들의 외곽 + 사방 10px(라벨·다중성 자리). 점 좌표는 이 `bounds` 기준 상대값.
 - 상자와 겹치는 선을 피해 가는 경로 찾기는 1차 범위 밖. 사람이 캔버스에서 꺾는다.
 
@@ -192,9 +210,10 @@ public final class ClassDiagramConverter {
 | --- | --- | --- |
 | 패널 글 | 예시 01, 04 | `Animal` 3칸 글, `오리` 표시, `Box<T>`, `<<interface>>`, 색 줄 |
 | 연결선 표기 | 예시 02 | 6개 관계의 `lt`, `m1`·`m2`, 한글 라벨 |
+| lollipop | 예시 10 | 상자는 `Car` 하나, 연결선 2개(`lt=()-`, `lt=-()`), 인터페이스 이름이 원 쪽 끝 글, 상자 쪽 끝점만 테두리 위 |
 | 중복 관계 | 예시 03 | 연결선 2개, 서로 다른 점 목록 |
 | namespace | 예시 05 | 클래스 2개, 관계 1개 (1차는 패키지 상자 없음) |
-| 끝점 붙음 | 전 예시 | 각 끝점과 상자 테두리 거리 < 1px |
+| 끝점 붙음 | 전 예시 | 상자가 있는 쪽 끝점과 상자 테두리 거리 < 1px |
 | 겹침 없음 | 전 예시 | 처음 배치에서 상자끼리 겹치지 않음 |
 | 결정성 | 전 예시 | 두 번 호출 결과가 같음 |
 | 다시 맞추기 | 예시 01 → 클래스 추가 | 기존 `Animal`, `Dog` x·y 그대로 |
@@ -211,16 +230,21 @@ public final class ClassDiagramConverter {
 | 4 | 다시 맞추기, 고정 위치 | `id-rule.md`, `layout-comment.md` |
 | 5 | namespace 패키지 상자, 연결선 꺾기 보존 | 1차 이후 |
 
-## 14. 열린 질문
+## 14. 결정된 질문 (PR #11 리뷰)
 
-1. namespace를 1차에서 `UMLPackage` 상자로 감쌀지, 1차 이후로 미룰지 (현재 안: 미룸)
-2. 클래스 이름을 굵게(`*이름*`) 보일지. Mermaid 기본 화면은 굵다
-3. 멤버 없는 클래스를 이름 칸만 둘지, Mermaid처럼 빈 칸 2개를 둘지 (현재 안: 이름 칸만)
-4. lollipop의 `interface0` 같은 자동 이름(약속 9절)을 화면에 보일지
+| 질문 | 결정 |
+| --- | --- |
+| namespace를 `UMLPackage`로 감쌀지 | 1차 이후로 미룸. `namespaces`와 클래스별 `namespace`는 모델에 이미 있음 |
+| 클래스 이름을 굵게 보일지 | 굵게. 이름 가운데 `*`는 그대로 두고, 줄 전체가 서식 표시로 감싸인 이름만 4절 서식 보호 |
+| 멤버 없는 클래스 칸 | 이름 칸만 |
+| lollipop 자동 이름(`interface0`) | 보이지 않음. 파서가 원래 이름을 넘김(PR #14), 그리기는 6.1절 |
 
 ## 15. 영역 밖 요청
 
-1. **parser**: 모델 JSON을 담는 Java 형식(`com.easyuml.parser` 아래, Gson으로 읽음)과 예시 JSON 읽기 도우미. class 테스트가 예시 `01`~`05`를 그대로 읽어 쓰기 위함.
-2. **class·sync 공동**: `id-rule.md` 초안. class 쪽 제안은 "클래스는 `name`, 관계는 (`from`, `to`, `fromEnd`, `toEnd`, `line`, 같은 조합 안의 순번)".
-3. **sync**: `layout-comment.md`에 좌표 기준 명시 제안. "상자 왼쪽 위, 확대 100% 기준 절대 px". 예시 01 `%% @layout Animal 120 80`을 이 뜻으로 읽음.
-4. **app**: `DiagramApplier`를 class에 둘지 app에 둘지 합의. 요소 추가는 `ElementFactorySwing.create`와 `DiagramHandler`만 쓰며 `com.baselet` 파일은 고치지 않는다.
+| 번호 | 대상 | 내용 | 상태 |
+| --- | --- | --- | --- |
+| 1 | parser | 모델 JSON을 담는 Java 형식(`com.easyuml.parser`, Gson)과 예시 JSON 읽기 도우미(`FakeMermaidParser`) | PR #15 리뷰 중 |
+| 2 | class·sync | `id-rule.md` 초안. 클래스는 `name`, 관계는 묶음 키 + 순번 | 반영됨(#13) |
+| 3 | sync | `layout-comment.md` 좌표 기준 "상자 왼쪽 위, 확대 100% 기준 절대 px, 정수" | 반영됨(#13) |
+| 4 | app | `DiagramApplier`를 class에 둘지 app에 둘지. `ElementFactorySwing.create`와 `DiagramHandler`만 쓰며 `com.baselet` 파일은 고치지 않음 | 답 대기. 13절 3단계 전까지 필요 |
+| 5 | parser | lollipop 인터페이스 이름을 따로 `class`로 선언한 경우(`class Drivable` + `Drivable ()-- Car`) `classes`에 들어가는지 약속에 명시. class는 이 경우에도 lollipop 쪽은 상자에 붙이지 않고 원으로 그림 | #14 병합본에 이 경우가 없음. 이 PR 병합 후 parser에 요청 |

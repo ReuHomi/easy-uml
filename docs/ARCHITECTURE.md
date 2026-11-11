@@ -21,14 +21,30 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - `grammar/patched/`, `grammar/patches/`: 동작 코드에 `yy.loc && yy.loc(...)`만 더한 수정본과 차이 파일. namespace 안 클래스도 `class` 위치를 보냄
 - `scripts/build-grammar.mjs`: 수정본을 `dist/classParser.cjs`, `dist/sequenceParser.cjs`로 컴파일. `dist/`는 커밋 안 함
 - `scripts/check-patch.mjs`: 원본 + 차이 파일 = 수정본 확인. 결과 OK / MISMATCH / ERROR, 종료 코드 0/1/2
+- `src/prep.mjs`: 위치 보존 전처리. 글자 수·줄 수를 바꾸지 않음
+- `src/range.mjs`: Jison 위치 → range(줄 1부터, 칸 0부터, offset UTF-16, 끝 미포함)
+- `src/comments.mjs`: `%%` 주석 줄을 원문 그대로 추출
+- `src/db.mjs`: 공식 mermaid 12.0.0과 수정본 파서 준비, 빈 공식 DB 생성
+- `src/class.mjs`, `src/sequence.mjs`: 공식 DB + 위치 → 모델 JSON
+- `src/parse.mjs`: 입구 `parse(text)`. 문법 오류는 `ok: false` 결과
+- `src/server.mjs`, `src/main.mjs`: 한 줄 JSON 요청·응답 보조 프로그램. 실행 방법과 형식은 `docs/parser/bridge-protocol.md`
 - 외부 연결: 공식 ClassDB·SequenceDB(npm mermaid 12.0.0)를 파서의 `yy`로 사용. 날것 위치는 줄 1부터, 칸 0부터
 - 출력 형식: `docs/contracts/model-json.md`(초안, schema 1). 정답 예시 10쌍은 `docs/contracts/examples/`. lollipop 관계의 인터페이스 쪽 이름은 원래 이름으로 넘기고 `classes`에는 넣지 않음
+- Java 입구: `umlet-standalone`의 `com.easyuml.parser`. 다른 영역은 파서를 `MermaidParser` 타입으로만 받음
+  - `MermaidParser`: Mermaid 글 → `ParseResult` 인터페이스. 문법 오류는 `ok == false` 결과
+  - `ModelJson`: 모델 JSON 글 → `ParseResult`(Gson). Java 쪽 JSON 처리는 이 클래스뿐
+  - `ModelJsonException`: JSON이 아니거나 형식이 다르거나 schema가 1이 아닐 때
+  - `ExampleFiles`: `docs/contracts/examples/` 찾기와 예시 쌍 읽기
+  - `FakeMermaidParser`: 진짜 파서의 대역. 예시 `.mmd`와 같은 글에만 그 `.json` 결과
+  - `model/`: 약속 형식의 Java 클래스 16개(`ParseResult`, `ClassModel`, `SequenceModel`, `SourceRange` 등). `SourceRange.textOf(원문)`로 원문 글 추출
 
 ### class
 - 설계 초안: `docs/class/design.md`. 코드는 `umlet-standalone`의 `com.easyuml.classdiagram`. 1단계 중 모델 없이 되는 글 변환 함수만 있음(`PanelText`, `ColorText`, `RelationNotation`)
 - 패키지 `com.easyuml.classdiagram`. 패널 글 만들기, 상자 크기, 처음 배치, 연결선 경로를 캔버스 접근 없는 함수로 나누고, 결과 `ElementSpec`(UMLet 요소 id, 확대 100% 기준 절대 px bounds, 패널 글, 점 목록)을 적용 단계 한 곳에서 `DiagramHandler`에 넣음
 - 연결선은 `from` 상자에서 시작해 `to` 상자에서 끝남. `fromEnd`·`toEnd`를 UMLet `lt` 왼쪽·오른쪽 화살표로 옮김
 - 처음 배치는 관계 방향 기준 계층형 배치(무작위 없음). 다시 맞출 때는 이름이 같은 클래스의 위치 유지
+- lollipop 관계는 인터페이스 쪽 상자 없이 클래스 상자 오른쪽 빈 자리에 UMLet 원(`()`)을 그림. 인터페이스 이름은 원 쪽 끝 글
+- 클래스 이름은 굵게. namespace 패키지 상자는 1차 이후
 - 외부 연결: 입력은 parser의 모델 Java 형식(`docs/contracts/model-json.md`), 고정 위치는 sync가 `layout-comment.md`에서 읽어 넘김
 
 ### sequence
@@ -82,6 +98,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 | 코드창 + 캔버스 화면 | app | 구현 완료 | Java 11 패키징·구성 테스트 통과; 화면 배치 수동 검수 남음 |
 | Mermaid 클래스 문법 위치 출력 | parser | 구현 중 | 문법 수정·공식 비교 38/38. 전처리·모델 JSON 남음 |
 | Mermaid 시퀀스 문법 위치 출력 | parser | 구현 중 | 문법 수정·공식 비교 38/38. 전처리·모델 JSON 남음 |
+| 모델 JSON Java 입구(가짜 파서) | parser | 구현 완료 | 예시 10쌍만 해석. 진짜 파서 연결 남음 |
 | 모델 → 클래스 상자·연결선 | class | 미구현 | |
 | 모델 → 시퀀스 요소 | sequence | 미구현 | 설계: `docs/sequence/design.md` |
 | 캔버스 편집 → 코드 반영 | sync | 미구현 | 구조 편집 범위 미정 |
