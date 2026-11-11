@@ -1,0 +1,107 @@
+package com.easyuml.sequence;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.baselet.control.basics.geom.Point;
+import com.baselet.control.basics.geom.Rectangle;
+import com.baselet.control.enums.ElementId;
+import com.easyuml.parser.model.Participant;
+import com.easyuml.parser.model.SeqStatement;
+import com.easyuml.parser.model.SequenceModel;
+
+/**
+ * 시퀀스 모델 → UMLet 요소 명세. 설계: docs/sequence/design.md
+ */
+public final class SequenceDiagramConverter {
+
+	static final String BODY_PANEL = "bg=#e0e0e0";
+
+	private SequenceDiagramConverter() {}
+
+	/**
+	 * Requires: model != null (ok·kind는 parser의 ParseResult가 확인)
+	 *           message의 from·to는 model.participants의 name 안에 있음
+	 *           fixed의 점은 머리 상자 왼쪽 위, 정수 (확대 100% 기준 절대 px). fixed, previous는 null 가능
+	 *           measurer != null
+	 * Ensures:  result.specs에 participants마다 key "participant:<name>", "lifeline:<name>" UMLGeneric 두 개,
+	 *           message 문장마다 key "message:<문장 위치(0부터)>" Relation 하나.
+	 *           모든 bounds는 확대 100% 기준 절대 px. 자동 배치한 bounds는 10의 배수.
+	 *           message의 첫 점은 from 몸통 변, 마지막 점은 to 몸통 변 위.
+	 *           fixed에 있는 이름은 머리 상자 bounds.x, y가 fixed 값과 같음.
+	 *           fixed에 없고 previous에 "participant:<name>"이 있으면 머리 상자 bounds.x, y가 그 값과 같음.
+	 *           result.skipped == message가 아닌 문장의 (type, range), 문장 순서.
+	 * Effects:  measurer로 글 너비를 읽는다.
+	 * Contract: docs/contracts/model-json.md
+	 */
+	public static SequenceLayout convert(SequenceModel model, Map<String, Point> fixed, SequenceLayout previous, TextMeasurer measurer) {
+		Map<String, Point> safeFixed = fixed == null ? Collections.<String, Point> emptyMap() : fixed;
+		List<Participant> participants = model.getParticipants();
+		List<SeqStatement> statements = model.getStatements();
+
+		List<String> names = new ArrayList<String>();
+		List<String> headerTexts = new ArrayList<String>();
+		int n = participants.size();
+		int[] widths = new int[n];
+		int[] heights = new int[n];
+		Map<String, Point> decided = new HashMap<String, Point>();
+		for (int k = 0; k < n; k++) {
+			Participant p = participants.get(k);
+			List<String> lines = ParticipantTextBuilder.headerLines(p);
+			int[] size = ParticipantTextBuilder.headerSize(lines, measurer);
+			names.add(p.getName());
+			headerTexts.add(ParticipantTextBuilder.headerText(p));
+			widths[k] = size[0];
+			heights[k] = size[1];
+
+			Point pos = safeFixed.get(p.getName());
+			if (pos == null && previous != null) {
+				ElementSpec old = previous.find(participantKey(p.getName()));
+				if (old != null) {
+					pos = new Point(old.bounds.getX(), old.bounds.getY());
+				}
+			}
+			if (pos != null) {
+				decided.put(p.getName(), pos);
+			}
+		}
+
+		List<SequenceLayouter.Message> messages = new ArrayList<SequenceLayouter.Message>();
+		List<Integer> messageIndexes = new ArrayList<Integer>();
+		List<SkippedStatement> skipped = new ArrayList<SkippedStatement>();
+		for (int i = 0; i < statements.size(); i++) {
+			SeqStatement s = statements.get(i);
+			if ("message".equals(s.getType())) {
+				messages.add(new SequenceLayouter.Message(s.getFrom(), s.getTo(), s.getText()));
+				messageIndexes.add(i);
+			}
+			else {
+				skipped.add(new SkippedStatement(s.getType(), s.getRange()));
+			}
+		}
+
+		SequenceLayouter.Placement placement = SequenceLayouter.place(names, widths, heights, messages, decided, measurer);
+
+		List<ElementSpec> specs = new ArrayList<ElementSpec>();
+		for (int k = 0; k < n; k++) {
+			String name = names.get(k);
+			specs.add(new ElementSpec(participantKey(name), ElementId.UMLGeneric, placement.headers.get(name), headerTexts.get(k), ""));
+			specs.add(new ElementSpec("lifeline:" + name, ElementId.UMLGeneric, placement.bodies.get(name), BODY_PANEL, ""));
+		}
+		for (int m = 0; m < messages.size(); m++) {
+			SeqStatement s = statements.get(messageIndexes.get(m));
+			Rectangle fromBody = placement.bodies.get(s.getFrom());
+			Rectangle toBody = placement.bodies.get(s.getTo());
+			boolean self = s.getFrom().equals(s.getTo());
+			specs.add(MessageRouter.route("message:" + messageIndexes.get(m), fromBody, toBody, self, placement.messageYs.get(m), s.getLineType(), s.getText()));
+		}
+		return new SequenceLayout(specs, skipped);
+	}
+
+	static String participantKey(String name) {
+		return "participant:" + name;
+	}
+}

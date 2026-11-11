@@ -1,0 +1,91 @@
+package com.easyuml.sequence;
+
+import static org.junit.Assert.assertNull;
+
+import org.junit.Test;
+
+import com.baselet.control.basics.geom.Rectangle;
+import com.baselet.diagram.draw.DrawHandler;
+import com.baselet.element.NewGridElement;
+import com.baselet.element.elementnew.uml.Generic;
+import com.baselet.element.interfaces.DrawHandlerInterface;
+import com.baselet.element.relation.Relation;
+import com.baselet.element.sticking.StickableMap;
+
+/**
+ * 만든 패널 글을 UMLet이 오류 없이 해석하는지 본다. 해석에 실패하면 UMLet은 drawError로 빨간 오류를 그린다.
+ */
+public class UmletParseTest {
+
+	private static final String[] LINE_TYPES = { "solid_open", "dotted_open", "solid", "dotted", "solid_cross", "dotted_cross",
+			"solid_point", "dotted_point", "bidirectional_solid", "bidirectional_dotted", "type_33" };
+
+	private static final DrawHandlerInterface HANDLER = new DrawHandlerInterface() {
+		@Override
+		public void updatePropertyPanel() {}
+
+		@Override
+		public int getGridSize() {
+			return 10;
+		}
+
+		@Override
+		public StickableMap getStickableMap() {
+			return StickableMap.EMPTY_MAP;
+		}
+
+		@Override
+		public boolean isInitialized() {
+			return true;
+		}
+	};
+
+	private static final class RecordingRelation extends Relation {
+		String error;
+
+		@Override
+		protected void drawError(DrawHandler drawer, String errorText) {
+			error = errorText;
+		}
+	}
+
+	private static final class RecordingGeneric extends Generic {
+		String error;
+
+		@Override
+		protected void drawError(DrawHandler drawer, String errorText) {
+			error = errorText;
+		}
+	}
+
+	private static String parse(NewGridElement e, ElementSpec s) {
+		e.init(s.bounds, s.panelAttributes, s.additionalAttributes, new HeadlessComponent(), HANDLER);
+		e.updateModelFromText();
+		return e instanceof RecordingRelation ? ((RecordingRelation) e).error : ((RecordingGeneric) e).error;
+	}
+
+	@Test
+	public void everyLineTypeParses() {
+		Rectangle from = new Rectangle(50, 50, 20, 200);
+		Rectangle to = new Rectangle(210, 50, 20, 200);
+		for (String lineType : LINE_TYPES) {
+			ElementSpec s = MessageRouter.route("message:0", from, to, false, 90, lineType, "글 bg=red");
+			assertNull(lineType + " → " + s.panelAttributes, parse(new RecordingRelation(), s));
+		}
+		ElementSpec self = MessageRouter.route("message:0", from, from, true, 90, "solid", "*자기*");
+		assertNull(parse(new RecordingRelation(), self));
+	}
+
+	@Test
+	public void headersAndBodiesParse() {
+		for (String ex : new String[] { "06-seq-basic", "07-seq-blocks" }) {
+			for (ElementSpec s : SequenceDiagramConverter.convert(Examples.model(ex), null, null, Examples.FAKE).specs) {
+				NewGridElement e = s.key.startsWith("message:") ? new RecordingRelation() : new RecordingGeneric();
+				assertNull(s.toString(), parse(e, s));
+			}
+		}
+		ElementSpec tricky = new ElementSpec("participant:X", com.baselet.control.enums.ElementId.UMLGeneric, new Rectangle(20, 20, 80, 30),
+				ParticipantTextBuilder.headerText(Examples.participant("X", "lt=oops", "actor")), "");
+		assertNull(parse(new RecordingGeneric(), tricky));
+	}
+}

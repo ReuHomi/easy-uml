@@ -1,6 +1,6 @@
 # easy-uml 아키텍처
 
-> 최초 작성: 2026-09-30 / 최종 갱신: 2026-11-10
+> 최초 작성: 2026-09-30 / 최종 갱신: 2026-11-11
 
 ## 1. 개요
 
@@ -32,12 +32,13 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - 외부 연결: 입력은 parser의 모델 Java 형식(`docs/contracts/model-json.md`), 고정 위치는 sync가 `layout-comment.md`에서 읽어 넘김
 
 ### sequence
-- 설계: `docs/sequence/design.md`. 코드는 아직 없음
-- 패키지 `com.easyuml.sequence`. 참여자 글 만들기, 처음 배치, 메시지 끝점 계산을 캔버스 접근 없는 함수로 나누고, 결과를 `ElementSpec` 목록으로 돌려줌. 적용 단계는 한 곳
-- 참여자는 머리 상자와 몸통 `UMLGeneric` 두 개, 메시지는 `Relation`. 메시지는 몸통의 왼쪽·오른쪽 변에서 시작해 끝남
+- 설계: `docs/sequence/design.md`. 코드: `umlet-standalone`의 `com.easyuml.sequence`
+- 공개 함수 `SequenceDiagramConverter.convert`가 parser의 `SequenceModel`·고정 위치·이전 배치·측정기를 받아 `SequenceLayout`(UMLet 요소 명세 목록 + 건너뛴 문장)을 돌려줌. 캔버스 접근 없는 함수이며, 캔버스에 넣는 적용 단계는 아직 없음
+- 참여자는 머리 상자와 몸통 `UMLGeneric` 두 개, 메시지는 `Relation`. 메시지는 몸통의 왼쪽·오른쪽 변에서 시작해 끝나며, 몸통을 옮기면 따라옴(UMLet `Stickables`로 테스트)
 - 1차는 참여자·메시지만 그림. 활성 막대·블록·note는 건너뛴 목록으로 돌려줌
 - 좌표는 확대 100%(grid 10) 기준 px. 처음 배치는 참여자 가로 순서, 문장 세로 순서(무작위 없음)
-- 외부 연결: 입력은 parser의 모델 Java 형식(`docs/contracts/model-json.md` §5), 고정 위치는 sync가 `layout-comment.md`에서 읽어 넘김
+- `ElementSpec`, `TextMeasurer`는 이 패키지에 있음
+- 외부 연결: 입력은 parser의 `com.easyuml.parser.model`(`docs/contracts/model-json.md` §5), 고정 위치는 sync가 `layout-comment.md`에서 읽어 넘김
 
 ### sync
 - 설계 문서·코드는 아직 없음. 약속: `docs/contracts/layout-comment.md`(정함), `docs/contracts/id-rule.md`(class와 공동)
@@ -83,7 +84,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 | Mermaid 클래스 문법 위치 출력 | parser | 구현 중 | 문법 수정·공식 비교 38/38. 전처리·모델 JSON 남음 |
 | Mermaid 시퀀스 문법 위치 출력 | parser | 구현 중 | 문법 수정·공식 비교 38/38. 전처리·모델 JSON 남음 |
 | 모델 → 클래스 상자·연결선 | class | 미구현 | |
-| 모델 → 시퀀스 요소 | sequence | 미구현 | 설계: `docs/sequence/design.md` |
+| 모델 → 시퀀스 요소 | sequence | 구현 중 | 변환·배치 함수와 테스트 30개. 캔버스 적용 연결 남음 |
 | 캔버스 편집 → 코드 반영 | sync | 미구현 | 구조 편집 범위 미정 |
 | 저장·불러오기 | app | 미구현 | 저장 형식 미정 |
 | PNG·JPG 내보내기 | app | 미구현 | UMLet 기능 재사용 |
