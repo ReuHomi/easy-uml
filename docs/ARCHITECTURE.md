@@ -1,6 +1,6 @@
 # easy-uml 아키텍처
 
-> 최초 작성: 2026-09-30 / 최종 갱신: 2026-11-10
+> 최초 작성: 2026-09-30 / 최종 갱신: 2026-11-11
 
 ## 1. 개요
 
@@ -22,7 +22,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - `scripts/build-grammar.mjs`: 수정본을 `dist/classParser.cjs`, `dist/sequenceParser.cjs`로 컴파일. `dist/`는 커밋 안 함
 - `scripts/check-patch.mjs`: 원본 + 차이 파일 = 수정본 확인. 결과 OK / MISMATCH / ERROR, 종료 코드 0/1/2
 - 외부 연결: 공식 ClassDB·SequenceDB(npm mermaid 12.0.0)를 파서의 `yy`로 사용. 날것 위치는 줄 1부터, 칸 0부터
-- 출력 형식: `docs/contracts/model-json.md`(초안, schema 1). 정답 예시 9쌍은 `docs/contracts/examples/`
+- 출력 형식: `docs/contracts/model-json.md`(초안, schema 1). 정답 예시 10쌍은 `docs/contracts/examples/`. lollipop 관계의 인터페이스 쪽 이름은 원래 이름으로 넘기고 `classes`에는 넣지 않음
 
 ### class
 - 설계 초안: `docs/class/design.md`. 코드는 아직 없음
@@ -58,7 +58,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 
 | 약속 | 파일 | 정하는 영역 | 쓰는 영역 | 상태 |
 | --- | --- | --- | --- | --- |
-| 모델 JSON 형식 | `docs/contracts/model-json.md` | parser | class, sequence, sync | 구현 중 |
+| 모델 JSON 형식 | `docs/contracts/model-json.md` | parser | class, sequence, sync | 구현 중. lollipop 이름 규칙 보강 |
 | 요소 짝짓기(ID) 규칙 | `docs/contracts/id-rule.md` | class, sync | class, sequence, sync | 구현 중 |
 | 배치 정보 주석 형식 | `docs/contracts/layout-comment.md` | sync | class, sequence, app | 구현 중 |
 | 파서 호출 시점·오류 표시 | `docs/contracts/parser-invocation.md` | app, parser | parser, app | 미구현 |
