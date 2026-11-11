@@ -61,3 +61,22 @@
 ### 남은 일
 - class, sequence, sync 담당 승인
 - 진짜 브리지 구현(다음 parser PR). 예시 9쌍을 테스트 정답으로 사용, 위치 자동 검사 포함
+
+## 2026-11-11 모델 JSON 약속 보강: lollipop 인터페이스 이름
+
+- 브랜치: `docs/parser/lollipop-name` / 작성: ReuHomi / 기록: 00:28
+
+### 변경
+- `docs/contracts/model-json.md`: 4절 `from`·`to`는 lollipop 인터페이스 쪽도 원래 이름으로 넘김. 그 이름은 `classes`에 넣지 않음. 9절 `interface0` 한계 항목 삭제. 10절 예시 표에 10번 추가
+- `docs/contracts/examples/10-class-lollipop.mmd`, `.json`: lollipop 양방향 두 줄 예시 추가. 시험용 브리지로 생성
+- `docs/contracts/examples/06-seq-basic.mmd`, `.json`: 배치 주석을 `%% @layout gap 40`에서 `%% @layout A 120 20`으로 변경(layout-comment 약속 형식). JSON은 주석 원문과 뒤 글자 offset만 바뀜
+
+### 결정
+- schema 1 유지. `from`·`to`의 뜻("코드에 적힌 왼쪽·오른쪽 이름")을 지키도록 고친 것이라 판 번호를 올리지 않음
+- 시험용 브리지가 기존 예시 01~05, 07~09를 해시값까지 같게 다시 만듦
+
+### 남은 일
+- class 담당: 인터페이스 쪽에 상자가 없으므로 lollipop 원을 붙여 그릴 위치를 설계에 반영
+- `docs/contracts/**` 변경이므로 쓰는 영역(class, sequence, sync) 담당 전원 승인 필요
+- layout-comment 약속 PR을 먼저 병합한 뒤 이 PR을 병합
+- 브리지 본체가 이 규칙대로 구현. 예시 10개를 테스트 정답으로 사용
