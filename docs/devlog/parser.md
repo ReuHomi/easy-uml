@@ -81,6 +81,28 @@
 - layout-comment 약속 PR을 먼저 병합한 뒤 이 PR을 병합
 - 브리지 본체가 이 규칙대로 구현. 예시 10개를 테스트 정답으로 사용
 
+## 2026-11-11 모델 JSON Java 형식과 가짜 파서
+
+- 브랜치: `feat/parser/java-entry` / 작성: ReuHomi / 기록: 00:39
+
+### 변경
+- `com/easyuml/parser/model/`: 모델 클래스 16개. 필드 이름 = 약속 JSON 칸 이름, 전체 필드 생성자, 읽기 전용 목록 getter
+- `com/easyuml/parser/ModelJson.java`, `ModelJsonException.java`: Gson으로 JSON → `ParseResult`. schema 1 아님·형식 오류는 `ModelJsonException`
+- `com/easyuml/parser/MermaidParser.java`: 파서 입구 인터페이스
+- `com/easyuml/parser/ExampleFiles.java`, `FakeMermaidParser.java`: 예시 10쌍 로드, `.mmd`와 같은 글이면 그 `.json` 결과 반환
+- 테스트 3개 클래스, 19건 통과(예시 10 lollipop 포함). 예시 전체 range의 offset = 줄 시작 + col 검사 포함
+
+### 결정
+- JSON 처리는 `ModelJson` 한 곳에만 둠. 다른 영역은 Gson 없이 모델 객체만 사용
+- 목록 칸 equals는 getter로 비교. JSON에 칸이 없을 때(null)와 빈 목록을 같게 취급
+
+### 문제
+- main의 #14(예시 10 추가)와 두 기록 문서 충돌 → main 위로 rebase, #14 기록 뒤에 이 기록 배치
+- JDK 21에서 SpotBugs 4.3.0 실패(class file major version 65) → JDK 21 미지원 → Temurin 11.0.33으로 빌드(CI와 같음)
+
+### 남은 일
+- 진짜 파서(브리지 본체)와 Java 호출 연결. `FakeMermaidParser.fromRepository()` 한 줄 교체
+
 ## 2026-11-11 브리지 본체: Mermaid 글 → 모델 JSON
 
 - 브랜치: `feat/parser/bridge-core` / 작성: ReuHomi / 기록: 02:14

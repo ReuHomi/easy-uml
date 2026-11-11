@@ -30,6 +30,13 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - `src/server.mjs`, `src/main.mjs`: 한 줄 JSON 요청·응답 보조 프로그램. 실행 방법과 형식은 `docs/parser/bridge-protocol.md`
 - 외부 연결: 공식 ClassDB·SequenceDB(npm mermaid 12.0.0)를 파서의 `yy`로 사용. 날것 위치는 줄 1부터, 칸 0부터
 - 출력 형식: `docs/contracts/model-json.md`(초안, schema 1). 정답 예시 10쌍은 `docs/contracts/examples/`. lollipop 관계의 인터페이스 쪽 이름은 원래 이름으로 넘기고 `classes`에는 넣지 않음
+- Java 입구: `umlet-standalone`의 `com.easyuml.parser`. 다른 영역은 파서를 `MermaidParser` 타입으로만 받음
+  - `MermaidParser`: Mermaid 글 → `ParseResult` 인터페이스. 문법 오류는 `ok == false` 결과
+  - `ModelJson`: 모델 JSON 글 → `ParseResult`(Gson). Java 쪽 JSON 처리는 이 클래스뿐
+  - `ModelJsonException`: JSON이 아니거나 형식이 다르거나 schema가 1이 아닐 때
+  - `ExampleFiles`: `docs/contracts/examples/` 찾기와 예시 쌍 읽기
+  - `FakeMermaidParser`: 진짜 파서의 대역. 예시 `.mmd`와 같은 글에만 그 `.json` 결과
+  - `model/`: 약속 형식의 Java 클래스 16개(`ParseResult`, `ClassModel`, `SequenceModel`, `SourceRange` 등). `SourceRange.textOf(원문)`로 원문 글 추출
 
 ### class
 - 설계 초안: `docs/class/design.md`. 코드는 아직 없음
@@ -89,6 +96,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 | 코드창 + 캔버스 화면 | app | 구현 완료 | Java 11 패키징·구성 테스트 통과; 화면 배치 수동 검수 남음 |
 | Mermaid 클래스 문법 위치 출력 | parser | 구현 중 | 문법 수정·공식 비교 38/38. 전처리·모델 JSON 남음 |
 | Mermaid 시퀀스 문법 위치 출력 | parser | 구현 중 | 문법 수정·공식 비교 38/38. 전처리·모델 JSON 남음 |
+| 모델 JSON Java 입구(가짜 파서) | parser | 구현 완료 | 예시 10쌍만 해석. 진짜 파서 연결 남음 |
 | 모델 → 클래스 상자·연결선 | class | 미구현 | |
 | 모델 → 시퀀스 요소 | sequence | 미구현 | 설계: `docs/sequence/design.md` |
 | 캔버스 편집 → 코드 반영 | sync | 미구현 | 구조 편집 범위 미정 |
