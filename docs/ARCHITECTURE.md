@@ -1,10 +1,12 @@
 # easy-uml 아키텍처
 
-> 최초 작성: 2026-09-30 / 최종 갱신: 2026-11-11
+> 최초 작성: 2026-09-30. 갱신 이력은 이 파일의 커밋 기록으로 확인한다.
 
 ## 1. 개요
 
 Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥락은 `AGENTS.md` 참고.
+
+- 현황: UMLet 원본 가져오기 — 완료. 파일 수정 없음
 
 ## 2. 전체 흐름
 
@@ -37,6 +39,8 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
   - `ExampleFiles`: `docs/contracts/examples/` 찾기와 예시 쌍 읽기
   - `FakeMermaidParser`: 진짜 파서의 대역. 예시 `.mmd`와 같은 글에만 그 `.json` 결과
   - `model/`: 약속 형식의 Java 클래스 16개(`ParseResult`, `ClassModel`, `SequenceModel`, `SourceRange` 등). `SourceRange.textOf(원문)`로 원문 글 추출
+- 현황: Mermaid 클래스·시퀀스 해석(Node 브리지) — 구현 완료. 약속 예시 10쌍 일치, 공식 예제 76개 호환. Java 연결 남음
+- 현황: 모델 JSON Java 입구(가짜 파서) — 구현 완료. 진짜 파서 연결(`NodeMermaidParser`) 남음
 
 ### class
 - 설계 초안: `docs/class/design.md`. 코드는 `umlet-standalone`의 `com.easyuml.classdiagram`. 1단계 중 모델 없이 되는 글 변환 함수만 있음(`PanelText`, `ColorText`, `RelationNotation`)
@@ -46,6 +50,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - lollipop 관계는 인터페이스 쪽 상자 없이 클래스 상자 오른쪽 빈 자리에 UMLet 원(`()`)을 그림. 인터페이스 이름은 원 쪽 끝 글
 - 클래스 이름은 굵게. namespace 패키지 상자는 1차 이후
 - 외부 연결: 입력은 parser의 모델 Java 형식(`docs/contracts/model-json.md`), 고정 위치는 sync가 `layout-comment.md`에서 읽어 넘김
+- 현황: 모델 → 클래스 상자·연결선 — 미구현
 
 ### sequence
 - 설계: `docs/sequence/design.md`. 코드는 아직 없음
@@ -54,12 +59,14 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - 1차는 참여자·메시지만 그림. 활성 막대·블록·note는 건너뛴 목록으로 돌려줌
 - 좌표는 확대 100%(grid 10) 기준 px. 처음 배치는 참여자 가로 순서, 문장 세로 순서(무작위 없음)
 - 외부 연결: 입력은 parser의 모델 Java 형식(`docs/contracts/model-json.md` §5), 고정 위치는 sync가 `layout-comment.md`에서 읽어 넘김
+- 현황: 모델 → 시퀀스 요소 — 미구현. 설계: `docs/sequence/design.md`
 
 ### sync
 - 설계 문서·코드는 아직 없음. 약속: `docs/contracts/layout-comment.md`(정함), `docs/contracts/id-rule.md`(class와 공동)
 - 패키지 `com.easyuml.sync`. 코드창의 `%% @layout` 줄을 읽어 class·sequence에 고정 위치(`Map<이름, 위치>`)로 넘기고, 캔버스에서 상자를 옮기면 그 줄을 되씀
 - 좌표는 상자 왼쪽 위, 확대 100%(grid 10) 기준 절대 px, 정수. 손으로 옮긴 상자만 기록하고 짝 없는 줄은 지우지 않음
 - 외부 연결: 입력은 코드창 글(app), 출력은 고정 위치(class·sequence)와 코드창 글 수정(app)
+- 현황: 캔버스 편집 → 코드 반영 — 미구현. 구조 편집 범위 미정
 
 ### app
 `umlet-standalone`의 `StandaloneGUIBuilder`가 `CodeEditorPanel`과 기존 UMLet 캔버스·팔레트를 좌우로 배치한다. `CodeEditorPanel`은 Mermaid 텍스트 입력을 화면 메모리에 보관한다. 파서 호출, 다이어그램 반영, 코드 저장은 아직 연결하지 않았다.
@@ -69,6 +76,11 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 `.github/workflows/maven.yml`은 main의 push와 PR에서 Java 11로 데스크톱 모듈을 빌드·검사한다. `-pl umlet-standalone -am`으로 필요한 모듈을 선택하며, standalone ZIP만 업로드하고 파일이 없으면 실패 처리한다.
 
 `umlet-standalone/pom.xml`은 Gson 2.14.0을 제공한다. parser·class·sequence·sync 코드는 같은 모듈에서 JSON 읽기에 사용할 수 있다. 기존 assembly 설정이 Gson JAR을 `Umlet/lib`에 포함하고 manifest의 classpath에도 기록한다. 파서 호출과 모델 변환은 별도 구현 대상이다.
+
+- 현황: 웹·VS Code·Eclipse 모듈 제거 — 구현 중. Maven reactor에서 제외, 소스 디렉터리 보존
+- 현황: 코드창 + 캔버스 화면 — 구현 완료. Java 11 패키징·구성 테스트 통과; 화면 배치 수동 검수 남음
+- 현황: 저장·불러오기 — 미구현. 저장 형식 미정
+- 현황: PNG·JPG 내보내기 — 미구현. UMLet 기능 재사용
 
 ## 4. 약속 목록
 
@@ -91,16 +103,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 
 ## 6. 현황
 
-| 기능 | 영역 | 상태 | 비고 |
-| --- | --- | --- | --- |
-| UMLet 원본 가져오기 | repo | 완료 | 파일 수정 없음 |
-| 웹·VS Code·Eclipse 모듈 제거 | app | 구현 중 | Maven reactor에서 제외, 소스 디렉터리 보존 |
-| 코드창 + 캔버스 화면 | app | 구현 완료 | Java 11 패키징·구성 테스트 통과; 화면 배치 수동 검수 남음 |
-| Mermaid 클래스 문법 위치 출력 | parser | 구현 중 | 문법 수정·공식 비교 38/38. 전처리·모델 JSON 남음 |
-| Mermaid 시퀀스 문법 위치 출력 | parser | 구현 중 | 문법 수정·공식 비교 38/38. 전처리·모델 JSON 남음 |
-| 모델 JSON Java 입구(가짜 파서) | parser | 구현 완료 | 예시 10쌍만 해석. 진짜 파서 연결 남음 |
-| 모델 → 클래스 상자·연결선 | class | 미구현 | |
-| 모델 → 시퀀스 요소 | sequence | 미구현 | 설계: `docs/sequence/design.md` |
-| 캔버스 편집 → 코드 반영 | sync | 미구현 | 구조 편집 범위 미정 |
-| 저장·불러오기 | app | 미구현 | 저장 형식 미정 |
-| PNG·JPG 내보내기 | app | 미구현 | UMLet 기능 재사용 |
+현황은 각 영역 절의 `- 현황:` 줄에 적는다. 영역 PR은 자기 절의 줄만 고친다.
+
+- 형식: `- 현황: <기능> — <상태>. <비고>`
+- 상태는 다섯 가지만 쓴다: `미구현`, `구현 중`, `구현 완료`(코드 완성, 통합 미검증), `완료`(통합 검증까지), `보류`(이유 명시)
