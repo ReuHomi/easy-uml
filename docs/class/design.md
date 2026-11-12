@@ -96,7 +96,8 @@ Java 8 대상이므로 실제로는 `final` 클래스로 만든다.
 | `classDef warm fill:#fdd` + `cssClass "Dog,Duck" warm` | 두 상자에 `bg=#ffdddd` |
 
 - 3자리 색은 6자리로 늘린다. UMLet은 `Integer.decode`로 읽어서 `#f9f`를 `0x000f9f`로 해석한다(`ColorOwn.java:41`).
-- 같은 상자에 여러 문장이 걸리면 코드 순서상 나중 문장이 이긴다.
+- `style`은 `classDef`보다 늘 앞선다(코드 순서와 무관). Mermaid 11.16 렌더링에서 `style`이 요소에 직접 붙기 때문이다. 같은 종류끼리는 코드 순서상 나중 문장이 이긴다. 속성(`bg`, `fg`)마다 따로 정한다.
+- `classDef default`(모든 클래스에 적용)는 1차에서 다루지 않는다.
 - `fill`, `stroke` 외 속성은 1차에서 무시한다.
 
 ## 6. 연결선 표기 (Relation)
