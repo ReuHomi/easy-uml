@@ -1,6 +1,6 @@
 # 2026-11-15 색 우선순위를 Mermaid 처리 순서대로 고침
 
-- 브랜치: `fix/class/style-order` / 작성: Claude / 기록: 15:58
+- 브랜치: `fix/class/style-order` / 작성: Claude / 기록: 15:43
 
 ## 변경
 - `ClassColors.resolve`: 문장을 코드 순서대로 처리. `classDef`는 그 시점에 `cssClass` 표시가 있는 클래스에만 적용, 같은 이름 `classDef`는 합침, 속성마다 마지막 값
