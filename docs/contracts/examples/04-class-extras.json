@@ -74,6 +74,7 @@
       "targets": [
         "Dog"
       ],
+      "styleName": null,
       "text": "style Dog fill:#f9f",
       "range": {"start":{"line":8,"col":2,"offset":121},"end":{"line":8,"col":21,"offset":140}}
     },
@@ -82,6 +83,7 @@
       "targets": [
         "warm"
       ],
+      "styleName": null,
       "text": "classDef warm fill:#fdd",
       "range": {"start":{"line":9,"col":2,"offset":143},"end":{"line":9,"col":25,"offset":166}}
     },
@@ -91,6 +93,7 @@
         "Dog",
         "Duck"
       ],
+      "styleName": "warm",
       "text": "cssClass \"Dog,Duck\" warm",
       "range": {"start":{"line":10,"col":2,"offset":169},"end":{"line":10,"col":26,"offset":193}}
     }
