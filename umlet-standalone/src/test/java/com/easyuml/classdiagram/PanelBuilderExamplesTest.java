@@ -63,7 +63,8 @@ public class PanelBuilderExamplesTest {
 	public void example04ExtrasAndColors() {
 		ClassModel m = model("04-class-extras");
 		assertEquals("*Box<T>*", classText(m, "Box"));
-		assertEquals("*오리*\nbg=#ffdddd", classText(m, "Duck"));
+		// classDef warm이 cssClass보다 먼저 나와 Mermaid 화면에서도 색이 붙지 않음
+		assertEquals("*오리*", classText(m, "Duck"));
 		assertEquals("<<interface>>\n*Flyer*", classText(m, "Flyer"));
 		assertEquals("*Dog*\n--\n--\n+bark() void\nbg=#ff99ff", classText(m, "Dog"));
 	}
@@ -98,30 +99,51 @@ public class PanelBuilderExamplesTest {
 		assertEquals("lt=-\n\\<<use\\>>", RelationTextBuilder.panelText(r));
 	}
 
-	@Test
-	public void styleBeatsClassDefWhateverTheOrder() {
-		List<StyleRule> before = Arrays.asList(
-				new StyleRule("style", Arrays.asList("Dog"), "style Dog fill:#f9f", null),
-				new StyleRule("classDef", Arrays.asList("warm"), "classDef warm fill:#fdd,stroke:#333", null),
-				new StyleRule("cssClass", Arrays.asList("Dog"), "cssClass \"Dog\" warm", null));
-		assertEquals(Arrays.asList("bg=#ff99ff", "fg=#333333"), ClassColors.resolve(before).get("Dog"));
+	private static StyleRule style(String name, String props) {
+		return new StyleRule("style", Arrays.asList(name), "style " + name + " " + props, null);
+	}
 
-		List<StyleRule> after = Arrays.asList(before.get(1), before.get(2), before.get(0));
-		assertEquals(Arrays.asList("bg=#ff99ff", "fg=#333333"), ClassColors.resolve(after).get("Dog"));
+	private static StyleRule classDef(String name, String props) {
+		return new StyleRule("classDef", Arrays.asList(name), "classDef " + name + " " + props, null);
+	}
+
+	private static StyleRule cssClass(String styleName, String... names) {
+		return new StyleRule("cssClass", Arrays.asList(names), "cssClass \"" + String.join(",", names) + "\" " + styleName, null);
+	}
+
+	private static List<String> dogColors(StyleRule... rules) {
+		return ClassColors.resolve(Arrays.asList(rules)).get("Dog");
+	}
+
+	// 아래 기대값은 Mermaid 11.16.1로 같은 글을 그려 Dog 상자의 fill·stroke를 읽은 결과와 같다.
+
+	@Test
+	public void classDefOnlyColorsClassesTaggedBeforeIt() {
+		assertEquals(null, dogColors(classDef("warm", "fill:#fdd"), cssClass("warm", "Dog")));
+		assertEquals(Arrays.asList("bg=#ffdddd"), dogColors(cssClass("warm", "Dog"), classDef("warm", "fill:#fdd")));
 	}
 
 	@Test
-	public void laterStatementOfSameKindWins() {
-		List<StyleRule> rules = Arrays.asList(
-				new StyleRule("classDef", Arrays.asList("warm"), "classDef warm fill:#fdd", null),
-				new StyleRule("classDef", Arrays.asList("cool"), "classDef cool fill:#0ff", null),
-				new StyleRule("cssClass", Arrays.asList("Dog"), "cssClass \"Dog\" warm", null),
-				new StyleRule("cssClass", Arrays.asList("Dog"), "cssClass \"Dog\" cool", null),
-				new StyleRule("style", Arrays.asList("Cat"), "style Cat fill:#111", null),
-				new StyleRule("style", Arrays.asList("Cat"), "style Cat fill:#222", null));
-		Map<String, List<String>> colors = ClassColors.resolve(rules);
-		assertEquals(Arrays.asList("bg=#00ffff"), colors.get("Dog"));
-		assertEquals(Arrays.asList("bg=#222222"), colors.get("Cat"));
+	public void laterStatementWinsBetweenStyleAndClassDef() {
+		assertEquals(Arrays.asList("bg=#ff99ff"),
+				dogColors(cssClass("warm", "Dog"), classDef("warm", "fill:#fdd"), style("Dog", "fill:#f9f")));
+		assertEquals(Arrays.asList("bg=#ffdddd"),
+				dogColors(cssClass("warm", "Dog"), style("Dog", "fill:#f9f"), classDef("warm", "fill:#fdd")));
+		assertEquals(Arrays.asList("bg=#ffdddd"),
+				dogColors(style("Dog", "fill:#f9f"), cssClass("warm", "Dog"), classDef("warm", "fill:#fdd")));
+	}
+
+	@Test
+	public void sameClassDefTwiceAddsUp() {
+		assertEquals(Arrays.asList("bg=#ffdddd", "fg=#333333"),
+				dogColors(cssClass("warm", "Dog"), classDef("warm", "fill:#fdd"), classDef("warm", "stroke:#333")));
+		assertEquals(Arrays.asList("bg=#00ff00"),
+				dogColors(cssClass("warm", "Dog"), classDef("warm", "fill:#fdd"), classDef("warm", "fill:#0f0")));
+	}
+
+	@Test
+	public void laterStyleWins() {
+		assertEquals(Arrays.asList("bg=#222222"), dogColors(style("Dog", "fill:#111"), style("Dog", "fill:#222")));
 	}
 
 	@Test

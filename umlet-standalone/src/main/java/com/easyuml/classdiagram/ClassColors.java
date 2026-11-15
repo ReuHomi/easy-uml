@@ -2,9 +2,11 @@ package com.easyuml.classdiagram;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.easyuml.parser.model.StyleRule;
 
@@ -17,55 +19,59 @@ public final class ClassColors {
 	private ClassColors() {}
 
 	/**
-	 * Purpose:  Mermaid 화면과 같은 색을 고른다. Mermaid는 `style`(요소에 직접 붙는 스타일)을
-	 *           `classDef`보다 늘 앞세운다(코드 순서와 무관, Mermaid 11.16 렌더링으로 확인).
+	 * Purpose:  Mermaid 화면과 같은 색을 고른다. Mermaid(ClassDB)는 문장을 코드 순서대로 처리하며
+	 *           클래스마다 스타일 목록에 덧붙이고, 화면에는 속성마다 마지막 값이 보인다.
+	 *           - `style C ...`: C의 목록에 덧붙임
+	 *           - `cssClass "C,..." S`: C에 스타일 이름 S를 표시만 함(색은 붙이지 않음)
+	 *           - `classDef S ...`: 그 시점에 S 표시가 있는 클래스의 목록에 덧붙임.
+	 *             뒤에 나오는 `cssClass`에는 적용되지 않음. 같은 이름을 다시 정의하면 앞 정의에 더해짐
 	 * Requires: styles != null && 각 항목의 kind ∈ {style, classDef, cssClass}
-	 * Ensures:  result의 키 == 색이 하나라도 정해진 클래스 이름들.
-	 *           result.get(c) == ["bg=..."]?, ["fg=..."]? 순서의 목록이고 각 값은
-	 *             c를 대상으로 하는 `style` 문장 중 그 속성을 가진 마지막 문장의 값,
-	 *             그런 문장이 없으면 c에 `cssClass`로 붙은 스타일 중 그 속성을 가진 마지막 것의 값
+	 * Ensures:  result의 키 == 위 처리 후 bg나 fg가 하나라도 정해진 클래스 이름들 (처음 정해진 순서)
+	 *           && result.get(c) == ["bg=..."]?, ["fg=..."]? 순서이고 각 값은 c의 목록에서 그 속성의 마지막 값
 	 *           (값은 ColorText.toUmletColor를 거친 것)
 	 * Effects:  없음
 	 * Contract: docs/contracts/model-json.md
 	 */
 	public static Map<String, List<String>> resolve(List<StyleRule> styles) {
-		Map<String, Map<String, String>> classDefs = new HashMap<String, Map<String, String>>();
+		Map<String, Set<String>> tags = new HashMap<String, Set<String>>();
+		Map<String, Map<String, String>> colors = new LinkedHashMap<String, Map<String, String>>();
 		for (StyleRule rule : styles) {
-			if ("classDef".equals(rule.getKind())) {
-				Map<String, String> props = properties(rule.getText());
+			if ("style".equals(rule.getKind())) {
 				for (String name : rule.getTargets()) {
-					classDefs.put(name, props);
+					append(colors, name, properties(rule.getText()));
 				}
 			}
-		}
-
-		Map<String, Map<String, String>> fromClass = new LinkedHashMap<String, Map<String, String>>();
-		Map<String, Map<String, String>> fromStyle = new LinkedHashMap<String, Map<String, String>>();
-		for (StyleRule rule : styles) {
-			if ("cssClass".equals(rule.getKind())) {
-				Map<String, String> props = classDefs.get(lastToken(rule.getText()));
-				if (props != null) {
-					putAll(fromClass, rule.getTargets(), props);
+			else if ("cssClass".equals(rule.getKind())) {
+				String styleName = lastToken(rule.getText());
+				for (String name : rule.getTargets()) {
+					if (!tags.containsKey(name)) {
+						tags.put(name, new HashSet<String>());
+					}
+					tags.get(name).add(styleName);
 				}
 			}
-			else if ("style".equals(rule.getKind())) {
-				putAll(fromStyle, rule.getTargets(), properties(rule.getText()));
+			else if ("classDef".equals(rule.getKind())) {
+				Map<String, String> props = properties(rule.getText());
+				for (String styleName : rule.getTargets()) {
+					for (Map.Entry<String, Set<String>> tagged : tags.entrySet()) {
+						if (tagged.getValue().contains(styleName)) {
+							append(colors, tagged.getKey(), props);
+						}
+					}
+				}
 			}
 		}
 
 		Map<String, List<String>> result = new LinkedHashMap<String, List<String>>();
-		for (String name : union(fromClass, fromStyle)) {
-			Map<String, String> merged = new HashMap<String, String>();
-			copy(fromClass.get(name), merged);
-			copy(fromStyle.get(name), merged);
+		for (Map.Entry<String, Map<String, String>> entry : colors.entrySet()) {
 			List<String> lines = new ArrayList<String>();
 			for (String key : new String[] { "bg", "fg" }) {
-				if (merged.containsKey(key)) {
-					lines.add(key + "=" + merged.get(key));
+				if (entry.getValue().containsKey(key)) {
+					lines.add(key + "=" + entry.getValue().get(key));
 				}
 			}
 			if (!lines.isEmpty()) {
-				result.put(name, lines);
+				result.put(entry.getKey(), lines);
 			}
 		}
 		return result;
@@ -95,30 +101,13 @@ public final class ClassColors {
 		return parts[parts.length - 1];
 	}
 
-	private static void putAll(Map<String, Map<String, String>> target, List<String> names, Map<String, String> props) {
-		for (String name : names) {
-			Map<String, String> current = target.get(name);
-			if (current == null) {
-				current = new HashMap<String, String>();
-				target.put(name, current);
-			}
-			current.putAll(props);
+	private static void append(Map<String, Map<String, String>> colors, String name, Map<String, String> props) {
+		if (props.isEmpty()) {
+			return;
 		}
-	}
-
-	private static void copy(Map<String, String> from, Map<String, String> to) {
-		if (from != null) {
-			to.putAll(from);
+		if (!colors.containsKey(name)) {
+			colors.put(name, new HashMap<String, String>());
 		}
-	}
-
-	private static List<String> union(Map<String, ?> a, Map<String, ?> b) {
-		List<String> names = new ArrayList<String>(a.keySet());
-		for (String name : b.keySet()) {
-			if (!names.contains(name)) {
-				names.add(name);
-			}
-		}
-		return names;
+		colors.get(name).putAll(props);
 	}
 }
