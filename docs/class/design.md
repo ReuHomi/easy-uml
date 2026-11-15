@@ -93,10 +93,16 @@ Java 8 대상이므로 실제로는 `final` 클래스로 만든다.
 | --- | --- |
 | `style Dog fill:#f9f` | `Dog` 상자에 `bg=#ff99ff` |
 | `style Dog stroke:#333` | `fg=#333333` |
-| `classDef warm fill:#fdd` + `cssClass "Dog,Duck" warm` | 두 상자에 `bg=#ffdddd` |
+| `cssClass "Dog,Duck" warm` 다음 `classDef warm fill:#fdd` | 두 상자에 `bg=#ffdddd` |
+| `classDef warm fill:#fdd` 다음 `cssClass "Dog,Duck" warm` | 색 없음(Mermaid 화면과 같음) |
 
 - 3자리 색은 6자리로 늘린다. UMLet은 `Integer.decode`로 읽어서 `#f9f`를 `0x000f9f`로 해석한다(`ColorOwn.java:41`).
-- `style`은 `classDef`보다 늘 앞선다(코드 순서와 무관). Mermaid 11.16 렌더링에서 `style`이 요소에 직접 붙기 때문이다. 같은 종류끼리는 코드 순서상 나중 문장이 이긴다. 속성(`bg`, `fg`)마다 따로 정한다.
+- 우선순위는 Mermaid `ClassDB`의 처리 순서를 따른다. 문장을 코드 순서대로 읽으며 클래스마다 스타일 목록에 덧붙이고, 속성(`bg`, `fg`)마다 마지막 값을 쓴다.
+  - `style C ...`: C의 목록에 덧붙인다.
+  - `cssClass "C,..." S`: C에 S 표시만 한다. 색은 붙이지 않는다.
+  - `classDef S ...`: 그 시점에 S 표시가 있는 클래스에만 덧붙인다. 뒤에 나오는 `cssClass`에는 적용되지 않는다.
+  - 같은 이름의 `classDef`가 두 번 나오면 앞 정의에 더해진다. 같은 속성은 나중 값이 이긴다.
+- 근거: Mermaid 11.16.1 `ClassDB.setCssClass`·`defineClass`·`setCssStyle` 코드와, 같은 글을 그려 상자 fill·stroke를 읽은 결과(PR #20 리뷰 후속). 고정 버전 12.0.0은 이 작업 환경에서 받을 수 없어 직접 돌리지 못했다. 12.0.0 변경 기록에는 클래스 다이어그램 색 적용 순서에 대한 변경이 없다.
 - `classDef default`(모든 클래스에 적용)는 1차에서 다루지 않는다.
 - `fill`, `stroke` 외 속성은 1차에서 무시한다.
 
