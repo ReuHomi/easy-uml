@@ -142,6 +142,14 @@ public class PanelBuilderExamplesTest {
 	}
 
 	@Test
+	public void inlineStyleNameComesFromStyleNameField() {
+		StyleRule inline = new StyleRule("cssClass", Arrays.asList("Dog"), "warm", ":::warm", null);
+		assertEquals(dogColors(cssClass("warm", "Dog"), classDef("warm", "fill:#fdd")),
+				dogColors(inline, classDef("warm", "fill:#fdd")));
+		assertEquals(Arrays.asList("bg=#ffdddd"), dogColors(inline, classDef("warm", "fill:#fdd")));
+	}
+
+	@Test
 	public void laterStyleWins() {
 		assertEquals(Arrays.asList("bg=#222222"), dogColors(style("Dog", "fill:#111"), style("Dog", "fill:#222")));
 	}

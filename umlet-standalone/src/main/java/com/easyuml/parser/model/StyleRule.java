@@ -20,15 +20,23 @@ public final class StyleRule {
 	/** style이면 대상 클래스, classDef이면 스타일 이름, cssClass이면 대상 클래스들. */
 	private List<String> targets;
 
-	/** 문장 원문. */
+	/** cssClass이면 붙이는 스타일 이름. style과 classDef는 null (약속 문서 4절). */
+	private String styleName;
+
+	/** range 구간의 원문. */
 	private String text;
 
-	/** 문장 전체. */
+	/** 문장 전체. 줄임 표기는 :::이름 부분. */
 	private SourceRange range;
 
 	public StyleRule(String kind, List<String> targets, String text, SourceRange range) {
+		this(kind, targets, null, text, range);
+	}
+
+	public StyleRule(String kind, List<String> targets, String styleName, String text, SourceRange range) {
 		this.kind = kind;
 		this.targets = targets == null ? new ArrayList<String>() : new ArrayList<String>(targets);
+		this.styleName = styleName;
 		this.text = text;
 		this.range = range;
 	}
@@ -42,6 +50,10 @@ public final class StyleRule {
 			return Collections.emptyList();
 		}
 		return Collections.unmodifiableList(targets);
+	}
+
+	public String getStyleName() {
+		return styleName;
 	}
 
 	public String getText() {
@@ -63,19 +75,21 @@ public final class StyleRule {
 		StyleRule other = (StyleRule) obj;
 		return Objects.equals(kind, other.kind)
 				&& getTargets().equals(other.getTargets())
+				&& Objects.equals(styleName, other.styleName)
 				&& Objects.equals(text, other.text)
 				&& Objects.equals(range, other.range);
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(kind, getTargets(), text, range);
+		return Objects.hash(kind, getTargets(), styleName, text, range);
 	}
 
 	@Override
 	public String toString() {
 		return "StyleRule{kind=" + kind
 				+ ", targets=" + getTargets()
+				+ ", styleName=" + styleName
 				+ ", text=" + text
 				+ ", range=" + range
 				+ "}";
