@@ -66,6 +66,88 @@ public final class ModelJson {
 		}
 	}
 
+	/**
+	 * Purpose:  브리지에 보낼 버전 확인 요청 한 줄을 만든다.
+	 * Ensures:  result는 줄바꿈이 없는 JSON 글 {"id":id,"op":"hello"}
+	 * Effects:  없음
+	 * Contract: docs/parser/bridge-protocol.md
+	 */
+	static String helloRequest(long id) {
+		JsonObject request = new JsonObject();
+		request.addProperty("id", id);
+		request.addProperty("op", "hello");
+		return request.toString();
+	}
+
+	/**
+	 * Purpose:  브리지에 보낼 해석 요청 한 줄을 만든다. 글 안의 줄바꿈은 이스케이프되어 요청이 한 줄로 남는다.
+	 * Requires: text != null
+	 * Ensures:  result에 줄바꿈 문자(\n, \r)가 없다
+	 *           && JSON으로 읽으면 id == id && op == "parse" && text == text
+	 * Effects:  없음
+	 * Contract: docs/parser/bridge-protocol.md
+	 */
+	static String parseRequest(long id, String text) {
+		if (text == null) {
+			throw new NullPointerException("text");
+		}
+		JsonObject request = new JsonObject();
+		request.addProperty("id", id);
+		request.addProperty("op", "parse");
+		request.addProperty("text", text);
+		return request.toString();
+	}
+
+	/**
+	 * Purpose:  브리지 응답 한 줄을 읽는다.
+	 * Requires: line은 입출력 문서 4절 형식의 응답 한 줄
+	 * Ensures:  result.getOp() == "hello" ==> getBridge, getMermaid, getSchema가 응답 값과 같다
+	 *           result.getOp() == "parse" ==> getResult().equals(ModelJson.parse(응답의 result 칸을 JSON 글로 쓴 것))
+	 *           result.getOp() == "error" ==> getMessage()가 응답 값과 같다
+	 *           응답의 id가 null ==> result.getId() == null
+	 *           line이 JSON이 아니거나, op가 셋 중 하나가 아니거나, 칸이 빠졌으면 ModelJsonException을 던진다.
+	 * Effects:  없음
+	 * Contract: docs/parser/bridge-protocol.md
+	 */
+	static BridgeResponse parseResponse(String line) {
+		try {
+			JsonObject root = JsonParser.parseString(line).getAsJsonObject();
+			JsonElement idElement = root.get("id");
+			if (idElement == null) {
+				throw new ModelJsonException("'id' 칸이 없다");
+			}
+			Long id = idElement.isJsonNull() ? null : Long.valueOf(requireNumber(root, "id").getAsBigDecimal().longValueExact());
+			String op = requireString(root, "op");
+			if ("hello".equals(op)) {
+				String bridge = requireString(root, "bridge");
+				String mermaid = requireString(root, "mermaid");
+				int schema = requireNumber(root, "schema").getAsBigDecimal().intValueExact();
+				return new BridgeResponse(id, op, bridge, mermaid, schema, null, null);
+			}
+			if ("parse".equals(op)) {
+				JsonElement result = root.get("result");
+				if (result == null || !result.isJsonObject()) {
+					throw new ModelJsonException("'result' 칸이 객체가 아니다: " + result);
+				}
+				return new BridgeResponse(id, op, null, null, 0, null, parse(result.toString()));
+			}
+			if ("error".equals(op)) {
+				return new BridgeResponse(id, op, null, null, 0, requireString(root, "message"), null);
+			}
+			throw new ModelJsonException("알 수 없는 op: " + op);
+		} catch (JsonParseException | IllegalStateException | ClassCastException | ArithmeticException | NumberFormatException | UnsupportedOperationException e) {
+			throw new ModelJsonException("브리지 응답 형식이 아니다: " + e.getMessage(), e);
+		}
+	}
+
+	private static String requireString(JsonObject root, String name) {
+		JsonElement element = root.get(name);
+		if (element == null || !element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
+			throw new ModelJsonException("'" + name + "' 칸이 문자열이 아니다: " + element);
+		}
+		return element.getAsString();
+	}
+
 	private static JsonPrimitive requireNumber(JsonObject root, String name) {
 		JsonElement element = root.get(name);
 		if (element == null || !element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
