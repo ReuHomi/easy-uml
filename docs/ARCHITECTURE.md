@@ -31,7 +31,8 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - `src/parse.mjs`: 입구 `parse(text)`. 문법 오류는 `ok: false` 결과
 - `src/server.mjs`, `src/main.mjs`: 한 줄 JSON 요청·응답 보조 프로그램. 실행 방법과 형식은 `docs/parser/bridge-protocol.md`
 - 외부 연결: 공식 ClassDB·SequenceDB(npm mermaid 12.0.0)를 파서의 `yy`로 사용. 날것 위치는 줄 1부터, 칸 0부터
-- 출력 형식: `docs/contracts/model-json.md`(초안, schema 1). 정답 예시 10쌍은 `docs/contracts/examples/`. lollipop 관계의 인터페이스 쪽 이름은 원래 이름으로 넘기고 `classes`에는 넣지 않음
+- 출력 형식: `docs/contracts/model-json.md`(초안, schema 1). 정답 예시 11쌍은 `docs/contracts/examples/`. lollipop 관계의 인터페이스 쪽 이름은 원래 이름으로 넘기고 `classes`에는 넣지 않음
+- 줄임 표기 `class Dog:::warm`: `styles`에 `kind: "cssClass"`, `styleName`, `:::warm` 부분만 가리키는 `range`·`text`로 넘김. `styles`는 코드 순서
 - Java 입구: `umlet-standalone`의 `com.easyuml.parser`. 다른 영역은 파서를 `MermaidParser` 타입으로만 받음
   - `MermaidParser`: Mermaid 글 → `ParseResult` 인터페이스. 문법 오류는 `ok == false` 결과
   - `ModelJson`: 모델 JSON 글 → `ParseResult`(Gson). Java 쪽 JSON 처리는 이 클래스뿐
