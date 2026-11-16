@@ -39,9 +39,13 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
   - `ModelJsonException`: JSON이 아니거나 형식이 다르거나 schema가 1이 아닐 때
   - `ExampleFiles`: `docs/contracts/examples/` 찾기와 예시 쌍 읽기
   - `FakeMermaidParser`: 진짜 파서의 대역. 예시 `.mmd`와 같은 글에만 그 `.json` 결과
+  - `NodeMermaidParser`: 진짜 파서. `node mermaid-bridge/src/main.mjs`를 띄워 한 줄 JSON으로 해석(`docs/parser/bridge-protocol.md`). 첫 `parse` 때 시작, 시간 제한 시작 15초·요청 3초. 시작 실패·시간 초과·종료는 `ok == false` 결과, 다음 `parse` 때 다시 띄움. 다 쓰면 `close()`
+  - `NodeMermaidParser` 실행 조건: Node v22.22.2 이상 v23 미만, 또는 v24.15.0 이상, `mermaid-bridge`에서 `npm ci`와 `npm run build:grammar` 1회. 시스템 속성 `easyuml.node`, `easyuml.bridge.dir`로 경로 변경 가능
+  - `BridgeResponse`(패키지 전용): 브리지 응답 한 줄. `ModelJson.helloRequest`·`parseRequest`·`parseResponse`가 요청·응답 글 처리
   - `model/`: 약속 형식의 Java 클래스 16개(`ParseResult`, `ClassModel`, `SequenceModel`, `SourceRange` 등). `SourceRange.textOf(원문)`로 원문 글 추출
-- 현황: Mermaid 클래스·시퀀스 해석(Node 브리지) — 구현 완료. 약속 예시 10쌍 일치, 공식 예제 76개 호환. Java 연결 남음
-- 현황: 모델 JSON Java 입구(가짜 파서) — 구현 완료. 진짜 파서 연결(`NodeMermaidParser`) 남음
+- 현황: Mermaid 클래스·시퀀스 해석(Node 브리지) — 구현 완료. 약속 예시 10쌍 일치, 공식 예제 76개 호환
+- 현황: 모델 JSON Java 입구(가짜 파서) — 구현 완료
+- 현황: Java에서 진짜 파서 호출(`NodeMermaidParser`) — 구현 완료. 예시 10쌍이 가짜 파서와 같은 결과. 다른 영역 연결과 Node 없는 PC용 설치 묶음 남음
 
 ### class
 - 설계 초안: `docs/class/design.md`. 코드는 `umlet-standalone`의 `com.easyuml.classdiagram`
