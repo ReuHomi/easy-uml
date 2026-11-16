@@ -13,6 +13,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v5
+    - name: Set up Node 22.22.2
+      uses: actions/setup-node@v4
+      with:
+        node-version: '22.22.2'
+        cache: npm
+        cache-dependency-path: mermaid-bridge/package-lock.json
+    - name: Install and verify Mermaid bridge
+      working-directory: mermaid-bridge
+      run: |
+        npm ci
+        npm run check:patch
+        npm test
     - name: Set up JDK 11
       uses: actions/setup-java@v5
       with:
@@ -21,6 +33,21 @@ jobs:
         cache: maven
     - name: Build with Maven
       run: mvn -B -pl umlet-standalone -am clean install -P checks
+    - name: Verify Java-Node integration tests ran
+      run: |
+        python3 - <<'PY'
+        from pathlib import Path
+        import xml.etree.ElementTree as ET
+
+        report = Path('umlet-standalone/target/surefire-reports/TEST-com.easyuml.parser.NodeMermaidParserTest.xml')
+        if not report.is_file():
+            raise SystemExit(f'Missing integration test report: {report}')
+        suite = ET.parse(report).getroot()
+        counts = {key: int(suite.get(key, '0')) for key in ('tests', 'skipped', 'failures', 'errors')}
+        print(f'NodeMermaidParserTest: {counts}')
+        if counts['tests'] < 5 or any(counts[key] for key in ('skipped', 'failures', 'errors')):
+            raise SystemExit('Java-Node integration tests must run without skips or failures')
+        PY
     - uses: actions/upload-artifact@v4
       with:
         name: Umlet Standalone
