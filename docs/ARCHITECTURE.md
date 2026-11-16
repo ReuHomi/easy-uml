@@ -44,9 +44,11 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
   - `ParseService`: 코드창용 호출 도우미. 작업 스레드(`easyuml-parse`) 하나에서 해석, 마지막 `submit` 뒤 300ms 조용하면 해석, 가장 최신 글의 결과만 `callbackExecutor`로 `Listener`에 넘김. `warmUp`·`close` 포함. 사용법은 `docs/contracts/parser-invocation.md`
   - `BridgeResponse`(패키지 전용): 브리지 응답 한 줄. `ModelJson.helloRequest`·`parseRequest`·`parseResponse`가 요청·응답 글 처리
   - `model/`: 약속 형식의 Java 클래스 16개(`ParseResult`, `ClassModel`, `SequenceModel`, `SourceRange` 등). `SourceRange.textOf(원문)`로 원문 글 추출
+  - 통합 테스트: `umlet-standalone/src/test/java/com/easyuml/parser/integration/`(글 → 진짜 파서 → 변환). 확인 항목과 요구사항 대응표는 `docs/parser/integration-tests.md`
 - 현황: Mermaid 클래스·시퀀스 해석(Node 브리지) — 구현 완료. 약속 예시 11쌍 일치, 공식 예제 76개 호환
 - 현황: 모델 JSON Java 입구(가짜 파서) — 구현 완료
 - 현황: Java에서 진짜 파서 호출(`NodeMermaidParser`) — 구현 완료. 예시 11쌍이 가짜 파서와 같은 결과. 다른 영역 연결과 Node 없는 PC용 설치 묶음 남음
+- 현황: 통합 테스트 틀 — 구현 중. 클래스 경로 완료. sequence 변환과 sync 되쓰기는 들어오면 더함
 
 ### class
 - 설계 초안: `docs/class/design.md`. 코드는 `umlet-standalone`의 `com.easyuml.classdiagram`
