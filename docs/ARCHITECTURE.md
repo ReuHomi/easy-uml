@@ -70,11 +70,14 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - 현황: 모델 → 시퀀스 요소 — 미구현. 설계: `docs/sequence/design.md`
 
 ### sync
-- 설계 문서·코드는 아직 없음. 약속: `docs/contracts/layout-comment.md`(정함), `docs/contracts/id-rule.md`(class와 공동)
-- 패키지 `com.easyuml.sync`. 코드창의 `%% @layout` 줄을 읽어 class·sequence에 고정 위치(`Map<이름, 위치>`)로 넘기고, 캔버스에서 상자를 옮기면 그 줄을 되씀
-- 좌표는 상자 왼쪽 위, 확대 100%(grid 10) 기준 절대 px, 정수. 손으로 옮긴 상자만 기록하고 짝 없는 줄은 지우지 않음
-- 외부 연결: 입력은 코드창 글(app), 출력은 고정 위치(class·sequence)와 코드창 글 수정(app)
-- 현황: 캔버스 편집 → 코드 반영 — 미구현. 구조 편집 범위 미정
+- 구현: `umlet-standalone`의 `com.easyuml.sync.LayoutComments`. 사용법은 `docs/sync/layout-comments.md`
+- 약속: `docs/contracts/layout-comment.md`, 이름 짝짓기는 `docs/contracts/id-rule.md`
+- `readComments`는 파서 주석 목록, `readSource`는 원문에서 이름별 고정 위치(`Map<String, Point>`)를 읽는다. 같은 이름은 첫 유효한 줄을 사용한다.
+- `write`는 이동한 상자 하나의 배치 주석을 갱신하거나 추가한다. 기존 줄은 숫자만 바꾸고 다른 원문과 짝 없는 주석은 보존한다.
+- 좌표는 상자 왼쪽 위, 확대 100%(grid 10) 기준 절대 px, Java int 범위다.
+- 외부 연결: parser의 주석을 읽어 class·sequence에 고정 위치를 전달한다. 원문 되쓰기 결과를 코드창에 적용하는 것은 app 호출부가 담당한다.
+- 현황: 배치 주석 읽기·쓰기 — 구현 완료. 단위 테스트 통과, parser 통합 테스트 대역 교체와 화면 연결 남음
+- 현황: 캔버스 편집 → 코드 반영 — 미구현. 이동 이벤트 연결과 구조 편집 범위 결정 남음
 
 ### app
 `umlet-standalone`의 `StandaloneGUIBuilder`가 `CodeEditorPanel`과 기존 UMLet 캔버스·팔레트를 좌우로 배치한다. `CodeEditorPanel`은 Mermaid 텍스트 입력을 화면 메모리에 보관한다. 파서 호출, 다이어그램 반영, 코드 저장은 아직 연결하지 않았다.
