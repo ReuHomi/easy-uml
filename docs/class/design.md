@@ -238,7 +238,7 @@ public final class ClassDiagramConverter {
 | --- | --- | --- |
 | 1 | `ClassTextBuilder`, 연결선 `lt` 표기 + 테스트 | parser의 Java 모델 형식(아래 요청 1) |
 | 2 | `BoxSizer`, `ClassLayouter`, `RelationRouter` + 테스트 | 1 |
-| 3 | `DiagramApplier`, 코드창 반영 연결 | `parser-invocation.md`, 브리지 구현 |
+| 3 | `DiagramApplier`, 코드창 반영 연결 — app이 맡음(15절 4번). class는 `convert`에 `previous`를 넘겨받아 상자 위치를 지킨다 | `parser-invocation.md`, 브리지 구현 |
 | 4 | 다시 맞추기, 고정 위치 | `id-rule.md`, `layout-comment.md` |
 | 5 | namespace 패키지 상자, 연결선 꺾기 보존 | 1차 이후 |
 
@@ -255,8 +255,9 @@ public final class ClassDiagramConverter {
 
 | 번호 | 대상 | 내용 | 상태 |
 | --- | --- | --- | --- |
-| 1 | parser | 모델 JSON을 담는 Java 형식(`com.easyuml.parser`, Gson)과 예시 JSON 읽기 도우미(`FakeMermaidParser`) | PR #15 리뷰 중 |
+| 1 | parser | 모델 JSON을 담는 Java 형식(`com.easyuml.parser`, Gson)과 예시 JSON 읽기 도우미(`FakeMermaidParser`) | 반영됨(#15) |
 | 2 | class·sync | `id-rule.md` 초안. 클래스는 `name`, 관계는 묶음 키 + 순번 | 반영됨(#13) |
 | 3 | sync | `layout-comment.md` 좌표 기준 "상자 왼쪽 위, 확대 100% 기준 절대 px, 정수" | 반영됨(#13) |
-| 4 | app | `DiagramApplier`를 class에 둘지 app에 둘지. `ElementFactorySwing.create`와 `DiagramHandler`만 쓰며 `com.baselet` 파일은 고치지 않음 | 답 대기. 13절 3단계 전까지 필요 |
-| 5 | parser | lollipop 인터페이스 이름을 따로 `class`로 선언한 경우(`class Drivable` + `Drivable ()-- Car`) `classes`에 들어가는지 약속에 명시. class는 이 경우에도 lollipop 쪽은 상자에 붙이지 않고 원으로 그림 | #14 병합본에 이 경우가 없음. 이 PR 병합 후 parser에 요청 |
+| 4 | app | `DiagramApplier`를 class에 둘지 app에 둘지. `ElementFactorySwing.create`와 `DiagramHandler`만 쓰며 `com.baselet` 파일은 고치지 않음 | app이 맡기로 함(#25 댓글, 2026-11-16). class는 `ClassLayout`까지 만들고, 캔버스 반영과 캔버스 → `ClassLayout`(다음 `previous`)은 app |
+| 5 | parser | lollipop 인터페이스 이름을 따로 `class`로 선언한 경우(`class Drivable` + `Drivable ()-- Car`) `classes`에 들어가는지 약속에 명시. class는 이 경우에도 lollipop 쪽은 상자에 붙이지 않고 원으로 그림 | 약속에 아직 없음. class는 이 경우 `Drivable` 상자를 따로 그리고 lollipop 원은 `Car` 쪽에 그린다(지금 동작) |
+| 6 | app | 다시 해석할 때 마지막으로 반영한 `ClassLayout`(사용자가 옮긴 위치 포함)을 `convert`의 `previous`로 넘기기. 빠지면 글자를 칠 때마다 상자가 처음 배치로 돌아감 | #26 리뷰로 요청 |
