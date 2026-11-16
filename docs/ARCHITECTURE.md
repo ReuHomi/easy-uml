@@ -84,7 +84,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 
 - 현황: 웹·VS Code·Eclipse 모듈 제거 — 구현 중. Maven reactor에서 제외, 소스 디렉터리 보존
 - 현황: 코드창 + 캔버스 화면 — 구현 완료. Java 11 패키징·구성 테스트 통과; 화면 배치 수동 검수 남음
-- 현황: Node 브리지 CI 검증 — 구현 완료. Node 22.22.2 설치·패치 검사·npm 테스트 후 Maven 통합 테스트 실행 확인; GitHub Actions 실행 검증 남음
+- 현황: Node 브리지 CI 검증 — 구현 및 GitHub Actions 검증 완료. Node 22.22.2, Node 테스트 47건 통과, `NodeMermaidParserTest` 5건(skip·실패·오류 0), Maven 빌드 및 Umlet Standalone 아티팩트 업로드 성공. [GitHub Actions 실행 결과](https://github.com/ReuHomi/easy-uml/actions/runs/43811415470)
 - 현황: 저장·불러오기 — 미구현. 저장 형식 미정
 - 현황: PNG·JPG 내보내기 — 미구현. UMLet 기능 재사용
 
