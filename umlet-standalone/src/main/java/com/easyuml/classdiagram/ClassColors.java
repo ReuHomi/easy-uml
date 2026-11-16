@@ -22,7 +22,8 @@ public final class ClassColors {
 	 * Purpose:  Mermaid 화면과 같은 색을 고른다. Mermaid(ClassDB)는 문장을 코드 순서대로 처리하며
 	 *           클래스마다 스타일 목록에 덧붙이고, 화면에는 속성마다 마지막 값이 보인다.
 	 *           - `style C ...`: C의 목록에 덧붙임
-	 *           - `cssClass "C,..." S`: C에 스타일 이름 S를 표시만 함(색은 붙이지 않음)
+	 *           - `cssClass "C,..." S`: C에 스타일 이름 S를 표시만 함(색은 붙이지 않음).
+	 *             줄임 표기 `class C:::S`도 같은 항목으로 옴(styleName == S)
 	 *           - `classDef S ...`: 그 시점에 S 표시가 있는 클래스의 목록에 덧붙임.
 	 *             뒤에 나오는 `cssClass`에는 적용되지 않음. 같은 이름을 다시 정의하면 앞 정의에 더해짐
 	 * Requires: styles != null && 각 항목의 kind ∈ {style, classDef, cssClass}
@@ -33,7 +34,7 @@ public final class ClassColors {
 	 * Contract: docs/contracts/model-json.md
 	 */
 	public static Map<String, List<String>> resolve(List<StyleRule> styles) {
-		Map<String, Set<String>> tags = new HashMap<String, Set<String>>();
+		Map<String, Set<String>> tags = new LinkedHashMap<String, Set<String>>();
 		Map<String, Map<String, String>> colors = new LinkedHashMap<String, Map<String, String>>();
 		for (StyleRule rule : styles) {
 			if ("style".equals(rule.getKind())) {
@@ -42,7 +43,7 @@ public final class ClassColors {
 				}
 			}
 			else if ("cssClass".equals(rule.getKind())) {
-				String styleName = lastToken(rule.getText());
+				String styleName = rule.getStyleName() != null ? rule.getStyleName() : lastToken(rule.getText());
 				for (String name : rule.getTargets()) {
 					if (!tags.containsKey(name)) {
 						tags.put(name, new HashSet<String>());

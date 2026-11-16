@@ -29,6 +29,7 @@ function toMember(range, raw) {
  * Ensures:  result.ok == true && result.kind == 'class'
  *           && 모든 range는 원문(src) 기준 (줄 1부터, 칸 0부터, offset UTF-16, 끝 미포함)
  *           && relations[i].index == i
+ *           && styles는 코드 순서(range.start.offset 오름차순)
  *           && lollipop 관계의 from·to는 Mermaid 내부 id(interfaceN)가 아니라 코드에 적힌 이름
  * Effects:  db와 parser.yy를 바꾼다
  * Contract: docs/contracts/model-json.md
@@ -95,15 +96,23 @@ export function classModel(db, parser, text, ranger) {
     range: R.fromLoc(x.loc),
   }));
 
+  // 줄임 표기 `class Dog:::warm`은 cssClass 항목으로 넘긴다. 범위는 `:::warm` 부분만이다. (약속 문서 4절)
+  // styleName: cssClass 문장은 원문의 마지막 낱말, 줄임 표기는 문법이 준 이름이다.
   const styles = ev
-    .filter((e) => ['style', 'cssClass', 'classDef'].includes(e.kind))
+    .filter((e) => ['style', 'cssClass', 'classDef', 'cssClassInline'].includes(e.kind))
     .map((e) => {
       const r = R.fromLoc(e.l);
+      const text = unprep(R.text(r));
+      if (e.kind === 'cssClassInline') {
+        return { kind: 'cssClass', targets: [baseName(e.key[0])], styleName: String(e.key[1]), text, range: r };
+      }
       const targets = Array.isArray(e.key)
         ? e.key
         : String(e.key).replace(/^"|"$/g, '').split(',').map((s) => s.trim());
-      return { kind: e.kind, targets, text: unprep(R.text(r)), range: r };
-    });
+      const styleName = e.kind === 'cssClass' ? text.split(/\s+/).pop() : null;
+      return { kind: e.kind, targets, styleName, text, range: r };
+    })
+    .sort((a, b) => a.range.start.offset - b.range.start.offset);
 
   const namespaces = by('namespace').map((e) => ({ name: String(e.key), range: R.fromLoc(e.l) }));
 

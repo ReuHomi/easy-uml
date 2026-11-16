@@ -69,7 +69,7 @@ Mermaid 내부 검사에서 난 오류(예: 선언하지 않은 클래스에 ann
 | `classes` | 클래스 목록. 순서는 Mermaid가 클래스를 처음 만난 순서다. |
 | `relations` | 관계 목록. 순서는 코드에 나온 순서다. |
 | `namespaces` | `namespace` 블록 목록. `name`, `range`(블록 전체). |
-| `styles` | 색 관련 문장 목록. |
+| `styles` | 색 관련 문장 목록. 순서는 코드에 나온 순서다(`range.start.offset` 오름차순). Mermaid는 색 문장을 코드 순서대로 처리하므로 이 순서가 색 결과를 정한다. |
 
 클래스 하나:
 
@@ -112,8 +112,16 @@ Mermaid 내부 검사에서 난 오류(예: 선언하지 않은 클래스에 ann
 | --- | --- |
 | `kind` | `"style"`, `"classDef"`, `"cssClass"` |
 | `targets` | `style`이면 대상 클래스 이름, `classDef`이면 정의하는 스타일 이름, `cssClass`이면 대상 클래스 이름들. |
-| `text` | 문장 원문 |
-| `range` | 문장 전체 |
+| `styleName` | `cssClass`이면 붙이는 스타일 이름. `style`과 `classDef`는 `null`. |
+| `text` | `range` 구간의 원문 |
+| `range` | 문장 전체. 줄임 표기는 아래 규칙을 따른다. |
+
+줄임 표기 `class Dog:::warm`:
+
+- `cssClass "Dog" warm`과 같은 뜻이므로 `kind: "cssClass"` 항목으로 넘긴다. `targets`는 `["Dog"]`, `styleName`은 `"warm"`이다.
+- `range`와 `text`는 `:::warm` 부분만 가리킨다. 이 구간을 지우면 색 적용만 사라지고 클래스 선언은 남는다.
+- 본문이 있는 형태(`class Dog:::warm { ... }`)도 같다.
+- 스타일 이름은 `text`에서 읽지 말고 `styleName`에서 읽는다.
 
 ## 5. 시퀀스 (`kind: "sequence"`)
 
@@ -198,8 +206,9 @@ Mermaid 내부 검사에서 난 오류(예: 선언하지 않은 클래스에 ann
 | `08-error-class` | 문법 오류 위치 |
 | `09-error-unknown` | 지원하지 않는 다이어그램 종류 |
 | `10-class-lollipop` | lollipop 관계 양방향. 인터페이스 쪽 이름이 원문 그대로이고 `classes`에 없음 |
+| `11-class-inline-style` | 줄임 표기 `:::`(본문 없음·있음), `styleName`, `styles`의 코드 순서 |
 
 ## 11. 변경 절차
 
-- 이 문서와 예시의 변경은 별도 PR로 하고, 쓰는 영역 담당 전원이 승인한다.
+- 이 문서와 예시의 변경은 `AGENTS.md` 2절·3절의 약속 변경 규칙을 따른다(뜻을 바꾸는 변경은 별도 PR·전원 승인, 뜻을 바꾸지 않는 추가는 1명 승인).
 - 이미 있는 칸의 뜻이나 형식을 바꾸면 `schema`를 1 올린다. 칸을 더하기만 하면 올리지 않는다.

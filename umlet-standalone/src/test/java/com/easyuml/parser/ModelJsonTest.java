@@ -53,8 +53,8 @@ public class ModelJsonTest {
 	}
 
 	@Test
-	public void everyExampleHasNineOrTenPairs() {
-		assertTrue("예시 수: " + examples.size(), examples.size() == 9 || examples.size() == 10);
+	public void everyExampleHasAtLeastNinePairs() {
+		assertTrue("예시 수: " + examples.size(), examples.size() >= 9);
 	}
 
 	@Test
@@ -184,6 +184,36 @@ public class ModelJsonTest {
 	}
 
 	@Test
+	public void classExtrasStyleKindsAndNames() {
+		List<StyleRule> styles = parsed("04-class-extras").getClassModel().getStyles();
+		assertEquals(Arrays.asList("style", "classDef", "cssClass"), styleKinds(styles));
+		assertEquals(Arrays.asList(null, null, "warm"), styleNames(styles));
+	}
+
+	@Test
+	public void inlineStyleValues() {
+		ClassModel model = parsed("11-class-inline-style").getClassModel();
+		assertEquals(Arrays.asList("Dog", "Cat"), classNames(model));
+		assertEquals(1, classNamed(model, "Cat").getMembers().size());
+
+		List<StyleRule> styles = model.getStyles();
+		assertEquals(Arrays.asList("cssClass", "cssClass", "classDef", "cssClass", "classDef"), styleKinds(styles));
+		assertEquals(Arrays.asList("warm", "cool", null, "cool", null), styleNames(styles));
+
+		assertEquals(Arrays.asList("Dog"), styles.get(0).getTargets());
+		assertEquals(":::warm", styles.get(0).getText());
+		assertRange(styles.get(0).getRange(), 2, 11, 24, 2, 18, 31);
+		assertEquals(Arrays.asList("Cat"), styles.get(1).getTargets());
+		assertEquals(":::cool", styles.get(1).getText());
+		assertRange(styles.get(1).getRange(), 3, 11, 43, 3, 18, 50);
+
+		for (int i = 1; i < styles.size(); i++) {
+			assertTrue("styles[" + i + "] 시작 위치가 앞 항목보다 커야 한다",
+					styles.get(i).getRange().getStart().getOffset() > styles.get(i - 1).getRange().getStart().getOffset());
+		}
+	}
+
+	@Test
 	public void rejectsTextThatIsNotJson() {
 		assertRejected("not json");
 	}
@@ -222,6 +252,22 @@ public class ModelJsonTest {
 		List<String> names = new ArrayList<String>();
 		for (ClassNode node : model.getClasses()) {
 			names.add(node.getName());
+		}
+		return names;
+	}
+
+	private static List<String> styleKinds(List<StyleRule> styles) {
+		List<String> kinds = new ArrayList<String>();
+		for (StyleRule style : styles) {
+			kinds.add(style.getKind());
+		}
+		return kinds;
+	}
+
+	private static List<String> styleNames(List<StyleRule> styles) {
+		List<String> names = new ArrayList<String>();
+		for (StyleRule style : styles) {
+			names.add(style.getStyleName());
 		}
 		return names;
 	}
