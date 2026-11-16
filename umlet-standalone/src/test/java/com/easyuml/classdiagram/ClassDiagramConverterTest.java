@@ -28,7 +28,7 @@ import com.easyuml.parser.model.Relation;
 /** 공개 함수 ClassDiagramConverter.convert의 Ensures를 약속 예시로 확인한다. */
 public class ClassDiagramConverterTest {
 
-	private static final String[] CLASS_EXAMPLES = { "01-class-basic", "02-class-relations", "03-class-duplicate", "04-class-extras", "05-class-namespace", "10-class-lollipop" };
+	private static final String[] CLASS_EXAMPLES = { "01-class-basic", "02-class-relations", "03-class-duplicate", "04-class-extras", "05-class-namespace", "10-class-lollipop", "11-class-inline-style" };
 
 	private static Map<String, String[]> examples;
 	private static MermaidParser parser;

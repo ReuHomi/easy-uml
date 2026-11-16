@@ -38,9 +38,11 @@ public final class ClassDiagramConverter {
 	 *           && 모든 bounds는 확대 100% 기준 절대 px. 상자 너비·높이와 연결선 bounds는 10의 배수
 	 *           && 상자 쪽 연결선 끝점은 그 상자 테두리에서 1px 안(절대 좌표 = 연결선 bounds 위치 + 점)
 	 *              첫 점은 from 쪽, 마지막 점은 to 쪽
-	 *           && fixed에 있는 이름: 상자 (x, y) == fixed 값
+	 *           && fixed에 있는 이름: 상자 (x, y) == fixed 값,
+	 *              너비 == previous에 같은 key가 있으면 max(이전 너비, 필요 너비), 없으면 필요 너비
 	 *           && 그 밖에 previous에 같은 key가 있는 이름: (x, y) == 이전 (x, y), 너비 == max(이전 너비, 필요 너비)
 	 *           && previous가 null이면 상자 위치는 ClassLayouter.layout 결과
+	 *           (fixed가 일부 이름에만 있으면 고정 상자와 자동 배치 상자가 겹칠 수 있다. 겹침 처리는 sync 연결 때 정한다)
 	 * Effects:  없음
 	 * Contract: docs/contracts/model-json.md
 	 */

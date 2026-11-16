@@ -41,12 +41,13 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
   - `FakeMermaidParser`: 진짜 파서의 대역. 예시 `.mmd`와 같은 글에만 그 `.json` 결과
   - `NodeMermaidParser`: 진짜 파서. `node mermaid-bridge/src/main.mjs`를 띄워 한 줄 JSON으로 해석(`docs/parser/bridge-protocol.md`). 첫 `parse` 때 시작, 시간 제한 시작 15초·요청 3초. 시작 실패·시간 초과·종료는 `ok == false` 결과, 다음 `parse` 때 다시 띄움. 다 쓰면 `close()`
   - `NodeMermaidParser` 실행 조건: Node v22.22.2 이상 v23 미만, 또는 v24.15.0 이상, `mermaid-bridge`에서 `npm ci`와 `npm run build:grammar` 1회. 시스템 속성 `easyuml.node`, `easyuml.bridge.dir`로 경로 변경 가능
+  - `ParseService`: 코드창용 호출 도우미. 작업 스레드(`easyuml-parse`) 하나에서 해석, 마지막 `submit` 뒤 300ms 조용하면 해석, 가장 최신 글의 결과만 `callbackExecutor`로 `Listener`에 넘김. `warmUp`·`close` 포함. 사용법은 `docs/contracts/parser-invocation.md`
   - `BridgeResponse`(패키지 전용): 브리지 응답 한 줄. `ModelJson.helloRequest`·`parseRequest`·`parseResponse`가 요청·응답 글 처리
   - `model/`: 약속 형식의 Java 클래스 16개(`ParseResult`, `ClassModel`, `SequenceModel`, `SourceRange` 등). `SourceRange.textOf(원문)`로 원문 글 추출
   - 통합 테스트: `umlet-standalone/src/test/java/com/easyuml/parser/integration/`(글 → 진짜 파서 → 변환). 확인 항목과 요구사항 대응표는 `docs/parser/integration-tests.md`
-- 현황: Mermaid 클래스·시퀀스 해석(Node 브리지) — 구현 완료. 약속 예시 10쌍 일치, 공식 예제 76개 호환
+- 현황: Mermaid 클래스·시퀀스 해석(Node 브리지) — 구현 완료. 약속 예시 11쌍 일치, 공식 예제 76개 호환
 - 현황: 모델 JSON Java 입구(가짜 파서) — 구현 완료
-- 현황: Java에서 진짜 파서 호출(`NodeMermaidParser`) — 구현 완료. 예시 10쌍이 가짜 파서와 같은 결과. 다른 영역 연결과 Node 없는 PC용 설치 묶음 남음
+- 현황: Java에서 진짜 파서 호출(`NodeMermaidParser`) — 구현 완료. 예시 11쌍이 가짜 파서와 같은 결과. 다른 영역 연결과 Node 없는 PC용 설치 묶음 남음
 - 현황: 통합 테스트 틀 — 구현 중. 클래스 경로 완료. sequence 변환과 sync 되쓰기는 들어오면 더함
 
 ### class
@@ -80,12 +81,13 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 
 루트 `pom.xml`은 `umlet-elements`, `umlet-res`, `umlet-swing`, `umlet-standalone`만 빌드한다. `MainStandalone`은 설정을 읽은 뒤 GUI 테마가 비어 있으면 초기화한다. 웹·VS Code·Eclipse 소스 디렉터리는 아직 보존한다.
 
-`.github/workflows/maven.yml`은 main의 push와 PR에서 Java 11로 데스크톱 모듈을 빌드·검사한다. `-pl umlet-standalone -am`으로 필요한 모듈을 선택하며, standalone ZIP만 업로드하고 파일이 없으면 실패 처리한다.
+`.github/workflows/maven.yml`은 main의 push와 PR에서 Node 22.22.2로 브리지 의존성 설치(`npm ci`)·패치 검사·테스트(문법 빌드 포함)를 먼저 실행한 뒤, Java 11로 데스크톱 모듈을 빌드·검사한다. `NodeMermaidParserTest` 보고서에서 테스트 5건 이상 실행과 skip·실패·오류 0건을 검사한다. `-pl umlet-standalone -am`으로 필요한 모듈을 선택하며, standalone ZIP만 업로드하고 파일이 없으면 실패 처리한다.
 
 `umlet-standalone/pom.xml`은 Gson 2.14.0을 제공한다. parser·class·sequence·sync 코드는 같은 모듈에서 JSON 읽기에 사용할 수 있다. 기존 assembly 설정이 Gson JAR을 `Umlet/lib`에 포함하고 manifest의 classpath에도 기록한다. 파서 호출과 모델 변환은 별도 구현 대상이다.
 
 - 현황: 웹·VS Code·Eclipse 모듈 제거 — 구현 중. Maven reactor에서 제외, 소스 디렉터리 보존
 - 현황: 코드창 + 캔버스 화면 — 구현 완료. Java 11 패키징·구성 테스트 통과; 화면 배치 수동 검수 남음
+- 현황: Node 브리지 CI 검증 — 구현 및 GitHub Actions 검증 완료. Node 22.22.2, Node 테스트 47건 통과, `NodeMermaidParserTest` 5건(skip·실패·오류 0), Maven 빌드 및 Umlet Standalone 아티팩트 업로드 성공. [GitHub Actions 실행 결과](https://github.com/ReuHomi/easy-uml/actions/runs/43811415470)
 - 현황: 저장·불러오기 — 미구현. 저장 형식 미정
 - 현황: PNG·JPG 내보내기 — 미구현. UMLet 기능 재사용
 
@@ -96,7 +98,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 | 모델 JSON 형식 | `docs/contracts/model-json.md` | parser | class, sequence, sync | 구현 중. lollipop 이름 규칙 보강 |
 | 요소 짝짓기(ID) 규칙 | `docs/contracts/id-rule.md` | class, sync | class, sequence, sync | 구현 중 |
 | 배치 정보 주석 형식 | `docs/contracts/layout-comment.md` | sync | class, sequence, app | 구현 중 |
-| 파서 호출 시점·오류 표시 | `docs/contracts/parser-invocation.md` | app, parser | parser, app | 미구현 |
+| 파서 호출 시점·오류 표시 | `docs/contracts/parser-invocation.md` | app, parser | parser, app | 구현 중. parser 쪽(ParseService) 구현 완료, app 연결 남음 |
 
 ## 5. 의존성
 
