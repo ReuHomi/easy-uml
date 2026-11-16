@@ -9,7 +9,6 @@
 - `docs/ARCHITECTURE.md`: sync 구조와 구현 현황 갱신
 
 ## 남은 일
-- JDK 11 Maven 빌드와 테스트 실행
 - parser 담당에게 `PipelineSupport.fixedPositions` 대역 교체 요청
 - app 담당과 이동 이벤트·코드창 갱신 연결
 
