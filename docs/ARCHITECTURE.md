@@ -50,7 +50,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - lollipop 관계는 인터페이스 쪽 상자 없이 클래스 상자 오른쪽 빈 자리에 UMLet 원(`()`)을 그림. 인터페이스 이름은 원 쪽 끝 글
 - 클래스 이름은 굵게. namespace 패키지 상자는 1차 이후
 - 외부 연결: 입력은 parser의 모델 Java 형식(`docs/contracts/model-json.md`), 고정 위치는 sync가 `layout-comment.md`에서 읽어 넘김
-- 현황: 모델 → 패널 글(클래스 상자·연결선 글, 색) — 구현 완료(`ClassTextBuilder`, `RelationTextBuilder`, `ClassColors`). 크기·배치·경로·캔버스 반영 남음
+- 현황: 모델 → 클래스 상자·연결선 요소 목록 — 구현 완료(공개 함수 `ClassDiagramConverter.convert`: 패널 글, 상자 크기, 계층 배치, 연결선 경로, 고정 위치·이전 위치 유지). 캔버스 반영(`DiagramApplier`)과 새 클래스를 관계 근처에 두기 남음
 
 ### sequence
 - 설계: `docs/sequence/design.md`. 코드는 아직 없음

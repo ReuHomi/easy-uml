@@ -1,0 +1,106 @@
+package com.easyuml.classdiagram;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.util.Arrays;
+import java.util.List;
+
+import org.junit.Test;
+
+import com.baselet.control.basics.geom.Point;
+import com.baselet.control.basics.geom.Rectangle;
+
+public class RelationRouterTest {
+
+	private static final Rectangle A = new Rectangle(20, 20, 100, 60);
+	private static final Rectangle B = new Rectangle(200, 160, 80, 30);
+
+	@Test
+	public void straightEndpointsSitOnBorders() {
+		List<Point> p = RelationRouter.straight(A, B, 0, 1, false);
+		assertTrue(LayoutTestSupport.distanceToBorder(A, p.get(0)) < 1);
+		assertTrue(LayoutTestSupport.distanceToBorder(B, p.get(1)) < 1);
+		assertTrue(LayoutTestSupport.umletSticks(A, p.get(0)));
+		assertTrue(LayoutTestSupport.umletSticks(B, p.get(1)));
+	}
+
+	@Test
+	public void verticalNeighboursMeetAtMiddles() {
+		Rectangle top = new Rectangle(20, 20, 80, 40);
+		Rectangle bottom = new Rectangle(20, 140, 80, 40);
+		List<Point> p = RelationRouter.straight(top, bottom, 0, 1, false);
+		assertEquals("(60,60)", "(" + p.get(0).getX() + "," + p.get(0).getY() + ")");
+		assertEquals("(60,140)", "(" + p.get(1).getX() + "," + p.get(1).getY() + ")");
+	}
+
+	@Test
+	public void parallelLinesAreSpreadAndStayOnBorders() {
+		Rectangle top = new Rectangle(20, 20, 80, 40);
+		Rectangle bottom = new Rectangle(20, 140, 80, 40);
+		List<Point> first = RelationRouter.straight(top, bottom, 0, 2, false);
+		List<Point> second = RelationRouter.straight(top, bottom, 1, 2, false);
+		assertEquals(20, Math.abs(first.get(0).getX() - second.get(0).getX()));
+		for (List<Point> p : Arrays.asList(first, second)) {
+			assertTrue(LayoutTestSupport.distanceToBorder(top, p.get(0)) < 1);
+			assertTrue(LayoutTestSupport.distanceToBorder(bottom, p.get(1)) < 1);
+		}
+	}
+
+	@Test
+	public void reversedLineOfSamePairDoesNotCollide() {
+		Rectangle top = new Rectangle(20, 20, 80, 40);
+		Rectangle bottom = new Rectangle(20, 140, 80, 40);
+		List<Point> ab = RelationRouter.straight(top, bottom, 0, 2, false);
+		List<Point> ba = RelationRouter.straight(bottom, top, 1, 2, true);
+		assertNotEquals(ab.get(0).getX(), ba.get(1).getX());
+	}
+
+	@Test
+	public void spreadIsClampedInsideSmallBoxes() {
+		Rectangle left = new Rectangle(20, 20, 80, 30);
+		Rectangle right = new Rectangle(200, 20, 80, 30);
+		for (int k = 0; k < 5; k++) {
+			List<Point> p = RelationRouter.straight(left, right, k, 5, false);
+			assertTrue(LayoutTestSupport.distanceToBorder(left, p.get(0)) < 1);
+			assertTrue(LayoutTestSupport.distanceToBorder(right, p.get(1)) < 1);
+		}
+	}
+
+	@Test
+	public void selfLoopStartsAndEndsOnBorder() {
+		List<Point> p = RelationRouter.selfLoop(A, 0);
+		assertEquals(5, p.size());
+		assertTrue(LayoutTestSupport.umletSticks(A, p.get(0)));
+		assertTrue(LayoutTestSupport.umletSticks(A, p.get(4)));
+		for (int i = 1; i < 4; i++) {
+			assertTrue(LayoutTestSupport.distanceToBorder(A, p.get(i)) >= 20);
+		}
+		assertTrue(RelationRouter.selfLoop(A, 1).get(1).getY() < p.get(1).getY());
+	}
+
+	@Test
+	public void lollipopRunsRightFromBox() {
+		List<Point> start = RelationRouter.lollipop(A, 0, true);
+		assertEquals(160, start.get(0).getX());
+		assertEquals(40, start.get(0).getY());
+		assertEquals(120, start.get(1).getX());
+		assertTrue(LayoutTestSupport.umletSticks(A, start.get(1)));
+		assertFalse(LayoutTestSupport.umletSticks(A, start.get(0)));
+		List<Point> end = RelationRouter.lollipop(A, 1, false);
+		assertEquals(120, end.get(0).getX());
+		assertEquals(70, end.get(0).getY());
+	}
+
+	@Test
+	public void geometryIsRelativeAndGridAligned() {
+		RelationRouter.Geometry g = RelationRouter.toRelationGeometry(Arrays.asList(new Point(63, 47), new Point(141, 155)));
+		assertEquals(50, g.bounds.getX());
+		assertEquals(30, g.bounds.getY());
+		assertEquals(160 - 50, g.bounds.getWidth());
+		assertEquals(170 - 30, g.bounds.getHeight());
+		assertEquals("13;17;91;125", g.attributes);
+	}
+}
