@@ -16,6 +16,7 @@ import org.junit.Assume;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import com.baselet.control.basics.geom.Point;
 import com.baselet.control.basics.geom.Rectangle;
 import com.easyuml.classdiagram.ClassLayout;
 import com.easyuml.classdiagram.ElementSpec;
@@ -26,6 +27,7 @@ import com.easyuml.parser.model.ClassNode;
 import com.easyuml.parser.model.ParseError;
 import com.easyuml.parser.model.ParseResult;
 import com.easyuml.parser.model.Relation;
+import com.easyuml.sync.LayoutComments;
 
 /**
  * 코드 글 → 진짜 파서(NodeMermaidParser) → 클래스 변환 → 요소 명세가 이어지는지 본다.
@@ -158,7 +160,10 @@ public class ClassPipelineTest {
 		assertEquals(80, b.getY());
 	}
 
-	/** 6. 상자 이동 한 바퀴: 주석 줄을 더해 다시 그리면 옮긴 상자만 움직이고 그 상자에 닿은 선이 따라간다. */
+	/**
+	 * 6. 상자 이동 한 바퀴: 옮긴 위치를 sync의 LayoutComments.write로 글에 되쓰고 다시 그리면
+	 * 되쓴 글도 올바른 Mermaid이고, 옮긴 상자만 움직이고, 그 상자에 닿은 선이 따라간다.
+	 */
 	@Test
 	public void movedBoxRoundTripThroughComment() {
 		ClassLayout first = PipelineSupport.draw(parser, TEXT_A, null);
@@ -166,8 +171,9 @@ public class ClassPipelineTest {
 		int newX = dog.getX() + 100;
 		int newY = dog.getY() + 50;
 
-		// sync의 쓰기 함수가 생기면 이 줄 붙이기를 그 함수 호출로 바꾼다.
-		String textD = TEXT_A + "  %% @layout 개 " + newX + " " + newY + "\n";
+		String textD = LayoutComments.write(TEXT_A, "개", new Point(newX, newY));
+		ParseResult reparsed = parser.parse(textD);
+		assertTrue("되쓴 글을 진짜 파서가 받아들이지 않았다: " + reparsed, reparsed.isOk());
 		ClassLayout second = PipelineSupport.draw(parser, textD, first);
 
 		Rectangle movedDog = PipelineSupport.boundsOf(second, "class:개");
@@ -226,6 +232,29 @@ public class ClassPipelineTest {
 
 		assertEquals(99, layout.getElements().size());
 		assertTrue("그리는 데 " + millis + "ms 걸렸다. 3000ms 안이어야 한다", millis < 3000);
+	}
+
+	/** 10. 두 번 옮기기: 같은 상자를 두 번 되쓰면 배치 주석 줄은 하나뿐이고, 다시 그린 위치는 마지막 위치다. */
+	@Test
+	public void movedTwiceKeepsOneCommentAndLastPosition() {
+		ClassLayout first = PipelineSupport.draw(parser, TEXT_A, null);
+		Point firstMove = new Point(300, 200);
+		Point secondMove = new Point(40, 260);
+
+		String text1 = LayoutComments.write(TEXT_A, "개", firstMove);
+		String text2 = LayoutComments.write(text1, "개", secondMove);
+
+		int commentLines = 0;
+		for (String line : text2.split("\n")) {
+			if (line.contains("@layout 개")) {
+				commentLines++;
+			}
+		}
+		assertEquals("'@layout 개' 줄이 하나여야 한다. 글:\n" + text2, 1, commentLines);
+
+		Rectangle dog = PipelineSupport.boundsOf(PipelineSupport.draw(parser, text2, first), "class:개");
+		assertEquals(secondMove.getX(), dog.getX());
+		assertEquals(secondMove.getY(), dog.getY());
 	}
 
 	private static boolean hasBackgroundLine(String panel) {

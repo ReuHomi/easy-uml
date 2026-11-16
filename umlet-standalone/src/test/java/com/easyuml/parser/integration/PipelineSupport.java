@@ -5,12 +5,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
-import com.baselet.control.basics.geom.Point;
 import com.baselet.control.basics.geom.Rectangle;
 import com.easyuml.classdiagram.ClassDiagramConverter;
 import com.easyuml.classdiagram.ClassLayout;
@@ -18,8 +15,8 @@ import com.easyuml.classdiagram.ElementSpec;
 import com.easyuml.classdiagram.TextMeasurer;
 import com.easyuml.parser.MermaidParser;
 import com.easyuml.parser.model.ClassModel;
-import com.easyuml.parser.model.Comment;
 import com.easyuml.parser.model.ParseResult;
+import com.easyuml.sync.LayoutComments;
 
 /**
  * 통합 테스트가 같이 쓰는 도우미. 화면 없이 "글 → 파서 → 클래스 변환"을 잇는다.
@@ -59,36 +56,10 @@ final class PipelineSupport {
 	}
 
 	/**
-	 * Purpose:  sync가 배치 주석 읽기를 내놓기 전까지 쓰는 대역이다. sync의 읽기 함수가 생기면 이 함수를 지우고 그것을 쓴다.
-	 * Requires: model != null
-	 * Ensures:  result는 model.getComments() 중 "%% @layout <이름> <x> <y>" 형식(공백으로 나뉜 다섯 낱말, x와 y는 정수)인 줄마다
-	 *           이름 → Point(x, y). 형식이 다른 줄은 무시한다.
-	 *           같은 이름이 여러 번이면 첫 줄이 이긴다(약속 문서 4절). x, y는 캔버스 좌표(확대 100% 기준 px, 상자 왼쪽 위).
-	 * Effects:  없음
-	 * Contract: docs/contracts/layout-comment.md
-	 */
-	static Map<String, Point> fixedPositions(ClassModel model) {
-		Map<String, Point> result = new LinkedHashMap<String, Point>();
-		for (Comment comment : model.getComments()) {
-			String[] words = comment.getText().trim().split("\\s+");
-			if (words.length != 5 || !"%%".equals(words[0]) || !"@layout".equals(words[1])) {
-				continue;
-			}
-			Integer x = parseInt(words[3]);
-			Integer y = parseInt(words[4]);
-			if (x == null || y == null || result.containsKey(words[2])) {
-				continue;
-			}
-			result.put(words[2], new Point(x, y));
-		}
-		return result;
-	}
-
-	/**
-	 * Purpose:  글을 해석하고 클래스 변환까지 한다.
+	 * Purpose:  글을 해석하고 클래스 변환까지 한다. 고정 위치는 sync의 LayoutComments로 읽는다.
 	 * Requires: parser != null && text != null && previous: 같은 화면의 이전 결과. 처음이면 null
 	 * Ensures:  parser.parse(text)가 ok이고 kind가 "class"가 아니면 AssertionError를 던진다(메시지에 errors를 넣는다).
-	 *           그렇지 않으면 result == ClassDiagramConverter.convert(model, fixedPositions(model), previous, MEASURER)
+	 *           그렇지 않으면 result == ClassDiagramConverter.convert(model, LayoutComments.readComments(model.getComments()), previous, MEASURER)
 	 * Effects:  parser.parse가 하는 일(진짜 파서면 브리지 프로그램과 통신)
 	 */
 	static ClassLayout draw(MermaidParser parser, String text, ClassLayout previous) {
@@ -98,7 +69,7 @@ final class PipelineSupport {
 					+ ", errors=" + parsed.getErrors());
 		}
 		ClassModel model = parsed.getClassModel();
-		return ClassDiagramConverter.convert(model, fixedPositions(model), previous, MEASURER);
+		return ClassDiagramConverter.convert(model, LayoutComments.readComments(model.getComments()), previous, MEASURER);
 	}
 
 	/** 요소의 key를 순서대로. */
@@ -117,17 +88,6 @@ final class PipelineSupport {
 			throw new AssertionError("key가 없다: " + key + " (있는 key: " + keys(layout) + ")");
 		}
 		return element.getBounds();
-	}
-
-	private static Integer parseInt(String word) {
-		if (!word.matches("-?[0-9]+")) {
-			return null;
-		}
-		try {
-			return Integer.valueOf(word);
-		} catch (NumberFormatException e) {
-			return null;
-		}
 	}
 
 	private static boolean nodeWorks(String nodeCommand) {

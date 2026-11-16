@@ -34,7 +34,7 @@ app은 `com.easyuml.parser.ParseService` 하나만 쓴다. `NodeMermaidParser`�
 `onResult(text, result)`에서:
 
 1. `text`가 지금 코드창 글과 다르면 결과를 버린다(그 사이에 글이 또 바뀐 것이다. 곧 새 결과가 온다).
-2. `result.isOk()`이면 오류 표시를 지우고, `result.getKind()`에 따라 class 또는 sequence 변환에 넘겨 캔버스에 반영한다.
+2. `result.isOk()`이면 오류 표시를 지우고, `result.getKind()`에 따라 class 또는 sequence 변환에 넘겨 캔버스에 반영한다. 변환을 부를 때 마지막으로 캔버스에 반영한 배치를 `previous`로 넘긴다. 사용자가 캔버스에서 옮긴 상자는 옮긴 위치로 넘긴다. 넘기지 않으면 다시 해석할 때마다 상자가 처음 배치로 돌아간다.
 3. `result.isOk()`가 아니면 4절대로 오류를 보인다. **캔버스는 마지막으로 성공한 그림을 그대로 둔다.** 글을 치는 도중에는 대부분 문법 오류 상태이기 때문이다.
 
 ## 4. 오류 표시
