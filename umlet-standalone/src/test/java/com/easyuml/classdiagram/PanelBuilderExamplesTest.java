@@ -70,6 +70,15 @@ public class PanelBuilderExamplesTest {
 	}
 
 	@Test
+	public void example11InlineStyleMatchesMermaid() {
+		// Mermaid 11.16.1로 같은 글을 그린 상자 색: 둘 다 fill rgb(221,221,255), stroke rgb(51,51,153)
+		// Dog는 :::warm → classDef warm으로 #fdd가 먼저 붙고, cssClass "Dog" cool → classDef cool이 덮어쓴다
+		ClassModel m = model("11-class-inline-style");
+		assertEquals("*Dog*\nbg=#ddddff\nfg=#333399", classText(m, "Dog"));
+		assertEquals("*Cat*\n--\n+int age\n--\nbg=#ddddff\nfg=#333399", classText(m, "Cat"));
+	}
+
+	@Test
 	public void example02RelationNotation() {
 		List<Relation> r = model("02-class-relations").getRelations();
 		assertEquals("lt=->\nm1=1\nm2=*\n소유", RelationTextBuilder.panelText(r.get(0)));
