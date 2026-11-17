@@ -1,10 +1,12 @@
 # easy-uml 아키텍처
 
-> 최초 작성: 2026-09-30 / 최종 갱신: 2026-11-11
+> 최초 작성: 2026-09-30. 갱신 이력은 이 파일의 커밋 기록으로 확인한다.
 
 ## 1. 개요
 
 Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥락은 `AGENTS.md` 참고.
+
+- 현황: UMLet 원본 가져오기 — 완료. 파일 수정 없음
 
 ## 2. 전체 흐름
 
@@ -21,48 +23,85 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - `grammar/patched/`, `grammar/patches/`: 동작 코드에 `yy.loc && yy.loc(...)`만 더한 수정본과 차이 파일. namespace 안 클래스도 `class` 위치를 보냄
 - `scripts/build-grammar.mjs`: 수정본을 `dist/classParser.cjs`, `dist/sequenceParser.cjs`로 컴파일. `dist/`는 커밋 안 함
 - `scripts/check-patch.mjs`: 원본 + 차이 파일 = 수정본 확인. 결과 OK / MISMATCH / ERROR, 종료 코드 0/1/2
+- `src/prep.mjs`: 위치 보존 전처리. 글자 수·줄 수를 바꾸지 않음
+- `src/range.mjs`: Jison 위치 → range(줄 1부터, 칸 0부터, offset UTF-16, 끝 미포함)
+- `src/comments.mjs`: `%%` 주석 줄을 원문 그대로 추출
+- `src/db.mjs`: 공식 mermaid 12.0.0과 수정본 파서 준비, 빈 공식 DB 생성
+- `src/class.mjs`, `src/sequence.mjs`: 공식 DB + 위치 → 모델 JSON
+- `src/parse.mjs`: 입구 `parse(text)`. 문법 오류는 `ok: false` 결과
+- `src/server.mjs`, `src/main.mjs`: 한 줄 JSON 요청·응답 보조 프로그램. 실행 방법과 형식은 `docs/parser/bridge-protocol.md`
 - 외부 연결: 공식 ClassDB·SequenceDB(npm mermaid 12.0.0)를 파서의 `yy`로 사용. 날것 위치는 줄 1부터, 칸 0부터
-- 출력 형식: `docs/contracts/model-json.md`(초안, schema 1). 정답 예시 9쌍은 `docs/contracts/examples/`
+- 출력 형식: `docs/contracts/model-json.md`(초안, schema 1). 정답 예시 11쌍은 `docs/contracts/examples/`. lollipop 관계의 인터페이스 쪽 이름은 원래 이름으로 넘기고 `classes`에는 넣지 않음
+- 줄임 표기 `class Dog:::warm`: `styles`에 `kind: "cssClass"`, `styleName`, `:::warm` 부분만 가리키는 `range`·`text`로 넘김. `styles`는 코드 순서
+- Java 입구: `umlet-standalone`의 `com.easyuml.parser`. 다른 영역은 파서를 `MermaidParser` 타입으로만 받음
+  - `MermaidParser`: Mermaid 글 → `ParseResult` 인터페이스. 문법 오류는 `ok == false` 결과
+  - `ModelJson`: 모델 JSON 글 → `ParseResult`(Gson). Java 쪽 JSON 처리는 이 클래스뿐
+  - `ModelJsonException`: JSON이 아니거나 형식이 다르거나 schema가 1이 아닐 때
+  - `ExampleFiles`: `docs/contracts/examples/` 찾기와 예시 쌍 읽기
+  - `FakeMermaidParser`: 진짜 파서의 대역. 예시 `.mmd`와 같은 글에만 그 `.json` 결과
+  - `NodeMermaidParser`: 진짜 파서. `node mermaid-bridge/src/main.mjs`를 띄워 한 줄 JSON으로 해석(`docs/parser/bridge-protocol.md`). 첫 `parse` 때 시작, 시간 제한 시작 15초·요청 3초. 시작 실패·시간 초과·종료는 `ok == false` 결과, 다음 `parse` 때 다시 띄움. 다 쓰면 `close()`
+  - `NodeMermaidParser` 실행 조건: Node v22.22.2 이상 v23 미만, 또는 v24.15.0 이상, `mermaid-bridge`에서 `npm ci`와 `npm run build:grammar` 1회. 시스템 속성 `easyuml.node`, `easyuml.bridge.dir`로 경로 변경 가능
+  - `ParseService`: 코드창용 호출 도우미. 작업 스레드(`easyuml-parse`) 하나에서 해석, 마지막 `submit` 뒤 300ms 조용하면 해석, 가장 최신 글의 결과만 `callbackExecutor`로 `Listener`에 넘김. `warmUp`·`close` 포함. 사용법은 `docs/contracts/parser-invocation.md`
+  - `BridgeResponse`(패키지 전용): 브리지 응답 한 줄. `ModelJson.helloRequest`·`parseRequest`·`parseResponse`가 요청·응답 글 처리
+  - `model/`: 약속 형식의 Java 클래스 16개(`ParseResult`, `ClassModel`, `SequenceModel`, `SourceRange` 등). `SourceRange.textOf(원문)`로 원문 글 추출
+  - 통합 테스트: `umlet-standalone/src/test/java/com/easyuml/parser/integration/`(글 → 진짜 파서 → 변환). 확인 항목과 요구사항 대응표는 `docs/parser/integration-tests.md`
+- 현황: Mermaid 클래스·시퀀스 해석(Node 브리지) — 구현 완료. 약속 예시 11쌍 일치, 공식 예제 76개 호환
+- 현황: 모델 JSON Java 입구(가짜 파서) — 구현 완료
+- 현황: Java에서 진짜 파서 호출(`NodeMermaidParser`) — 구현 완료. 예시 11쌍이 가짜 파서와 같은 결과. 다른 영역 연결과 Node 없는 PC용 설치 묶음 남음
+- 현황: 통합 테스트 틀 — 구현 중. 클래스 경로 완료. sequence 변환과 sync 되쓰기는 들어오면 더함
 
 ### class
-- 설계 초안: `docs/class/design.md`. 코드는 아직 없음
+- 설계 초안: `docs/class/design.md`. 코드는 `umlet-standalone`의 `com.easyuml.classdiagram`
 - 패키지 `com.easyuml.classdiagram`. 패널 글 만들기, 상자 크기, 처음 배치, 연결선 경로를 캔버스 접근 없는 함수로 나누고, 결과 `ElementSpec`(UMLet 요소 id, 확대 100% 기준 절대 px bounds, 패널 글, 점 목록)을 적용 단계 한 곳에서 `DiagramHandler`에 넣음
 - 연결선은 `from` 상자에서 시작해 `to` 상자에서 끝남. `fromEnd`·`toEnd`를 UMLet `lt` 왼쪽·오른쪽 화살표로 옮김
 - 처음 배치는 관계 방향 기준 계층형 배치(무작위 없음). 다시 맞출 때는 이름이 같은 클래스의 위치 유지
+- lollipop 관계는 인터페이스 쪽 상자 없이 클래스 상자 오른쪽 빈 자리에 UMLet 원(`()`)을 그림. 인터페이스 이름은 원 쪽 끝 글
+- 클래스 이름은 굵게. namespace 패키지 상자는 1차 이후
 - 외부 연결: 입력은 parser의 모델 Java 형식(`docs/contracts/model-json.md`), 고정 위치는 sync가 `layout-comment.md`에서 읽어 넘김
+- 현황: 모델 → 클래스 상자·연결선 요소 목록 — 구현 완료(공개 함수 `ClassDiagramConverter.convert`: 패널 글, 상자 크기, 계층 배치, 연결선 경로, 고정 위치·이전 위치 유지). 캔버스 반영(`DiagramApplier`)과 새 클래스를 관계 근처에 두기 남음
 
 ### sequence
-- 설계: `docs/sequence/design.md`. 코드: `umlet-standalone`의 `com.easyuml.sequence`
-- 공개 함수 `SequenceDiagramConverter.convert`가 parser의 `SequenceModel`·고정 위치·이전 배치·측정기를 받아 `SequenceLayout`(UMLet 요소 명세 목록 + 건너뛴 문장)을 돌려줌. 캔버스 접근 없는 함수이며, 캔버스에 넣는 적용 단계는 아직 없음
-- 참여자는 머리 상자와 몸통 `UMLGeneric` 두 개, 메시지는 `Relation`. 메시지는 몸통의 왼쪽·오른쪽 변에서 시작해 끝나며, 몸통을 옮기면 따라옴(UMLet `Stickables`로 테스트)
+- 설계: `docs/sequence/design.md`. 코드는 `umlet-standalone`의 `com.easyuml.sequence`
+- 공개 함수 `SequenceDiagramConverter.convert(model, fixed, previous, measurer)`: parser의 `SequenceModel` → `SequenceLayout`(class와 같은 `ElementSpec` 목록 + 건너뛴 문장). 캔버스 접근 없음
+- 참여자는 머리 상자와 몸통 `UMLGeneric` 두 개(key `participant:<name>`, `lifeline:<name>`), 메시지는 `Relation`(key `message:<문장 위치>`). 메시지는 몸통의 왼쪽·오른쪽 변에서 시작해 끝나며, 몸통을 옮기면 따라옴(UMLet `Stickables`로 테스트)
 - 1차는 참여자·메시지만 그림. 활성 막대·블록·note는 건너뛴 목록으로 돌려줌
-- 좌표는 확대 100%(grid 10) 기준 px. 처음 배치는 참여자 가로 순서, 문장 세로 순서(무작위 없음)
-- `ElementSpec`, `TextMeasurer`는 이 패키지에 있음
-- 외부 연결: 입력은 parser의 `com.easyuml.parser.model`(`docs/contracts/model-json.md` §5), 고정 위치는 sync가 `layout-comment.md`에서 읽어 넘김
+- 좌표는 확대 100%(grid 10) 기준 px. 처음 배치는 참여자 가로 순서, 문장 세로 순서(무작위 없음). 다시 맞출 때는 이름이 같은 참여자의 위치 유지
+- 외부 연결: 입력은 parser의 `com.easyuml.parser.model`(`docs/contracts/model-json.md` §5), 고정 위치는 sync `LayoutComments`가 읽은 `Map<String, Point>`, `ElementSpec`·`TextMeasurer`는 class(`com.easyuml.classdiagram`) 것을 씀
+- 현황: 모델 → 시퀀스 요소 — 구현 완료(공개 함수 `SequenceDiagramConverter.convert`: 머리 상자 글·크기, 배치, 메시지 경로, 고정 위치·이전 위치 유지). 캔버스 반영(`DiagramApplier`, app)과 활성 막대·블록·note 남음
 
 ### sync
-- 설계 문서·코드는 아직 없음. 약속: `docs/contracts/layout-comment.md`(정함), `docs/contracts/id-rule.md`(class와 공동)
-- 패키지 `com.easyuml.sync`. 코드창의 `%% @layout` 줄을 읽어 class·sequence에 고정 위치(`Map<이름, 위치>`)로 넘기고, 캔버스에서 상자를 옮기면 그 줄을 되씀
-- 좌표는 상자 왼쪽 위, 확대 100%(grid 10) 기준 절대 px, 정수. 손으로 옮긴 상자만 기록하고 짝 없는 줄은 지우지 않음
-- 외부 연결: 입력은 코드창 글(app), 출력은 고정 위치(class·sequence)와 코드창 글 수정(app)
+- 구현: `umlet-standalone`의 `com.easyuml.sync.LayoutComments`. 사용법은 `docs/sync/layout-comments.md`
+- 약속: `docs/contracts/layout-comment.md`, 이름 짝짓기는 `docs/contracts/id-rule.md`
+- `readComments`는 파서 주석 목록, `readSource`는 원문에서 이름별 고정 위치(`Map<String, Point>`)를 읽는다. 같은 이름은 첫 유효한 줄을 사용한다.
+- `write`는 이동한 상자 하나의 배치 주석을 갱신하거나 추가한다. 기존 줄은 숫자만 바꾸고 다른 원문과 짝 없는 주석은 보존한다.
+- 좌표는 상자 왼쪽 위, 확대 100%(grid 10) 기준 절대 px, Java int 범위다.
+- 외부 연결: parser의 주석을 읽어 class·sequence에 고정 위치를 전달한다. 원문 되쓰기 결과를 코드창에 적용하는 것은 app 호출부가 담당한다.
+- 현황: 배치 주석 읽기·쓰기 — 구현 완료. 단위 테스트 통과, parser 통합 테스트 대역 교체와 화면 연결 남음
+- 현황: 캔버스 편집 → 코드 반영 — 미구현. 이동 이벤트 연결과 구조 편집 범위 결정 남음
 
 ### app
 `umlet-standalone`의 `StandaloneGUIBuilder`가 `CodeEditorPanel`과 기존 UMLet 캔버스·팔레트를 좌우로 배치한다. `CodeEditorPanel`은 Mermaid 텍스트 입력을 화면 메모리에 보관한다. 파서 호출, 다이어그램 반영, 코드 저장은 아직 연결하지 않았다.
 
 루트 `pom.xml`은 `umlet-elements`, `umlet-res`, `umlet-swing`, `umlet-standalone`만 빌드한다. `MainStandalone`은 설정을 읽은 뒤 GUI 테마가 비어 있으면 초기화한다. 웹·VS Code·Eclipse 소스 디렉터리는 아직 보존한다.
 
-`.github/workflows/maven.yml`은 main의 push와 PR에서 Java 11로 데스크톱 모듈을 빌드·검사한다. `-pl umlet-standalone -am`으로 필요한 모듈을 선택하며, standalone ZIP만 업로드하고 파일이 없으면 실패 처리한다.
+`.github/workflows/maven.yml`은 main의 push와 PR에서 Node 22.22.2로 브리지 의존성 설치(`npm ci`)·패치 검사·테스트(문법 빌드 포함)를 먼저 실행한 뒤, Java 11로 데스크톱 모듈을 빌드·검사한다. `NodeMermaidParserTest` 보고서에서 테스트 5건 이상 실행과 skip·실패·오류 0건을 검사한다. `-pl umlet-standalone -am`으로 필요한 모듈을 선택하며, standalone ZIP만 업로드하고 파일이 없으면 실패 처리한다.
 
 `umlet-standalone/pom.xml`은 Gson 2.14.0을 제공한다. parser·class·sequence·sync 코드는 같은 모듈에서 JSON 읽기에 사용할 수 있다. 기존 assembly 설정이 Gson JAR을 `Umlet/lib`에 포함하고 manifest의 classpath에도 기록한다. 파서 호출과 모델 변환은 별도 구현 대상이다.
+
+- 현황: 웹·VS Code·Eclipse 모듈 제거 — 구현 중. Maven reactor에서 제외, 소스 디렉터리 보존
+- 현황: 코드창 + 캔버스 화면 — 구현 완료. Java 11 패키징·구성 테스트 통과; 화면 배치 수동 검수 남음
+- 현황: Node 브리지 CI 검증 — 구현 및 GitHub Actions 검증 완료. Node 22.22.2, Node 테스트 47건 통과, `NodeMermaidParserTest` 5건(skip·실패·오류 0), Maven 빌드 및 Umlet Standalone 아티팩트 업로드 성공. [GitHub Actions 실행 결과](https://github.com/ReuHomi/easy-uml/actions/runs/43811415470)
+- 현황: 저장·불러오기 — 미구현. 저장 형식 미정
+- 현황: PNG·JPG 내보내기 — 미구현. UMLet 기능 재사용
 
 ## 4. 약속 목록
 
 | 약속 | 파일 | 정하는 영역 | 쓰는 영역 | 상태 |
 | --- | --- | --- | --- | --- |
-| 모델 JSON 형식 | `docs/contracts/model-json.md` | parser | class, sequence, sync | 구현 중 |
+| 모델 JSON 형식 | `docs/contracts/model-json.md` | parser | class, sequence, sync | 구현 중. lollipop 이름 규칙 보강 |
 | 요소 짝짓기(ID) 규칙 | `docs/contracts/id-rule.md` | class, sync | class, sequence, sync | 구현 중 |
 | 배치 정보 주석 형식 | `docs/contracts/layout-comment.md` | sync | class, sequence, app | 구현 중 |
-| 파서 호출 시점·오류 표시 | `docs/contracts/parser-invocation.md` | app, parser | parser, app | 미구현 |
+| 파서 호출 시점·오류 표시 | `docs/contracts/parser-invocation.md` | app, parser | parser, app | 구현 중. parser 쪽(ParseService) 구현 완료, app 연결 남음 |
 
 ## 5. 의존성
 
@@ -76,15 +115,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 
 ## 6. 현황
 
-| 기능 | 영역 | 상태 | 비고 |
-| --- | --- | --- | --- |
-| UMLet 원본 가져오기 | repo | 완료 | 파일 수정 없음 |
-| 웹·VS Code·Eclipse 모듈 제거 | app | 구현 중 | Maven reactor에서 제외, 소스 디렉터리 보존 |
-| 코드창 + 캔버스 화면 | app | 구현 완료 | Java 11 패키징·구성 테스트 통과; 화면 배치 수동 검수 남음 |
-| Mermaid 클래스 문법 위치 출력 | parser | 구현 중 | 문법 수정·공식 비교 38/38. 전처리·모델 JSON 남음 |
-| Mermaid 시퀀스 문법 위치 출력 | parser | 구현 중 | 문법 수정·공식 비교 38/38. 전처리·모델 JSON 남음 |
-| 모델 → 클래스 상자·연결선 | class | 미구현 | |
-| 모델 → 시퀀스 요소 | sequence | 구현 중 | 변환·배치 함수와 테스트 30개. 캔버스 적용 연결 남음 |
-| 캔버스 편집 → 코드 반영 | sync | 미구현 | 구조 편집 범위 미정 |
-| 저장·불러오기 | app | 미구현 | 저장 형식 미정 |
-| PNG·JPG 내보내기 | app | 미구현 | UMLet 기능 재사용 |
+현황은 각 영역 절의 `- 현황:` 줄에 적는다. 영역 PR은 자기 절의 줄만 고친다.
+
+- 형식: `- 현황: <기능> — <상태>. <비고>`
+- 상태는 다섯 가지만 쓴다: `미구현`, `구현 중`, `구현 완료`(코드 완성, 통합 미검증), `완료`(통합 검증까지), `보류`(이유 명시)

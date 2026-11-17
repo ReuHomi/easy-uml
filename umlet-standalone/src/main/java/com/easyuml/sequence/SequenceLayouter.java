@@ -8,6 +8,7 @@ import java.util.Map;
 
 import com.baselet.control.basics.geom.Point;
 import com.baselet.control.basics.geom.Rectangle;
+import com.easyuml.classdiagram.TextMeasurer;
 
 /**
  * 머리 상자·몸통 위치와 메시지 y (설계 7절, 9절).

@@ -3,6 +3,7 @@ package com.easyuml.sequence;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.easyuml.classdiagram.TextMeasurer;
 import com.easyuml.parser.model.Participant;
 
 /**

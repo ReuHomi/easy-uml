@@ -11,6 +11,7 @@ import com.baselet.element.elementnew.uml.Generic;
 import com.baselet.element.interfaces.DrawHandlerInterface;
 import com.baselet.element.relation.Relation;
 import com.baselet.element.sticking.StickableMap;
+import com.easyuml.classdiagram.ElementSpec;
 
 /**
  * 만든 패널 글을 UMLet이 오류 없이 해석하는지 본다. 해석에 실패하면 UMLet은 drawError로 빨간 오류를 그린다.
@@ -59,7 +60,7 @@ public class UmletParseTest {
 	}
 
 	private static String parse(NewGridElement e, ElementSpec s) {
-		e.init(s.bounds, s.panelAttributes, s.additionalAttributes, new HeadlessComponent(), HANDLER);
+		e.init(s.getBounds(), s.getPanelAttributes(), s.getAdditionalAttributes(), new HeadlessComponent(), HANDLER);
 		e.updateModelFromText();
 		return e instanceof RecordingRelation ? ((RecordingRelation) e).error : ((RecordingGeneric) e).error;
 	}
@@ -70,7 +71,7 @@ public class UmletParseTest {
 		Rectangle to = new Rectangle(210, 50, 20, 200);
 		for (String lineType : LINE_TYPES) {
 			ElementSpec s = MessageRouter.route("message:0", from, to, false, 90, lineType, "글 bg=red");
-			assertNull(lineType + " → " + s.panelAttributes, parse(new RecordingRelation(), s));
+			assertNull(lineType + " → " + s.getPanelAttributes(), parse(new RecordingRelation(), s));
 		}
 		ElementSpec self = MessageRouter.route("message:0", from, from, true, 90, "solid", "*자기*");
 		assertNull(parse(new RecordingRelation(), self));
@@ -80,7 +81,7 @@ public class UmletParseTest {
 	public void headersAndBodiesParse() {
 		for (String ex : new String[] { "06-seq-basic", "07-seq-blocks" }) {
 			for (ElementSpec s : SequenceDiagramConverter.convert(Examples.model(ex), null, null, Examples.FAKE).specs) {
-				NewGridElement e = s.key.startsWith("message:") ? new RecordingRelation() : new RecordingGeneric();
+				NewGridElement e = s.getKey().startsWith("message:") ? new RecordingRelation() : new RecordingGeneric();
 				assertNull(s.toString(), parse(e, s));
 			}
 		}

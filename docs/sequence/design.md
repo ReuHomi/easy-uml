@@ -41,12 +41,17 @@ SequenceModel + 고정 위치 Map<이름, Point> + 이전 배치(선택)
 | `SeqStatement` | `type`, `from`, `to`, `lineType`, `text`, `range` |
 | `SourceRange` | 원문 위치(약속 §2) |
 
+class 제공 타입 (`com.easyuml.classdiagram`). 캔버스 적용 단계(app)가 class 결과와 같은 방식으로 다룬다.
+
+| 타입 | 칸·함수 |
+| --- | --- |
+| `ElementSpec` | `getKey()`, `getId()`, `getBounds()`, `getPanelAttributes()`, `getAdditionalAttributes()` |
+| `TextMeasurer` | `width(String)`, `lineHeight()`. 기본 구현 `FontTextMeasurer`(SansSerif 14pt) |
+
 이 영역의 타입 (`com.easyuml.sequence`)
 
 | 타입 | 칸·함수 |
 | --- | --- |
-| `ElementSpec` | `key`, `id`, `bounds`, `panelAttributes`, `additionalAttributes` (class 설계 2절과 같은 구성) |
-| `TextMeasurer` | `width(String)`, `lineHeight()`. 기본 구현 `AwtTextMeasurer`(SansSerif 14pt) |
 | `SequenceLayout` | `specs`, `skipped`, `find(key)` |
 | `SkippedStatement` | `type`, `range`(`SourceRange`) |
 
@@ -187,7 +192,7 @@ public final class SequenceDiagramConverter {
 
 | 테스트 클래스 | 확인 |
 | --- | --- |
-| `SequenceDiagramConverterTest` | 예시 07 기준 값, 건너뛴 문장 11개(순서·`range`), 예시 06 머리 상자 글·가로세로 순서·`lt`·자동 생성 참여자 `C`, 머리 상자 높이 통일, 끝점이 몸통 변 위(< 1px), 격자, 머리 상자 겹침 없음, 결정성, 다시 맞추기(추가·삭제·맨 앞 새 참여자), 고정 위치(격자 밖 정수 포함), 긴 글 간격 보정, 자기 메시지 모양·간격 |
+| `SequenceDiagramConverterTest` | 예시 07 기준 값, 건너뛴 문장 11개(순서·`range`), 예시 06 머리 상자 글·가로세로 순서·`lt`·자동 생성 참여자 `C`, 머리 상자 높이 통일, 끝점이 몸통 변 위(< 1px), 격자, 머리 상자 겹침 없음, 결정성, 다시 맞추기(추가·삭제·맨 앞 새 참여자), 고정 위치(격자 밖 정수 포함, sync `LayoutComments`가 예시 06 주석에서 읽은 위치), 긴 글 간격 보정, 자기 메시지 모양·간격 |
 | `TextAndArrowTest` | 5절 이스케이프·글·크기 규칙, 6절 `lt` 표 |
 | `UmletStickingTest` | 결과로 실제 UMLet `Generic`·`Relation`을 만들어, 메시지 양 끝이 각 몸통에 붙고(`Stickables`) 몸통을 옮기면 끝점이 따라옴 |
 | `UmletParseTest` | 만든 패널 글 전부와 `lt` 11가지를 UMLet이 오류 없이 해석함 |

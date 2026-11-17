@@ -6,6 +6,7 @@ import java.util.Map;
 
 import com.baselet.control.basics.geom.Rectangle;
 import com.baselet.control.enums.ElementId;
+import com.easyuml.classdiagram.ElementSpec;
 
 /**
  * 메시지 → UMLet Relation (설계 6절).

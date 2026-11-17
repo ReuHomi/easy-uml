@@ -22,6 +22,7 @@ import com.baselet.element.sticking.Stickables;
 import com.easyuml.parser.model.Participant;
 import com.easyuml.parser.model.SeqStatement;
 import com.easyuml.parser.model.SequenceModel;
+import com.easyuml.classdiagram.ElementSpec;
 
 /**
  * 결과를 실제 UMLet 요소로 만들어, 메시지 양 끝이 몸통에 붙고 몸통을 옮기면 따라오는지 본다.
@@ -49,8 +50,8 @@ public class UmletStickingTest {
 	};
 
 	private static NewGridElement build(ElementSpec s) {
-		NewGridElement e = s.id == ElementId.Relation ? new Relation() : new Generic();
-		e.init(s.bounds, s.panelAttributes, s.additionalAttributes, new HeadlessComponent(), HANDLER);
+		NewGridElement e = s.getId() == ElementId.Relation ? new Relation() : new Generic();
+		e.init(s.getBounds(), s.getPanelAttributes(), s.getAdditionalAttributes(), new HeadlessComponent(), HANDLER);
 		return e;
 	}
 

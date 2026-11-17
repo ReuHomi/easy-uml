@@ -10,6 +10,8 @@ import com.easyuml.parser.model.ParseResult;
 import com.easyuml.parser.model.Participant;
 import com.easyuml.parser.model.SeqStatement;
 import com.easyuml.parser.model.SequenceModel;
+import com.easyuml.classdiagram.ElementSpec;
+import com.easyuml.classdiagram.TextMeasurer;
 
 /** 테스트 입력: 약속 예시를 가짜 파서로 해석한 모델과, 손으로 만드는 모델. */
 final class Examples {
@@ -75,10 +77,10 @@ final class Examples {
 
 	/** additionalAttributes의 점을 절대 좌표로. result[i] = {x, y} */
 	static double[][] absolutePoints(ElementSpec spec) {
-		String[] parts = spec.additionalAttributes.split(";");
+		String[] parts = spec.getAdditionalAttributes().split(";");
 		double[][] pts = new double[parts.length / 2][];
 		for (int i = 0; i < pts.length; i++) {
-			pts[i] = new double[] { spec.bounds.getX() + Double.parseDouble(parts[2 * i]), spec.bounds.getY() + Double.parseDouble(parts[2 * i + 1]) };
+			pts[i] = new double[] { spec.getBounds().getX() + Double.parseDouble(parts[2 * i]), spec.getBounds().getY() + Double.parseDouble(parts[2 * i + 1]) };
 		}
 		return pts;
 	}

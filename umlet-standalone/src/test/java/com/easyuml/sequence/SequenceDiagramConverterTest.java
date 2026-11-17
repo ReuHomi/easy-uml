@@ -21,6 +21,8 @@ import com.baselet.control.enums.ElementId;
 import com.easyuml.parser.model.Participant;
 import com.easyuml.parser.model.SeqStatement;
 import com.easyuml.parser.model.SequenceModel;
+import com.easyuml.sync.LayoutComments;
+import com.easyuml.classdiagram.ElementSpec;
 
 public class SequenceDiagramConverterTest {
 
@@ -31,7 +33,7 @@ public class SequenceDiagramConverterTest {
 	}
 
 	private static void assertBounds(int x, int y, int w, int h, ElementSpec s) {
-		assertEquals(s.key, new Rectangle(x, y, w, h), s.bounds);
+		assertEquals(s.getKey(), new Rectangle(x, y, w, h), s.getBounds());
 	}
 
 	// 설계 11절 기준 값 (예시 07)
@@ -56,10 +58,10 @@ public class SequenceDiagramConverterTest {
 
 	private static void assertMessage(ElementSpec s, int x, int y, String points, String panel) {
 		assertNotNull(s);
-		assertEquals(ElementId.Relation, s.id);
+		assertEquals(ElementId.Relation, s.getId());
 		assertBounds(x, y, 160, 30, s);
-		assertEquals(points, s.additionalAttributes);
-		assertEquals(panel, s.panelAttributes);
+		assertEquals(points, s.getAdditionalAttributes());
+		assertEquals(panel, s.getPanelAttributes());
 	}
 
 	@Test
@@ -78,18 +80,18 @@ public class SequenceDiagramConverterTest {
 	@Test
 	public void example06HeaderTextsUseLabelAndActorLine() {
 		SequenceLayout l = convert(Examples.model("06-seq-basic"));
-		assertEquals("앨리스", l.find("participant:A").panelAttributes);
-		assertEquals("<<actor>>\nBob", l.find("participant:B").panelAttributes);
-		assertEquals("C", l.find("participant:C").panelAttributes);
-		assertEquals(ElementId.UMLGeneric, l.find("lifeline:C").id);
+		assertEquals("앨리스", l.find("participant:A").getPanelAttributes());
+		assertEquals("<<actor>>\nBob", l.find("participant:B").getPanelAttributes());
+		assertEquals("C", l.find("participant:C").getPanelAttributes());
+		assertEquals(ElementId.UMLGeneric, l.find("lifeline:C").getId());
 	}
 
 	@Test
 	public void example06OrdersParticipantsAcrossAndMessagesDown() {
 		SequenceLayout l = convert(Examples.model("06-seq-basic"));
-		int a = l.find("lifeline:A").bounds.getX();
-		int b = l.find("lifeline:B").bounds.getX();
-		int c = l.find("lifeline:C").bounds.getX();
+		int a = l.find("lifeline:A").getBounds().getX();
+		int b = l.find("lifeline:B").getBounds().getX();
+		int c = l.find("lifeline:C").getBounds().getX();
 		assertTrue(a < b && b < c);
 		int prev = Integer.MIN_VALUE;
 		for (int i = 0; i < 4; i++) {
@@ -102,19 +104,19 @@ public class SequenceDiagramConverterTest {
 	@Test
 	public void example06MessageLineTypes() {
 		SequenceLayout l = convert(Examples.model("06-seq-basic"));
-		assertEquals("lt=->>>\n안녕", l.find("message:0").panelAttributes);
-		assertEquals("lt=.>>>\n응답", l.find("message:1").panelAttributes);
-		assertEquals("lt=->\n비동기", l.find("message:2").panelAttributes);
-		assertEquals("lt=-x\n실패", l.find("message:3").panelAttributes);
+		assertEquals("lt=->>>\n안녕", l.find("message:0").getPanelAttributes());
+		assertEquals("lt=.>>>\n응답", l.find("message:1").getPanelAttributes());
+		assertEquals("lt=->\n비동기", l.find("message:2").getPanelAttributes());
+		assertEquals("lt=-x\n실패", l.find("message:3").getPanelAttributes());
 	}
 
 	@Test
 	public void allHeadersShareTallestHeight() {
 		SequenceLayout l = convert(Examples.model("06-seq-basic"));
 		// Bob은 actor라 두 줄: 2 × 20 + 10 = 50
-		assertEquals(50, l.find("participant:A").bounds.getHeight());
-		assertEquals(50, l.find("participant:B").bounds.getHeight());
-		assertEquals(50, l.find("participant:C").bounds.getHeight());
+		assertEquals(50, l.find("participant:A").getBounds().getHeight());
+		assertEquals(50, l.find("participant:B").getBounds().getHeight());
+		assertEquals(50, l.find("participant:C").getBounds().getHeight());
 	}
 
 	@Test
@@ -128,8 +130,8 @@ public class SequenceDiagramConverterTest {
 					continue;
 				}
 				double[][] pts = Examples.absolutePoints(l.find("message:" + i));
-				assertOnSideEdge(l.find("lifeline:" + s.getFrom()).bounds, pts[0]);
-				assertOnSideEdge(l.find("lifeline:" + s.getTo()).bounds, pts[pts.length - 1]);
+				assertOnSideEdge(l.find("lifeline:" + s.getFrom()).getBounds(), pts[0]);
+				assertOnSideEdge(l.find("lifeline:" + s.getTo()).getBounds(), pts[pts.length - 1]);
 			}
 		}
 	}
@@ -144,7 +146,7 @@ public class SequenceDiagramConverterTest {
 	public void allBoundsOnGrid() {
 		for (String ex : EXAMPLES) {
 			for (ElementSpec s : convert(Examples.model(ex)).specs) {
-				Rectangle r = s.bounds;
+				Rectangle r = s.getBounds();
 				assertTrue(s.toString(), r.getX() % 10 == 0 && r.getY() % 10 == 0 && r.getWidth() % 10 == 0 && r.getHeight() % 10 == 0);
 			}
 		}
@@ -156,8 +158,8 @@ public class SequenceDiagramConverterTest {
 			SequenceModel model = Examples.model(ex);
 			SequenceLayout l = convert(model);
 			for (int k = 0; k + 1 < model.getParticipants().size(); k++) {
-				Rectangle a = l.find("participant:" + model.getParticipants().get(k).getName()).bounds;
-				Rectangle b = l.find("participant:" + model.getParticipants().get(k + 1).getName()).bounds;
+				Rectangle a = l.find("participant:" + model.getParticipants().get(k).getName()).getBounds();
+				Rectangle b = l.find("participant:" + model.getParticipants().get(k + 1).getName()).getBounds();
 				assertTrue(a.getX() + a.getWidth() <= b.getX());
 			}
 		}
@@ -183,12 +185,12 @@ public class SequenceDiagramConverterTest {
 		SequenceLayout after = SequenceDiagramConverter.convert(second, null, before, Examples.FAKE);
 
 		for (String name : new String[] { "A", "B", "C" }) {
-			Rectangle b = before.find("participant:" + name).bounds;
-			Rectangle a = after.find("participant:" + name).bounds;
+			Rectangle b = before.find("participant:" + name).getBounds();
+			Rectangle a = after.find("participant:" + name).getBounds();
 			assertEquals(b.getX(), a.getX());
 			assertEquals(b.getY(), a.getY());
 		}
-		assertTrue(after.find("participant:D").bounds.getX() > after.find("participant:C").bounds.getX());
+		assertTrue(after.find("participant:D").getBounds().getX() > after.find("participant:C").getBounds().getX());
 	}
 
 	@Test
@@ -200,8 +202,8 @@ public class SequenceDiagramConverterTest {
 		ps.addAll(first.getParticipants());
 		SequenceLayout after = SequenceDiagramConverter.convert(Examples.model(ps, first.getStatements()), null, before, Examples.FAKE);
 		// 새 맨 앞 참여자는 x = 20. 기존 A도 x = 20에 남으므로 둘이 겹친다(겹침 검사 없음, 설계 9절)
-		assertEquals(20, after.find("participant:Z").bounds.getX());
-		assertEquals(20, after.find("participant:A").bounds.getX());
+		assertEquals(20, after.find("participant:Z").getBounds().getX());
+		assertEquals(20, after.find("participant:A").getBounds().getX());
 	}
 
 	@Test
@@ -222,10 +224,10 @@ public class SequenceDiagramConverterTest {
 		fixed.put("A", new Point(120, 80));
 		SequenceLayout previous = convert(Examples.model("06-seq-basic"));
 		SequenceLayout l = SequenceDiagramConverter.convert(Examples.model("06-seq-basic"), fixed, previous, Examples.FAKE);
-		Rectangle a = l.find("participant:A").bounds;
+		Rectangle a = l.find("participant:A").getBounds();
 		assertEquals(120, a.getX());
 		assertEquals(80, a.getY());
-		assertEquals(80 + a.getHeight(), l.find("lifeline:A").bounds.getY());
+		assertEquals(80 + a.getHeight(), l.find("lifeline:A").getBounds().getY());
 	}
 
 	@Test
@@ -233,11 +235,21 @@ public class SequenceDiagramConverterTest {
 		Map<String, Point> fixed = new HashMap<String, Point>();
 		fixed.put("A", new Point(125, 83));
 		SequenceLayout l = SequenceDiagramConverter.convert(Examples.model("07-seq-blocks"), fixed, null, Examples.FAKE);
-		assertEquals(125, l.find("participant:A").bounds.getX());
-		assertEquals(83, l.find("participant:A").bounds.getY());
+		assertEquals(125, l.find("participant:A").getBounds().getX());
+		assertEquals(83, l.find("participant:A").getBounds().getY());
 		// 끝점은 여전히 몸통 변 위
 		double[][] pts = Examples.absolutePoints(l.find("message:1"));
-		assertOnSideEdge(l.find("lifeline:A").bounds, pts[0]);
+		assertOnSideEdge(l.find("lifeline:A").getBounds(), pts[0]);
+	}
+
+	// sync가 파서 주석에서 읽은 고정 위치를 그대로 받는다 (예시 06의 `%% @layout A 120 20`)
+	@Test
+	public void layoutCommentFromSyncFixesParticipant() {
+		SequenceModel model = Examples.model("06-seq-basic");
+		Map<String, Point> fixed = LayoutComments.readComments(model.getComments());
+		SequenceLayout l = SequenceDiagramConverter.convert(model, fixed, null, Examples.FAKE);
+		assertEquals(120, l.find("participant:A").getBounds().getX());
+		assertEquals(20, l.find("participant:A").getBounds().getY());
 	}
 
 	@Test
@@ -262,10 +274,10 @@ public class SequenceDiagramConverterTest {
 	public void selfMessageIsLoopOnRightSide() {
 		SequenceLayout l = convert(threeParticipants(Examples.message("A", "A", "solid", "자기")));
 		ElementSpec m = l.find("message:0");
-		Rectangle body = l.find("lifeline:A").bounds;
+		Rectangle body = l.find("lifeline:A").getBounds();
 		int y = (int) Examples.absolutePoints(m)[0][1];
-		assertEquals(new Rectangle(body.getX() + 10, y - 20, 60, 50), m.bounds);
-		assertEquals("10.0;20.0;50.0;20.0;50.0;40.0;10.0;40.0", m.additionalAttributes);
+		assertEquals(new Rectangle(body.getX() + 10, y - 20, 60, 50), m.getBounds());
+		assertEquals("10.0;20.0;50.0;20.0;50.0;40.0;10.0;40.0", m.getAdditionalAttributes());
 	}
 
 	@Test
@@ -278,7 +290,7 @@ public class SequenceDiagramConverterTest {
 	@Test
 	public void noMessagesStillDrawsShortBodies() {
 		SequenceLayout l = convert(threeParticipants());
-		assertEquals(40, l.find("lifeline:A").bounds.getHeight());
+		assertEquals(40, l.find("lifeline:A").getBounds().getHeight());
 		assertTrue(l.skipped.isEmpty());
 	}
 
@@ -290,7 +302,7 @@ public class SequenceDiagramConverterTest {
 	}
 
 	private static int center(SequenceLayout l, String name) {
-		Rectangle b = l.find("lifeline:" + name).bounds;
+		Rectangle b = l.find("lifeline:" + name).getBounds();
 		return b.getX() + b.getWidth() / 2;
 	}
 

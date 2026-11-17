@@ -6,6 +6,8 @@ import static org.junit.Assert.assertEquals;
 import java.util.Arrays;
 
 import org.junit.Test;
+import com.easyuml.classdiagram.ElementSpec;
+import com.easyuml.classdiagram.TextMeasurer;
 
 public class TextAndArrowTest {
 
@@ -82,6 +84,6 @@ public class TextAndArrowTest {
 	public void emptyMessageTextHasOnlyLtLine() {
 		ElementSpec s = MessageRouter.route("message:0", new com.baselet.control.basics.geom.Rectangle(50, 50, 20, 100),
 				new com.baselet.control.basics.geom.Rectangle(210, 50, 20, 100), false, 90, "solid", "");
-		assertEquals("lt=->>>", s.panelAttributes);
+		assertEquals("lt=->>>", s.getPanelAttributes());
 	}
 }

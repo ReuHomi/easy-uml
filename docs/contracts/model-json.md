@@ -69,13 +69,13 @@ Mermaid 내부 검사에서 난 오류(예: 선언하지 않은 클래스에 ann
 | `classes` | 클래스 목록. 순서는 Mermaid가 클래스를 처음 만난 순서다. |
 | `relations` | 관계 목록. 순서는 코드에 나온 순서다. |
 | `namespaces` | `namespace` 블록 목록. `name`, `range`(블록 전체). |
-| `styles` | 색 관련 문장 목록. |
+| `styles` | 색 관련 문장 목록. 순서는 코드에 나온 순서다(`range.start.offset` 오름차순). Mermaid는 색 문장을 코드 순서대로 처리하므로 이 순서가 색 결과를 정한다. |
 
 클래스 하나:
 
 | 칸 | 뜻 |
 | --- | --- |
-| `name` | 클래스 이름. 코드 안에서 유일하다. 관계의 `from`·`to`가 이 이름을 쓴다. |
+| `name` | 클래스 이름. 코드 안에서 유일하다. 관계의 `from`·`to`가 이 이름을 쓴다. 단, lollipop 관계의 인터페이스 쪽 이름은 클래스가 아니다(관계 표 참고). |
 | `label` | 화면에 보일 이름. `class Duck["오리"]`이면 `"오리"`, 아니면 `name`과 같다. |
 | `generic` | `class Box~T~`의 `T`. 없으면 `null`. |
 | `annotations` | `<<interface>>` 같은 표시 목록. 꺾쇠는 빼고 넣는다. |
@@ -99,7 +99,7 @@ Mermaid 내부 검사에서 난 오류(예: 선언하지 않은 클래스에 ann
 | 칸 | 뜻 |
 | --- | --- |
 | `index` | 코드에 나온 순서(0부터). 같은 내용의 관계 두 줄도 서로 다른 `index`와 `range`를 받는다. |
-| `from`, `to` | 코드의 왼쪽·오른쪽 클래스 이름. 화살표 방향과 무관하게 적힌 순서다. |
+| `from`, `to` | 코드의 왼쪽·오른쪽 이름. 화살표 방향과 무관하게 적힌 순서다. 대부분 `classes`에 있는 클래스 이름이다. 예외로 lollipop 관계에서 `lollipop` 표시가 붙은 쪽은 인터페이스 이름이며, 원문 이름 그대로 넘기지만 `classes`에는 들어가지 않는다. 그리는 방식은 class가 정한다. |
 | `fromEnd`, `toEnd` | 각 끝의 표시. `none`, `extension`(`<|`), `composition`(`*`), `aggregation`(`o`), `dependency`(`>`·`<`), `lollipop`(`()`). |
 | `line` | `"solid"`(`--`) 또는 `"dotted"`(`..`). |
 | `label` | `: 소유` 같은 이름. 없으면 `null`. |
@@ -112,8 +112,16 @@ Mermaid 내부 검사에서 난 오류(예: 선언하지 않은 클래스에 ann
 | --- | --- |
 | `kind` | `"style"`, `"classDef"`, `"cssClass"` |
 | `targets` | `style`이면 대상 클래스 이름, `classDef`이면 정의하는 스타일 이름, `cssClass`이면 대상 클래스 이름들. |
-| `text` | 문장 원문 |
-| `range` | 문장 전체 |
+| `styleName` | `cssClass`이면 붙이는 스타일 이름. `style`과 `classDef`는 `null`. |
+| `text` | `range` 구간의 원문 |
+| `range` | 문장 전체. 줄임 표기는 아래 규칙을 따른다. |
+
+줄임 표기 `class Dog:::warm`:
+
+- `cssClass "Dog" warm`과 같은 뜻이므로 `kind: "cssClass"` 항목으로 넘긴다. `targets`는 `["Dog"]`, `styleName`은 `"warm"`이다.
+- `range`와 `text`는 `:::warm` 부분만 가리킨다. 이 구간을 지우면 색 적용만 사라지고 클래스 선언은 남는다.
+- 본문이 있는 형태(`class Dog:::warm { ... }`)도 같다.
+- 스타일 이름은 `text`에서 읽지 말고 `styleName`에서 읽는다.
 
 ## 5. 시퀀스 (`kind: "sequence"`)
 
@@ -181,7 +189,6 @@ Mermaid 내부 검사에서 난 오류(예: 선언하지 않은 클래스에 ann
 
 ## 9. 알려진 한계
 
-- lollipop 관계(`()--`)는 Mermaid가 인터페이스 쪽 이름을 `interface0`처럼 새로 만든다. 그래서 `from`·`to`가 원문의 이름과 다를 수 있다.
 - `#9829;` 같은 특수 문자 표기는 원문 그대로 넘긴다. 화면에 ♥로 바꿔 보일지는 그리는 쪽이 정한다.
 - 공식 Mermaid가 오류로 처리하는 코드는 이 파서도 오류로 처리한다.
 
@@ -198,8 +205,10 @@ Mermaid 내부 검사에서 난 오류(예: 선언하지 않은 클래스에 ann
 | `07-seq-blocks` | `loop`·`alt`·`else`·`opt`, 활성 막대, note |
 | `08-error-class` | 문법 오류 위치 |
 | `09-error-unknown` | 지원하지 않는 다이어그램 종류 |
+| `10-class-lollipop` | lollipop 관계 양방향. 인터페이스 쪽 이름이 원문 그대로이고 `classes`에 없음 |
+| `11-class-inline-style` | 줄임 표기 `:::`(본문 없음·있음), `styleName`, `styles`의 코드 순서 |
 
 ## 11. 변경 절차
 
-- 이 문서와 예시의 변경은 별도 PR로 하고, 쓰는 영역 담당 전원이 승인한다.
+- 이 문서와 예시의 변경은 `AGENTS.md` 2절·3절의 약속 변경 규칙을 따른다(뜻을 바꾸는 변경은 별도 PR·전원 승인, 뜻을 바꾸지 않는 추가는 1명 승인).
 - 이미 있는 칸의 뜻이나 형식을 바꾸면 `schema`를 1 올린다. 칸을 더하기만 하면 올리지 않는다.

@@ -9,6 +9,8 @@ import java.util.Map;
 import com.baselet.control.basics.geom.Point;
 import com.baselet.control.basics.geom.Rectangle;
 import com.baselet.control.enums.ElementId;
+import com.easyuml.classdiagram.ElementSpec;
+import com.easyuml.classdiagram.TextMeasurer;
 import com.easyuml.parser.model.Participant;
 import com.easyuml.parser.model.SeqStatement;
 import com.easyuml.parser.model.SequenceModel;
@@ -61,7 +63,7 @@ public final class SequenceDiagramConverter {
 			if (pos == null && previous != null) {
 				ElementSpec old = previous.find(participantKey(p.getName()));
 				if (old != null) {
-					pos = new Point(old.bounds.getX(), old.bounds.getY());
+					pos = new Point(old.getBounds().getX(), old.getBounds().getY());
 				}
 			}
 			if (pos != null) {
