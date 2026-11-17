@@ -40,12 +40,19 @@ final class PanelText {
 		if (s.startsWith("//") || s.startsWith("--") || KEY_VALUE.matcher(s).find()) {
 			s = " " + s;
 		}
-		for (String m : FORMAT_MARKERS) {
-			if (s.length() > 2 * m.length() && s.startsWith(m) && s.endsWith(m)) {
-				s = s + " ";
-				break;
-			}
+		if (wrappedInFormatMarker(s)) {
+			s = s + " ";
 		}
 		return s;
+	}
+
+	/** 줄 전체가 같은 서식 문자(`_`, `*`, `/`)로 시작하고 끝나는가 (UMLet StringStyle.analyzeFormatLabels 조건) */
+	private static boolean wrappedInFormatMarker(String s) {
+		for (String m : FORMAT_MARKERS) {
+			if (s.length() > 2 * m.length() && s.startsWith(m) && s.endsWith(m)) {
+				return true;
+			}
+		}
+		return false;
 	}
 }
