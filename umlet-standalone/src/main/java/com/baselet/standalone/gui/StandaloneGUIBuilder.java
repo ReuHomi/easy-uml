@@ -22,6 +22,7 @@ import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
+import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
 import javax.swing.WindowConstants;
 
@@ -43,6 +44,11 @@ public class StandaloneGUIBuilder extends BaseGUIBuilder {
 	private JTextField searchField;
 	private JTabbedPane diagramtabs;
 	private JToggleButton mailButton;
+	private CodeEditorPanel codeEditorPanel;
+
+	public CodeEditorPanel getCodeEditorPanel() {
+		return codeEditorPanel;
+	}
 
 	public JTabbedPane getDiagramtabs() {
 		return diagramtabs;
@@ -86,7 +92,9 @@ public class StandaloneGUIBuilder extends BaseGUIBuilder {
 		int mainDividerLoc = Math.min(mainFrame.getSize().width - codePaneWidth - 220, Config.getInstance().getMain_split_position());
 		mainDividerLoc = Math.max(Constants.MIN_MAIN_SPLITPANEL_SIZE, mainDividerLoc);
 		JSplitPane baseSplitPane = initBase(diagramTabPanel, mainDividerLoc);
-		mainFrame.add(CodeEditorPanel.besideCanvas(baseSplitPane, codePaneWidth));
+		codeEditorPanel = new CodeEditorPanel();
+		SwingUtilities.invokeLater(() -> codeEditorPanel.connectTabs(diagramtabs));
+		mainFrame.add(CodeEditorPanel.besideCanvas(codeEditorPanel, baseSplitPane, codePaneWidth));
 
 		ToolTipManager.sharedInstance().setInitialDelay(100);
 		mainFrame.setVisible(true);
