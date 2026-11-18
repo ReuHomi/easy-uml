@@ -1,0 +1,241 @@
+package com.easyuml.app;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import com.baselet.control.basics.geom.Rectangle;
+import com.baselet.control.config.Config;
+import com.baselet.control.constants.Constants;
+import com.baselet.control.enums.ElementId;
+import com.baselet.control.enums.Program;
+import com.baselet.control.enums.RuntimeType;
+import com.baselet.diagram.DiagramHandler;
+import com.baselet.diagram.DrawPanel;
+import com.baselet.element.ElementFactorySwing;
+import com.baselet.element.interfaces.GridElement;
+import com.easyuml.classdiagram.ClassLayout;
+import com.easyuml.classdiagram.ClassDiagramConverter;
+import com.easyuml.classdiagram.FontTextMeasurer;
+import com.easyuml.parser.ExampleFiles;
+import com.easyuml.parser.MermaidParser;
+import com.easyuml.parser.ModelJson;
+import com.easyuml.parser.model.ParseResult;
+
+public class DiagramApplierTest {
+
+	private static final long WAIT_SECONDS = 5;
+	private String previousUiManager;
+
+	@Before
+	public void initializeUiManager() {
+		if (!Program.isInitialized()) {
+			Program.init("test", RuntimeType.BATCH);
+		}
+		previousUiManager = Config.getInstance().getUiManager();
+		if (previousUiManager == null) {
+			Config.getInstance().setUiManager(UIManager.getSystemLookAndFeelClassName());
+		}
+	}
+
+	@After
+	public void restoreUiManager() {
+		Config.getInstance().setUiManager(previousUiManager);
+	}
+
+	private static final class SwitchingParser implements MermaidParser {
+		private final ParseResult successfulResult;
+		final AtomicBoolean parsedOnEdt = new AtomicBoolean();
+
+		SwitchingParser(ParseResult successfulResult) {
+			this.successfulResult = successfulResult;
+		}
+
+		@Override
+		public ParseResult parse(String text) {
+			parsedOnEdt.set(SwingUtilities.isEventDispatchThread());
+			return text.startsWith("classDiagram") ? successfulResult : ParseResult.failure("invalid source");
+		}
+	}
+
+	@Test
+	public void replacesGeneratedElementsAndPreservesManualElementsAndMovedPositions() throws Exception {
+		final ParseResult classResult = example("01-class-basic");
+		final ParseResult sequenceResult = example("06-seq-basic");
+		onEdt(new Callable<Void>() {
+			@Override
+			public Void call() {
+				DiagramHandler handler = DiagramHandler.forExport(null);
+				DrawPanel panel = handler.getDrawPanel();
+				GridElement manual = ElementFactorySwing.create(ElementId.UMLGeneric,
+						new Rectangle(40, 40, 80, 40), "manual element", "", handler);
+				panel.addElement(manual);
+				manual.updateModelFromText();
+
+				DiagramApplier applier = new DiagramApplier(handler);
+				ClassLayout classLayout = ClassDiagramConverter.convert(classResult.getClassModel(), null, null, new FontTextMeasurer());
+				int animalIndex = indexOf(classLayout, "class:Animal");
+				applier.apply(classResult);
+				assertSame(manual, panel.getGridElements().get(0));
+				assertEquals(classLayout.getElements().size() + 1, panel.getGridElements().size());
+
+				List<GridElement> firstGenerated = new ArrayList<GridElement>(panel.getGridElements().subList(1, panel.getGridElements().size()));
+				GridElement animal = panel.getGridElements().get(animalIndex + 1);
+				assertEquals(120, absoluteX(animal, panel, handler));
+				assertEquals(80, absoluteY(animal, panel, handler));
+
+				animal.setLocation(animal.getRectangle().x + 30, animal.getRectangle().y + 20);
+				panel.updatePanelAndScrollbars();
+				int movedX = absoluteX(animal, panel, handler);
+				int movedY = absoluteY(animal, panel, handler);
+				applier.apply(classResult);
+				assertEquals(movedX, absoluteX(panel.getGridElements().get(animalIndex + 1), panel, handler));
+				assertEquals(movedY, absoluteY(panel.getGridElements().get(animalIndex + 1), panel, handler));
+				assertEquals(classLayout.getElements().size() + 1, panel.getGridElements().size());
+				for (GridElement old : firstGenerated) {
+					assertFalse(panel.getGridElements().contains(old));
+				}
+
+				applier.apply(sequenceResult);
+				assertSame(manual, panel.getGridElements().get(0));
+				assertTrue(panel.getGridElements().size() > 1);
+				return null;
+			}
+		});
+	}
+
+	@Test
+	public void keepsTheLastSuccessfulCanvasWhenTheNextParseFails() throws Exception {
+		final ParseResult successfulResult = example("01-class-basic");
+		final SwitchingParser parser = new SwitchingParser(successfulResult);
+		final DiagramHandler handler = DiagramHandler.forExport(null);
+		final DrawPanel panel = handler.getDrawPanel();
+		final CodeEditorPanel editor = new CodeEditorPanel(parser, 10);
+		final JTabbedPane tabs = new JTabbedPane();
+		final JScrollPane scrollPane = panel.getScrollPane();
+		onEdt(new Callable<Void>() {
+			@Override
+			public Void call() {
+				tabs.addTab("diagram", scrollPane);
+				editor.connectTabs(tabs);
+				editor.getCodeArea().setText("classDiagram\nclass Animal");
+				return null;
+			}
+		});
+		try {
+			awaitElementCount(panel, 1);
+			final List<GridElement> successfulElements = onEdt(new Callable<List<GridElement>>() {
+				@Override
+				public List<GridElement> call() {
+					return new ArrayList<GridElement>(panel.getGridElements());
+				}
+			});
+			onEdt(new Callable<Void>() {
+				@Override
+				public Void call() {
+					editor.getCodeArea().setText("invalid source");
+					return null;
+				}
+			});
+			awaitStatus(editor, "invalid source");
+			onEdt(new Callable<Void>() {
+				@Override
+				public Void call() {
+					assertEquals(successfulElements, panel.getGridElements());
+					assertFalse(parser.parsedOnEdt.get());
+					return null;
+				}
+			});
+		} finally {
+			onEdt(new Callable<Void>() {
+				@Override
+				public Void call() {
+					editor.close();
+					return null;
+				}
+			});
+		}
+	}
+
+	private static ParseResult example(String name) {
+		Map<String, String[]> examples = ExampleFiles.load(ExampleFiles.locateDirectory());
+		return ModelJson.parse(examples.get(name)[1]);
+	}
+
+	private static int indexOf(ClassLayout layout, String key) {
+		for (int i = 0; i < layout.getElements().size(); i++) {
+			if (key.equals(layout.getElements().get(i).getKey())) {
+				return i;
+			}
+		}
+		throw new AssertionError("요소가 없다: " + key);
+	}
+
+	private static int absoluteX(GridElement element, DrawPanel panel, DiagramHandler handler) {
+		return element.getRectangle().x * Constants.DEFAULTGRIDSIZE / handler.getGridSize()
+				+ panel.getOriginAtDefaultZoom().x;
+	}
+
+	private static int absoluteY(GridElement element, DrawPanel panel, DiagramHandler handler) {
+		return element.getRectangle().y * Constants.DEFAULTGRIDSIZE / handler.getGridSize()
+				+ panel.getOriginAtDefaultZoom().y;
+	}
+
+	private static void awaitElementCount(final DrawPanel panel, final int minimum) throws Exception {
+		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
+		while (System.nanoTime() < deadline) {
+			int count = onEdt(new Callable<Integer>() {
+				@Override
+				public Integer call() {
+					return panel.getGridElements().size();
+				}
+			});
+			if (count >= minimum) {
+				return;
+			}
+			Thread.sleep(10);
+		}
+		throw new AssertionError("캔버스 요소가 생성되지 않았다");
+	}
+
+	private static void awaitStatus(final CodeEditorPanel editor, final String expected) throws Exception {
+		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
+		while (System.nanoTime() < deadline) {
+			String actual = onEdt(new Callable<String>() {
+				@Override
+				public String call() {
+					return editor.getStatusText();
+				}
+			});
+			if (expected.equals(actual)) {
+				return;
+			}
+			Thread.sleep(10);
+		}
+		throw new AssertionError("상태 줄이 갱신되지 않았다. expected=" + expected);
+	}
+
+	private static <T> T onEdt(Callable<T> task) throws Exception {
+		FutureTask<T> future = new FutureTask<T>(task);
+		SwingUtilities.invokeAndWait(future);
+		return future.get();
+	}
+}

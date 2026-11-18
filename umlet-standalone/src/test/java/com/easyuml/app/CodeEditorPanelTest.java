@@ -4,12 +4,82 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+
 import javax.swing.JPanel;
 import javax.swing.JSplitPane;
+import javax.swing.JTabbedPane;
+import javax.swing.SwingUtilities;
 
 import org.junit.Test;
 
+import com.easyuml.parser.MermaidParser;
+import com.easyuml.parser.model.ParseResult;
+
 public class CodeEditorPanelTest {
+
+	private static final long WAIT_SECONDS = 5;
+
+	private static final class Fixture {
+		final CodeEditorPanel editor;
+		final JTabbedPane tabs;
+		final JPanel first = new JPanel();
+		final JPanel second = new JPanel();
+
+		Fixture(MermaidParser parser) {
+			editor = new CodeEditorPanel(parser, 10);
+			tabs = new JTabbedPane();
+			tabs.addTab("첫 번째", first);
+			tabs.addTab("두 번째", second);
+			editor.connectTabs(tabs);
+		}
+
+		void close() throws Exception {
+			onEdt(new Callable<Void>() {
+				@Override
+				public Void call() {
+					editor.close();
+					return null;
+				}
+			});
+		}
+	}
+
+	private static final class RecordingParser implements MermaidParser {
+		final AtomicInteger calls = new AtomicInteger();
+		final AtomicBoolean parsedOnEdt = new AtomicBoolean();
+
+		@Override
+		public ParseResult parse(String text) {
+			calls.incrementAndGet();
+			parsedOnEdt.set(SwingUtilities.isEventDispatchThread());
+			return ParseResult.failure("parse:" + text);
+		}
+	}
+
+	private static final class BlockingParser implements MermaidParser {
+		final CountDownLatch started = new CountDownLatch(1);
+		final CountDownLatch release = new CountDownLatch(1);
+		final AtomicBoolean blocked = new AtomicBoolean();
+
+		@Override
+		public ParseResult parse(String text) {
+			if (!"classDiagram\n".equals(text) && blocked.compareAndSet(false, true)) {
+				started.countDown();
+				try {
+					release.await(WAIT_SECONDS, TimeUnit.SECONDS);
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+			}
+			return ParseResult.failure("parse:" + text);
+		}
+	}
 
 	@Test
 	public void placesEditableCodeBesideExistingCanvas() {
@@ -22,5 +92,158 @@ public class CodeEditorPanelTest {
 		assertTrue(editor.getCodeArea().isEditable());
 		editor.getCodeArea().setText("classDiagram\nA <|-- B");
 		assertEquals("classDiagram\nA <|-- B", editor.getCodeText());
+	}
+
+	@Test
+	public void keepsCodeAndStatusSeparateForEachDiagramTab() throws Exception {
+		final RecordingParser parser = new RecordingParser();
+		final Fixture fixture = onEdt(new Callable<Fixture>() {
+			@Override
+			public Fixture call() {
+				return new Fixture(parser);
+			}
+		});
+		try {
+			onEdt(new Callable<Void>() {
+				@Override
+				public Void call() {
+					fixture.editor.getCodeArea().setText("first source");
+					return null;
+				}
+			});
+			awaitStatus(fixture.editor, "parse:first source");
+
+			onEdt(new Callable<Void>() {
+				@Override
+				public Void call() {
+					fixture.tabs.setSelectedComponent(fixture.second);
+					fixture.editor.getCodeArea().setText("second source");
+					return null;
+				}
+			});
+			awaitStatus(fixture.editor, "parse:second source");
+
+			onEdt(new Callable<Void>() {
+				@Override
+				public Void call() {
+					fixture.tabs.setSelectedComponent(fixture.first);
+					assertEquals("first source", fixture.editor.getCodeText());
+					assertEquals("parse:first source", fixture.editor.getStatusText());
+					return null;
+				}
+			});
+			assertTrue("파싱은 EDT 밖에서 실행되어야 한다", !parser.parsedOnEdt.get());
+
+			onEdt(new Callable<Void>() {
+				@Override
+
+				public Void call() {
+					fixture.editor.getCodeArea().setText("   ");
+					assertEquals(" ", fixture.editor.getStatusText());
+					return null;
+				}
+			});
+			assertEquals("공백 입력은 파서를 다시 부르지 않아야 한다", 3, parser.calls.get());
+		} finally {
+			fixture.close();
+		}
+	}
+
+	@Test
+	public void dropsAnOlderParseWhenTheTextChangesDuringParsing() throws Exception {
+		final BlockingParser parser = new BlockingParser();
+		final Fixture fixture = onEdt(new Callable<Fixture>() {
+			@Override
+			public Fixture call() {
+				return new Fixture(parser);
+			}
+		});
+		try {
+			onEdt(new Callable<Void>() {
+				@Override
+				public Void call() {
+					fixture.editor.getCodeArea().setText("old source");
+					return null;
+				}
+			});
+			assertTrue("첫 파싱이 시작되지 않았다", parser.started.await(WAIT_SECONDS, TimeUnit.SECONDS));
+			onEdt(new Callable<Void>() {
+				@Override
+				public Void call() {
+					fixture.editor.getCodeArea().setText("new source");
+					return null;
+				}
+			});
+			parser.release.countDown();
+			awaitStatus(fixture.editor, "parse:new source");
+		} finally {
+			parser.release.countDown();
+			fixture.close();
+		}
+	}
+
+	@Test
+	public void routesTheLatestSameTextRequestToTheSelectedTab() throws Exception {
+		final BlockingParser parser = new BlockingParser();
+		final Fixture fixture = onEdt(new Callable<Fixture>() {
+			@Override
+			public Fixture call() {
+				return new Fixture(parser);
+			}
+		});
+		try {
+			onEdt(new Callable<Void>() {
+				@Override
+				public Void call() {
+					fixture.editor.getCodeArea().setText("same source");
+					return null;
+				}
+			});
+			assertTrue("첫 파싱이 시작되지 않았다", parser.started.await(WAIT_SECONDS, TimeUnit.SECONDS));
+			onEdt(new Callable<Void>() {
+				@Override
+				public Void call() {
+					fixture.tabs.setSelectedComponent(fixture.second);
+					fixture.editor.getCodeArea().setText("same source");
+					return null;
+				}
+			});
+			parser.release.countDown();
+			awaitStatus(fixture.editor, "parse:same source");
+			onEdt(new Callable<Void>() {
+				@Override
+				public Void call() {
+					assertSame(fixture.second, fixture.tabs.getSelectedComponent());
+					assertEquals("same source", fixture.editor.getCodeText());
+					return null;
+				}
+			});
+		} finally {
+			parser.release.countDown();
+			fixture.close();
+		}
+	}
+
+	private static void awaitStatus(final CodeEditorPanel editor, final String expected) throws Exception {
+		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
+		while (System.nanoTime() < deadline) {
+			String actual = onEdt(new Callable<String>() {
+				@Override
+				public String call() {
+					return editor.getStatusText();
+				}
+			});
+			if (expected.equals(actual)) {
+				return;
+			}
+			Thread.sleep(10);
+		}
+		throw new AssertionError("상태 줄이 갱신되지 않았다. expected=" + expected);
+	}
+
+	private static <T> T onEdt(Callable<T> task) throws Exception {
+		FutureTask<T> future = new FutureTask<T>(task);
+		SwingUtilities.invokeAndWait(future);
+		return future.get();
 	}
 }

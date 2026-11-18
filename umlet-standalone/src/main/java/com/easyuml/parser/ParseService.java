@@ -92,15 +92,28 @@ public final class ParseService implements Closeable {
 	 * Contract: docs/contracts/parser-invocation.md
 	 */
 	public void submit(final String text) {
+		submit(text, listener);
+	}
+
+	/**
+	 * Requires: text != null && requestListener != null.
+	 * Ensures: latest submission is delivered to this request's listener on callbackExecutor.
+	 * Effects: schedules background parsing, invalidating older submissions.
+	 * Contract: docs/contracts/parser-invocation.md
+	 */
+	public void submit(final String text, final Listener requestListener) {
 		if (text == null) {
 			throw new NullPointerException("text");
+		}
+		if (requestListener == null) {
+			throw new NullPointerException("requestListener");
 		}
 		final long g = generation.incrementAndGet();
 		try {
 			worker.schedule(new Runnable() {
 				@Override
 				public void run() {
-					parseIfLatest(g, text);
+					parseIfLatest(g, text, requestListener);
 				}
 			}, quietMs, TimeUnit.MILLISECONDS);
 		} catch (RejectedExecutionException e) {
@@ -166,7 +179,7 @@ public final class ParseService implements Closeable {
 	 *           그 밖에는 callbackExecutor.execute로 listener.onResult(text, 결과)를 한 번 넘긴다
 	 * Effects:  generation, closed를 읽는다. parser를 부른다
 	 */
-	private void parseIfLatest(long g, final String text) {
+	private void parseIfLatest(long g, final String text, final Listener requestListener) {
 		if (g != generation.get()) {
 			return;
 		}
@@ -178,7 +191,7 @@ public final class ParseService implements Closeable {
 			callbackExecutor.execute(new Runnable() {
 				@Override
 				public void run() {
-					listener.onResult(text, result);
+					requestListener.onResult(text, result);
 				}
 			});
 		} catch (RejectedExecutionException e) {

@@ -80,16 +80,18 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - 현황: 캔버스 편집 → 코드 반영 — 미구현. 이동 이벤트 연결과 구조 편집 범위 결정 남음
 
 ### app
-`umlet-standalone`의 `StandaloneGUIBuilder`가 `CodeEditorPanel`과 기존 UMLet 캔버스·팔레트를 좌우로 배치한다. `CodeEditorPanel`은 Mermaid 텍스트 입력을 화면 메모리에 보관한다. 파서 호출, 다이어그램 반영, 코드 저장은 아직 연결하지 않았다.
+`umlet-standalone`의 `StandaloneGUIBuilder`가 `CodeEditorPanel`과 기존 UMLet 캔버스·팔레트를 좌우로 배치하고, `diagramtabs`의 선택 탭과 코드창을 연결한다. `CodeEditorPanel`은 탭별 Mermaid 원문·상태·적용기를 보관한다. 입력 변경은 `ParseService`에 넘겨 백그라운드에서 해석하며, EDT에서 현재 탭·최신 입력에 해당하는 결과만 반영한다. 파싱 오류가 나면 상태 줄을 갱신하고 마지막 성공 캔버스를 유지한다. 앱 종료 때 파서 작업자를 닫는다.
+
+`DiagramApplier`는 class·sequence 변환 결과의 `ElementSpec`을 UMLet 요소로 만들어 캔버스에 반영한다. 이전에 생성한 요소만 교체하고 수동 추가 요소를 보존한다. 기존 클래스·참여자 상자의 이동 위치와 `LayoutComments`의 고정 위치를 다음 배치에 전달한다.
 
 루트 `pom.xml`은 `umlet-elements`, `umlet-res`, `umlet-swing`, `umlet-standalone`만 빌드한다. `MainStandalone`은 설정을 읽은 뒤 GUI 테마가 비어 있으면 초기화한다. 웹·VS Code·Eclipse 소스 디렉터리는 아직 보존한다.
 
 `.github/workflows/maven.yml`은 main의 push와 PR에서 Node 22.22.2로 브리지 의존성 설치(`npm ci`)·패치 검사·테스트(문법 빌드 포함)를 먼저 실행한 뒤, Java 11로 데스크톱 모듈을 빌드·검사한다. `NodeMermaidParserTest` 보고서에서 테스트 5건 이상 실행과 skip·실패·오류 0건을 검사한다. `-pl umlet-standalone -am`으로 필요한 모듈을 선택하며, standalone ZIP만 업로드하고 파일이 없으면 실패 처리한다.
 
-`umlet-standalone/pom.xml`은 Gson 2.14.0을 제공한다. parser·class·sequence·sync 코드는 같은 모듈에서 JSON 읽기에 사용할 수 있다. 기존 assembly 설정이 Gson JAR을 `Umlet/lib`에 포함하고 manifest의 classpath에도 기록한다. 파서 호출과 모델 변환은 별도 구현 대상이다.
+`umlet-standalone/pom.xml`은 Gson 2.14.0을 제공한다. parser·class·sequence·sync 코드는 같은 모듈에서 JSON 읽기에 사용할 수 있다. 기존 assembly 설정이 Gson JAR을 `Umlet/lib`에 포함하고 manifest의 classpath에도 기록한다. 코드창의 파싱·변환·캔버스 반영은 `ParseService`, 각 변환기, `DiagramApplier`를 연결해 처리한다.
 
 - 현황: 웹·VS Code·Eclipse 모듈 제거 — 구현 중. Maven reactor에서 제외, 소스 디렉터리 보존
-- 현황: 코드창 + 캔버스 화면 — 구현 완료. Java 11 패키징·구성 테스트 통과; 화면 배치 수동 검수 남음
+- 현황: Mermaid 코드 → UMLet 캔버스 — 완료. 탭별 비동기 파싱, 최신 결과만 EDT 반영, 오류 시 마지막 캔버스 유지, 수동 요소·이동 위치 보존. Java 11 `clean install -P checks` 통과; 실제 화면 배치 수동 검수 남음
 - 현황: Node 브리지 CI 검증 — 구현 및 GitHub Actions 검증 완료. Node 22.22.2, Node 테스트 47건 통과, `NodeMermaidParserTest` 5건(skip·실패·오류 0), Maven 빌드 및 Umlet Standalone 아티팩트 업로드 성공. [GitHub Actions 실행 결과](https://github.com/ReuHomi/easy-uml/actions/runs/43811415470)
 - 현황: 저장·불러오기 — 미구현. 저장 형식 미정
 - 현황: PNG·JPG 내보내기 — 미구현. UMLet 기능 재사용
@@ -101,7 +103,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 | 모델 JSON 형식 | `docs/contracts/model-json.md` | parser | class, sequence, sync | 구현 중. lollipop 이름 규칙 보강 |
 | 요소 짝짓기(ID) 규칙 | `docs/contracts/id-rule.md` | class, sync | class, sequence, sync | 구현 중 |
 | 배치 정보 주석 형식 | `docs/contracts/layout-comment.md` | sync | class, sequence, app | 구현 중 |
-| 파서 호출 시점·오류 표시 | `docs/contracts/parser-invocation.md` | app, parser | parser, app | 구현 중. parser 쪽(ParseService) 구현 완료, app 연결 남음 |
+| 파서 호출 시점·오류 표시 | `docs/contracts/parser-invocation.md` | app, parser | parser, app | 완료. 300ms 지연 호출, 최신 결과만 EDT 반영, 오류 표시·마지막 캔버스 유지 |
 
 ## 5. 의존성
 
