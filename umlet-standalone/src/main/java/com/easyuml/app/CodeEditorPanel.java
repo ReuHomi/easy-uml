@@ -8,6 +8,7 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -33,9 +34,11 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 	private final Map<Component, TabState> states = new IdentityHashMap<Component, TabState>();
 	private final MermaidParser testParser;
 	private final long quietMillis;
+	private final Supplier<ParseService> parseServiceFactory;
 	private JTabbedPane diagramTabs;
 	private Component activeTab;
 	private ParseService parseService;
+	private String parseServiceError;
 	private boolean loadingTab;
 	private boolean closed;
 
@@ -48,13 +51,18 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 	}
 
 	public CodeEditorPanel() {
-		this(null, ParseService.DEFAULT_QUIET_MS);
+		this(null, ParseService.DEFAULT_QUIET_MS, null);
 	}
 
 	CodeEditorPanel(MermaidParser parser, long quietMillis) {
+		this(parser, quietMillis, null);
+	}
+
+	CodeEditorPanel(MermaidParser parser, long quietMillis, Supplier<ParseService> parseServiceFactory) {
 		super(new BorderLayout(0, 8));
 		testParser = parser;
 		this.quietMillis = quietMillis;
+		this.parseServiceFactory = parseServiceFactory;
 		setBorder(new EmptyBorder(10, 10, 10, 10));
 		setMinimumSize(new Dimension(220, 0));
 
@@ -88,8 +96,9 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 	/**
 	 * Requires: EDT && tabs != null; call once after the tabbed canvas has been constructed.
 	 * Ensures: each diagram tab owns its own source text and generated diagram state;
-	 *          edits are submitted through ParseService and callbacks are delivered on EDT.
-	 * Effects: registers a tab listener, creates and warms a background parser.
+	 *          edits are submitted through ParseService and callbacks are delivered on EDT when parser initialization succeeds;
+	 *          otherwise the editor remains available and shows the initialization error.
+	 * Effects: registers a tab listener, creates and warms a background parser when available.
 	 * Contract: docs/contracts/parser-invocation.md
 	 */
 	public void connectTabs(JTabbedPane tabs) {
@@ -98,10 +107,25 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		}
 		diagramTabs = tabs;
 		tabs.addChangeListener(event -> onTabChanged());
-		parseService = testParser == null
-				? ParseService.forRepository(SwingUtilities::invokeLater, (text, result) -> {})
-				: new ParseService(testParser, quietMillis, SwingUtilities::invokeLater, (text, result) -> {});
-		parseService.warmUp();
+		try {
+			if (testParser != null) {
+				parseService = new ParseService(testParser, quietMillis, SwingUtilities::invokeLater, (text, result) -> {});
+			} else if (parseServiceFactory != null) {
+				parseService = parseServiceFactory.get();
+			} else {
+				parseService = ParseService.forRepository(SwingUtilities::invokeLater, (text, result) -> {});
+			}
+			if (parseService == null) {
+				throw new IllegalStateException("ParseService가 생성되지 않았다");
+			}
+			parseService.warmUp();
+		} catch (RuntimeException e) {
+			if (parseService != null) {
+				parseService.close();
+				parseService = null;
+			}
+			parseServiceError = "파서를 시작하지 못했다: " + e.getMessage();
+		}
 		onTabChanged();
 	}
 
@@ -118,6 +142,9 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		}
 		activeTab = selected;
 		TabState current = selected == null ? null : stateFor(selected);
+		if (current != null && parseServiceError != null) {
+			current.status = parseServiceError;
+		}
 		loadingTab = true;
 		try {
 			codeArea.setText(current == null ? "" : current.text);
@@ -126,7 +153,8 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		} finally {
 			loadingTab = false;
 		}
-		if (current != null && !current.text.trim().isEmpty() && !current.text.equals(current.lastParsedText)) {
+		if (parseService != null && current != null && !current.text.trim().isEmpty()
+				&& !current.text.equals(current.lastParsedText)) {
 			submitParse(selected, current);
 		}
 	}
@@ -141,12 +169,17 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 	}
 
 	private void onTextChanged() {
-		if (loadingTab || closed || activeTab == null || parseService == null) {
+		if (loadingTab || closed || activeTab == null) {
 			return;
 		}
 		TabState state = stateFor(activeTab);
 		state.text = codeArea.getText();
 		state.requestVersion++;
+		if (parseService == null) {
+			state.status = parseServiceError == null ? "파서를 사용할 수 없다" : parseServiceError;
+			status.setText(state.status);
+			return;
+		}
 		state.status = " ";
 		status.setText(state.status);
 		if (!state.text.trim().isEmpty()) {

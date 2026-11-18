@@ -95,6 +95,37 @@ public class CodeEditorPanelTest {
 	}
 
 	@Test
+	public void keepsTheEditorAvailableWhenTheParserCannotInitialize() throws Exception {
+		final CodeEditorPanel editor = new CodeEditorPanel(null, 10, () -> {
+			throw new IllegalStateException("bridge missing");
+		});
+		final JTabbedPane tabs = new JTabbedPane();
+		final JPanel firstDiagram = new JPanel();
+		final JPanel secondDiagram = new JPanel();
+		onEdt(new Callable<Void>() {
+			@Override
+			public Void call() {
+			tabs.addTab("first", firstDiagram);
+			tabs.addTab("second", secondDiagram);
+				editor.connectTabs(tabs);
+				assertTrue(editor.getCodeArea().isEnabled());
+				editor.getCodeArea().setText("classDiagram\nclass Animal");
+				assertEquals("classDiagram\nclass Animal", editor.getCodeText());
+				assertEquals("파서를 시작하지 못했다: bridge missing", editor.getStatusText());
+				tabs.setSelectedComponent(secondDiagram);
+				assertEquals("파서를 시작하지 못했다: bridge missing", editor.getStatusText());
+				editor.getCodeArea().setText("classDiagram\nclass Plant");
+				assertEquals("파서를 시작하지 못했다: bridge missing", editor.getStatusText());
+				tabs.setSelectedComponent(firstDiagram);
+				assertEquals("classDiagram\nclass Animal", editor.getCodeText());
+				assertEquals("파서를 시작하지 못했다: bridge missing", editor.getStatusText());
+				return null;
+			}
+		});
+		editor.close();
+	}
+
+	@Test
 	public void keepsCodeAndStatusSeparateForEachDiagramTab() throws Exception {
 		final RecordingParser parser = new RecordingParser();
 		final Fixture fixture = onEdt(new Callable<Fixture>() {
