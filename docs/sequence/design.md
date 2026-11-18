@@ -21,7 +21,7 @@ SequenceModel + 고정 위치 Map<이름, Point> + 이전 배치(선택)
         │  com.easyuml.sequence (순수 함수, 캔버스 접근 없음)
         ▼
   1. ParticipantTextBuilder  참여자 → 머리 상자 패널 글        (5절)
-  2. 크기 계산               패널 글 → 머리 상자 크기          (공용 TextMeasurer·크기 계산)
+  2. ParticipantTextBuilder  패널 글 → 머리 상자 크기          (5절, TextMeasurer)
   3. SequenceLayouter        크기 + 문장 순서 → 위치           (7절)
   4. MessageRouter           위치 → 메시지 점 목록·`lt`        (6절)
         ▼
@@ -32,30 +32,37 @@ SequenceModel + 고정 위치 Map<이름, Point> + 이전 배치(선택)
 - 1~4는 값을 받아 값을 돌려준다. 캔버스 상태를 바꾸는 곳은 적용 단계 한 곳뿐이다.
 - Java 8 대상. `record`를 쓰지 않는다.
 
-사용하는 타입(다른 영역이 제공)
+입력 타입 (parser 제공, `com.easyuml.parser.model`. 칸은 getter로 읽는다)
 
 | 타입 | 쓰는 칸 |
 | --- | --- |
 | `SequenceModel` | `participants`, `statements` |
-| `Participant` | `name`, `label`, `type`("participant" 또는 "actor") |
-| `Statement` | `type`, `from`, `to`, `lineType`, `text`, `range` |
-| `ElementSpec` | `key`, `id`, `bounds`, `panelAttributes`, `additionalAttributes` (class 설계 2절과 같음) |
-| `TextMeasurer` | `width(String)`, `lineHeight()` |
-| `Point` | `x`, `y` |
+| `Participant` | `name`, `label`, `type` |
+| `SeqStatement` | `type`, `from`, `to`, `lineType`, `text`, `range` |
+| `SourceRange` | 원문 위치(약속 §2) |
 
-이 영역이 정의하는 타입
+class 제공 타입 (`com.easyuml.classdiagram`). 캔버스 적용 단계(app)가 class 결과와 같은 방식으로 다룬다.
 
-| 타입 | 칸 |
+| 타입 | 칸·함수 |
 | --- | --- |
-| `SequenceLayout` | `List<ElementSpec> specs`, `List<SkippedStatement> skipped` |
-| `SkippedStatement` | `String type`, `Range range` |
+| `ElementSpec` | `getKey()`, `getId()`, `getBounds()`, `getPanelAttributes()`, `getAdditionalAttributes()` |
+| `TextMeasurer` | `width(String)`, `lineHeight()`. 기본 구현 `FontTextMeasurer`(SansSerif 14pt) |
+
+이 영역의 타입 (`com.easyuml.sequence`)
+
+| 타입 | 칸·함수 |
+| --- | --- |
+| `SequenceLayout` | `specs`, `skipped`, `find(key)` |
+| `SkippedStatement` | `type`, `range`(`SourceRange`) |
+
+UMLet 타입: `Rectangle`, `Point`(`com.baselet.control.basics.geom`), `ElementId`(`com.baselet.control.enums`).
 
 ## 3. 좌표 기준
 
 - 모든 좌표는 **확대 100%(grid 10) 기준 px**. 현재 확대 비율은 적용 단계가 곱한다.
-- 요소 `bounds`는 캔버스 원점 기준 절대 좌표이고, x, y, w, h는 모두 10의 배수다.
+- 요소 `bounds`는 캔버스 원점 기준 절대 좌표다. 자동 배치한 x, y와 모든 w, h는 10의 배수이고, 고정·이전 위치는 그 정수 값 그대로다.
 - 메시지(`Relation`)의 점 목록은 그 `bounds` 왼쪽 위 기준 상대 좌표다.
-- 끝점과 상자 테두리의 거리가 10px보다 작아야 UMLet이 붙은 것으로 본다(`StickingPolygon.isConnected`). 끝점은 테두리 위에 정확히 둔다.
+- 끝점과 상자 테두리의 거리가 9px 미만이어야 UMLet이 붙은 것으로 본다(`Stickables`, 최대 거리 = grid − 1). 끝점은 테두리 위에 정확히 둔다.
 - 배치 주석의 좌표는 "상자 왼쪽 위, 확대 100% 기준 절대 px"다. 참여자의 고정 위치는 머리 상자 왼쪽 위다.
 
 ## 4. 라이프라인 구성
@@ -78,8 +85,11 @@ SequenceModel + 고정 위치 Map<이름, Point> + 이전 배치(선택)
 | 그 밖의 값 | `participant`와 같다 |
 
 - `name`이 아니라 `label`을 보인다.
-- UMLet이 설정으로 읽는 글자(`키=값`, `--`, `//`, `<<`·`>>`, `*`·`_`·`/`)는 앞에 `\`를 붙인다. class와 같은 이스케이프 함수를 쓴다. 단 `<<actor>>` 줄은 그대로 둔다.
-- 크기: 공용 크기 계산 결과를 쓰되, 폭은 20의 배수로 올린다. 모든 머리 상자의 높이는 참여자 중 가장 큰 값 `H`로 맞춘다.
+- 사용자 글이 UMLet 설정·서식으로 읽히지 않게 줄마다 다음을 적용한다(`<<actor>>` 줄은 그대로). 메시지 글도 같다.
+  - `<<`·`>>` → `\<<`·`\>>` (UMLet이 지원하는 유일한 이스케이프)
+  - `키=`, `//`, `--`로 시작하는 줄 → 앞에 공백 하나
+  - 같은 서식 문자(`_`, `*`, `/`)로 시작하고 끝나는 줄 → 뒤에 공백 하나
+- 크기: 폭 = 올림20(max(80, 올림10(가장 긴 줄 너비 + 20))), 높이 = max(30, 올림10(줄 수 × 줄 높이 + 10)). 모든 머리 상자의 높이는 참여자 중 가장 큰 값 `H`로 맞춘다.
 
 ## 6. 메시지 표기
 
@@ -127,26 +137,26 @@ SequenceModel + 고정 위치 Map<이름, Point> + 이전 배치(선택)
 | `type` | 처리 |
 | --- | --- |
 | `message` | 그린다 |
-| `activate`, `deactivate`, `note`, `blockStart`, `blockDivider`, `blockEnd` | 그리지 않고 `skipped`에 `type`과 `range`를 넣는다. 블록 안의 메시지는 그대로 그린다 |
-| 모델 `unsupported` 목록 | 그리지 않는다. `skipped`에 넣지 않는다 |
+| 그 밖의 모든 문장(`activate`, `deactivate`, `note`, `blockStart`, `blockDivider`, `blockEnd` 등) | 그리지 않고 `skipped`에 `type`과 `range`를 넣는다. 블록 안의 메시지는 그대로 그린다 |
+| 모델 `unsupported` 목록 | 입력에 담지 않는다. `skipped`에 넣지 않는다 |
 
 `skipped` 순서는 `statements` 순서다.
 
 ## 9. 다시 맞추기
 
-입력: 새 모델, 이전 배치(`previous`), 고정 위치(`fixed`).
+입력: 새 모델, 이전 배치(`previous`), 고정 위치(`fixed`). 둘 다 없으면 7절과 같다.
 
 | 참여자 | 머리 상자 위치 |
 | --- | --- |
 | `fixed`에 있음 | `fixed` 값 |
-| `previous`에 같은 `name`이 있음 | 이전 x, y |
-| 새 참여자 | 목록 순서상 바로 앞 참여자의 `x + w + 40`, y는 20 |
+| `previous`에 같은 `name`의 머리 상자가 있음 | 이전 x, y |
+| 그 밖 | 7절 규칙. 맨 앞 참여자면 x = 20, 아니면 중심 = 바로 앞 참여자 중심 + `gap`. y = 20. 맨 앞 참여자가 새로 생긴 경우도 x = 20 |
 
+- `fixed`의 좌표는 정수다(`layout-comment.md`).
 - 몸통 x는 머리 상자 중심에서, 몸통 y는 머리 상자 아래 끝에서 정한다.
 - 메시지 y의 시작은 모든 머리 상자 아래 끝의 최댓값 `B`를 쓴다.
-- 7절 2번의 간격 보정은 위치가 정해지지 않은 참여자에게만 적용한다.
-- 모델에서 사라진 참여자는 머리 상자, 몸통, 그 참여자의 메시지를 결과에서 뺀다.
-- 위치가 정해진 참여자끼리의 겹침은 검사하지 않는다.
+- 모델에서 사라진 참여자는 결과에 없다. 그 참여자의 메시지도 없다.
+- 겹침은 검사하지 않는다. 새 참여자(맨 앞 포함)는 위치가 정해진 기존 참여자와 겹칠 수 있다.
 - 메시지는 늘 다시 계산한다.
 - 이름이 바뀌면 새 참여자로 취급한다.
 
@@ -157,14 +167,18 @@ package com.easyuml.sequence;
 
 public final class SequenceDiagramConverter {
   /**
-   * Requires: model.ok && model.kind == "sequence"
+   * Requires: model != null (ok·kind는 parser의 ParseResult가 확인)
+   *           message의 from·to는 model.participants의 name 안에 있음
+   *           fixed의 점은 머리 상자 왼쪽 위, 정수 (확대 100% 기준 절대 px). fixed, previous는 null 가능
+   *           measurer != null
    * Ensures:  result.specs에 participants마다 key "participant:<name>", "lifeline:<name>" UMLGeneric 두 개,
-   *           message 문장마다 key "message:<문장 위치>" Relation 하나.
-   *           모든 bounds는 확대 100% 기준 절대 px, 10의 배수.
+   *           message 문장마다 key "message:<문장 위치(0부터)>" Relation 하나.
+   *           모든 bounds는 확대 100% 기준 절대 px. 자동 배치한 bounds는 10의 배수.
    *           message의 첫 점은 from 몸통 변, 마지막 점은 to 몸통 변 위.
    *           fixed에 있는 이름은 머리 상자 bounds.x, y가 fixed 값과 같음.
-   *           result.skipped는 8절 규칙의 문장 목록.
-   * Effects:  없음
+   *           fixed에 없고 previous에 "participant:<name>"이 있으면 머리 상자 bounds.x, y가 그 값과 같음.
+   *           result.skipped == message가 아닌 문장의 (type, range), 문장 순서.
+   * Effects:  measurer로 글 너비를 읽는다.
    * Contract: docs/contracts/model-json.md
    */
   public static SequenceLayout convert(SequenceModel model, Map<String, Point> fixed,
@@ -174,21 +188,16 @@ public final class SequenceDiagramConverter {
 
 ## 11. 테스트
 
-테스트는 JUnit 4(`umlet-standalone/src/test/java/com/easyuml/sequence/`), 입력은 `docs/contracts/examples/`의 JSON. 측정기는 글자 하나당 10px, 줄 높이 20의 가짜 측정기를 쓰고, 머리 상자 크기는 80×30이 나오는 값으로 고정한다.
+테스트는 JUnit 4(`umlet-standalone/src/test/java/com/easyuml/sequence/`), 입력은 parser의 `FakeMermaidParser`가 예시 06·07의 `.mmd`를 해석한 모델이다(`Examples`). 측정기는 글자 하나당 10px, 줄 높이 20의 가짜 측정기를 쓴다.
 
-| 테스트 | 입력 | 확인 |
-| --- | --- | --- |
-| 머리 상자 글 | 예시 06 | `앨리스`, `Bob`(actor는 `<<actor>>` 한 줄 추가), `C` |
-| 가로·세로 순서 | 예시 06 | 몸통 x가 A, B, C 순으로 증가, 메시지 y가 문장 순서로 증가 |
-| 메시지 표기 | 예시 06 | `solid`, `dotted`, `solid_point`, `solid_cross`의 `lt`가 6절 표와 같음 |
-| 자동 생성 참여자 | 예시 06(`declared:false`인 `C`) | 머리 상자·몸통이 만들어짐 |
-| 건너뛴 문장 | 예시 07 | 메시지 5개, `skipped` 11개 |
-| 끝점 붙음 | 전 예시 | 각 끝점과 몸통 변의 거리 < 1px |
-| 격자 | 전 예시 | 모든 `bounds`가 10의 배수 |
-| 결정성 | 전 예시 | 두 번 호출한 결과가 같음 |
-| 다시 맞추기 | 예시 06 → 참여자 추가 | 기존 참여자 x, y 그대로 |
-| 고정 위치 | 예시 06 + `A → (120, 80)` | `A` 머리 상자 x, y = 120, 80 |
-| UMLet 붙음 | 결과를 실제 `Relation`·`UMLGeneric`에 넣음 | `getStickableMap`이 메시지 양 끝을 각 몸통에 붙은 것으로 봄 |
+| 테스트 클래스 | 확인 |
+| --- | --- |
+| `SequenceDiagramConverterTest` | 예시 07 기준 값, 건너뛴 문장 11개(순서·`range`), 예시 06 머리 상자 글·가로세로 순서·`lt`·자동 생성 참여자 `C`, 머리 상자 높이 통일, 끝점이 몸통 변 위(< 1px), 격자, 머리 상자 겹침 없음, 결정성, 다시 맞추기(추가·삭제·맨 앞 새 참여자), 고정 위치(격자 밖 정수 포함, sync `LayoutComments`가 예시 06 주석에서 읽은 위치), 긴 글 간격 보정, 자기 메시지 모양·간격 |
+| `TextAndArrowTest` | 5절 이스케이프·글·크기 규칙, 6절 `lt` 표 |
+| `UmletStickingTest` | 결과로 실제 UMLet `Generic`·`Relation`을 만들어, 메시지 양 끝이 각 몸통에 붙고(`Stickables`) 몸통을 옮기면 끝점이 따라옴 |
+| `UmletParseTest` | 만든 패널 글 전부와 `lt` 11가지를 UMLet이 오류 없이 해석함 |
+
+`HeadlessComponent`는 화면 없이 UMLet 요소를 만드는 테스트용 컴포넌트다.
 
 ### 기준 값 (예시 07, 참여자 A·B, 머리 상자 80×30)
 

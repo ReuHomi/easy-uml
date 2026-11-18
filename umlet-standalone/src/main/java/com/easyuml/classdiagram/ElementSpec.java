@@ -16,7 +16,8 @@ public final class ElementSpec {
 	private final String additionalAttributes;
 
 	/**
-	 * Requires: key: "class:<name>" 또는 "relation:<index>"
+	 * Requires: key: class는 "class:<name>" 또는 "relation:<index>",
+	 *           sequence는 "participant:<name>", "lifeline:<name>", "message:<문장 위치>"
 	 *           bounds: 캔버스 원점 기준 절대 좌표, 확대 100%(grid 10) 기준 px
 	 *           additionalAttributes: Relation이면 "x1;y1;x2;y2;..."(bounds 왼쪽 위 기준 상대 좌표), 그 밖은 ""
 	 */
