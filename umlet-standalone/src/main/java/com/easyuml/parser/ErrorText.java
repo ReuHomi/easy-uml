@@ -12,10 +12,26 @@ public final class ErrorText {
 	private ErrorText() {}
 
 	/**
+	 * Purpose:  코드창 상태 줄에 보일 한국어 안내를 만든다.
+	 *           range는 틀린 낱말이 아니라 그 바로 앞 낱말을 가리킨다(진짜 파서 직접 확인 결과).
+	 *           그래서 문법 오류는 "'<앞 낱말>' 다음에 <기대 낱말>이(가) 와야 합니다." 꼴로 안내한다.
 	 * Requires: error != null && (source == null || source는 error가 나온 원문)
-	 * Ensures:  result == 약속 4절의 화면 문구. 문법 오류에 위치가 있으면
-	 *           표시 줄 == range.start.line, 표시 칸 == range.start.col + 1 (둘 다 1부터).
-	 *           원문 조각은 range의 끝 미포함 구간이며 source == null이면 쓰지 않는다.
+	 * Ensures:  result == 아래 규칙 중 위에서부터 처음 맞는 것의 문구.
+	 *           1. message가 "Parse error"로 시작: 앞부분 + [끝남 문장 + " "] + 안내 문장
+	 *              앞부분 == (range != null ? range.start.line + "번째 줄 " + (range.start.col + 1) + "칸: " : "")
+	 *                (줄은 1부터, 칸은 0부터 받아 1부터로 보임)
+	 *              끝남 문장 == "코드가 중간에 끝났습니다." (found == null || found가 "EOF"로 시작할 때만)
+	 *              조각 == (range != null && source != null && range.textOf(source)가 비지 않음
+	 *                       ? range.textOf(source) (끝 미포함 구간) : found). 조각은 null일 수 있음
+	 *              목록 == expected를 말 바꾸기 표로 바꾸고, 표에 없는 낱말은 버리고, 중복을 뺀 앞 3개를 " 또는 "로 이음
+	 *              안내 문장 == 조각 있음, 목록 있음: "'<조각>' 다음에 <목록>이(가) 와야 합니다."
+	 *                          조각 있음, 목록 없음: "'<조각>' 다음을 이해하지 못했습니다."
+	 *                          조각 없음, 목록 있음: "여기에는 <목록>이(가) 와야 합니다."
+	 *                          조각 없음, 목록 없음: "이 부분을 이해하지 못했습니다."
+	 *           2. message == "지원하지 않는 다이어그램 종류": "첫 줄은 classDiagram 또는 sequenceDiagram이어야 합니다."
+	 *           3. message가 "파서를 시작하지 못했다"로 시작: 안내 + " (" + message + ")"
+	 *           4. message가 "파서가 멈췄다" 또는 "파서 응답 시간 초과"로 시작: "파서가 잠시 멈췄습니다. 다음 입력 때 다시 시작합니다."
+	 *           5. 그 밖: (range != null ? range.start.line + "번째 줄: " + message : message)
 	 * Effects:  없음
 	 * Contract: docs/contracts/parser-invocation.md 4절
 	 */
@@ -48,12 +64,14 @@ public final class ErrorText {
 		}
 
 		String found = error.getFound();
-		String explanation;
-		if (found == null || found.equals("EOF")) {
-			explanation = "코드가 중간에 끝났습니다.";
-		} else {
-			String fragment = range != null && source != null ? range.textOf(source) : "";
-			explanation = "'" + (fragment.isEmpty() ? found : fragment) + "'을(를) 여기에 쓸 수 없습니다.";
+		boolean ended = found == null || found.startsWith("EOF");
+
+		String fragment = found;
+		if (range != null && source != null) {
+			String text = range.textOf(source);
+			if (!text.isEmpty()) {
+				fragment = text;
+			}
 		}
 
 		String expected = error.getExpected().stream()
@@ -63,7 +81,15 @@ public final class ErrorText {
 				.distinct()
 				.limit(3)
 				.collect(Collectors.joining(" 또는 "));
-		return prefix + explanation + (expected.isEmpty() ? "" : " 여기에는 " + expected + "이(가) 와야 합니다.");
+
+		String guide;
+		if (fragment != null) {
+			guide = expected.isEmpty() ? "'" + fragment + "' 다음을 이해하지 못했습니다."
+					: "'" + fragment + "' 다음에 " + expected + "이(가) 와야 합니다.";
+		} else {
+			guide = expected.isEmpty() ? "이 부분을 이해하지 못했습니다." : "여기에는 " + expected + "이(가) 와야 합니다.";
+		}
+		return prefix + (ended ? "코드가 중간에 끝났습니다. " : "") + guide;
 	}
 
 	private static String expectedWord(String token) {
@@ -105,6 +131,8 @@ public final class ErrorText {
 				return "':' 뒤 글";
 			case "end":
 				return "end";
+			case "MEMBER":
+				return "멤버";
 			default:
 				return null;
 		}

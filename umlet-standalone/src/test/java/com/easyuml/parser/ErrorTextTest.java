@@ -34,7 +34,7 @@ public class ErrorTextTest {
 		assertTrue(text, text.startsWith(start.getLine() + "번째 줄 " + (start.getCol() + 1) + "칸: "));
 		assertFalse(text, text.contains("Parse error"));
 		assertTrue(text, text.endsWith("'" + range.textOf(example[0])
-				+ "'을(를) 여기에 쓸 수 없습니다. 여기에는 '--' 또는 '..'이(가) 와야 합니다."));
+				+ "' 다음에 '--' 또는 '..'이(가) 와야 합니다."));
 	}
 
 	@Test
@@ -44,12 +44,45 @@ public class ErrorTextTest {
 		assertEquals("첫 줄은 classDiagram 또는 sequenceDiagram이어야 합니다.", ErrorText.forUser(error, example[0]));
 	}
 
+	// 아래 세 값은 진짜 파서(NodeMermaidParser)의 직접 확인 결과에서 옮긴 found·expected·range다.
+	// range는 틀린 낱말이 아니라 그 바로 앞 낱말을 가리킨다.
 	@Test
-	public void explainsEndOfInput() {
-		for (String found : Arrays.asList("EOF", null)) {
-			ParseError error = new ParseError("Parse error on line 1:", null, Collections.singletonList("end"), found);
-			assertEquals("코드가 중간에 끝났습니다. 여기에는 end이(가) 와야 합니다.", ErrorText.forUser(error, "loop"));
-		}
+	public void explainsExample08WithPrecedingWord() {
+		String source = "classDiagram\n  class Animal {\n    +String name\n  }\n  Animal <|- Dog\n";
+		SourceRange range = new SourceRange(new SourcePos(5, 9, 60), new SourcePos(5, 11, 62));
+		ParseError error = new ParseError("Parse error on line 5:", range, Arrays.asList("LINE", "DOTTED_LINE"), "MINUS");
+		assertEquals("5번째 줄 10칸: '<|' 다음에 '--' 또는 '..'이(가) 와야 합니다.", ErrorText.forUser(error, source));
+	}
+
+	@Test
+	public void explainsUnclosedClassBody() {
+		String source = "classDiagram\n  class A {\n";
+		SourceRange range = new SourceRange(new SourcePos(2, 10, 23), new SourcePos(2, 11, 24));
+		ParseError error = new ParseError("Parse error on line 2:", range, Arrays.asList("STRUCT_STOP", "MEMBER"), "EOF_IN_STRUCT");
+		assertEquals("2번째 줄 11칸: 코드가 중간에 끝났습니다. '{' 다음에 '}' 또는 멤버이(가) 와야 합니다.",
+				ErrorText.forUser(error, source));
+	}
+
+	@Test
+	public void explainsMissingMessageTarget() {
+		String source = "sequenceDiagram\n  A->>\n";
+		SourceRange range = new SourceRange(new SourcePos(2, 3, 19), new SourcePos(2, 6, 22));
+		ParseError error = new ParseError("Parse error on line 2:", range, Arrays.asList("+", "-", "()", "ACTOR"), "NEWLINE");
+		assertEquals("2번째 줄 4칸: '->>' 다음에 이름이(가) 와야 합니다.", ErrorText.forUser(error, source));
+	}
+
+	@Test
+	public void explainsEndOfInputWithoutFragment() {
+		ParseError error = new ParseError("Parse error on line 1:", null, Collections.singletonList("end"), null);
+		assertEquals("코드가 중간에 끝났습니다. 여기에는 end이(가) 와야 합니다.", ErrorText.forUser(error, "loop"));
+		ParseError unknown = new ParseError("Parse error on line 1:", null, Collections.singletonList("UNMAPPED"), null);
+		assertEquals("코드가 중간에 끝났습니다. 이 부분을 이해하지 못했습니다.", ErrorText.forUser(unknown, "loop"));
+	}
+
+	@Test
+	public void foundEofWithoutRangeIsUsedAsFragment() {
+		ParseError error = new ParseError("Parse error on line 1:", null, Collections.singletonList("end"), "EOF");
+		assertEquals("코드가 중간에 끝났습니다. 'EOF' 다음에 end이(가) 와야 합니다.", ErrorText.forUser(error, "loop"));
 	}
 
 	@Test
@@ -57,7 +90,7 @@ public class ErrorTextTest {
 		SourceRange range = new SourceRange(new SourcePos(1, 0, 0), new SourcePos(1, 1, 1));
 		ParseError error = new ParseError("Parse error", range,
 				Arrays.asList("UNMAPPED", "ALPHA", "NUM", "NEWLINE", "STRUCT_STOP", "TXT"), "MINUS");
-		assertEquals("1번째 줄 1칸: 'MINUS'을(를) 여기에 쓸 수 없습니다. 여기에는 이름 또는 줄바꿈 또는 '}'이(가) 와야 합니다.",
+		assertEquals("1번째 줄 1칸: 'MINUS' 다음에 이름 또는 줄바꿈 또는 '}'이(가) 와야 합니다.",
 				ErrorText.forUser(error, null));
 	}
 
@@ -66,7 +99,7 @@ public class ErrorTextTest {
 		SourcePos start = new SourcePos(1, 0, 0);
 		ParseError error = new ParseError("Parse error", new SourceRange(start, start),
 				Collections.singletonList("UNMAPPED"), "MINUS");
-		assertEquals("1번째 줄 1칸: 'MINUS'을(를) 여기에 쓸 수 없습니다.", ErrorText.forUser(error, "-"));
+		assertEquals("1번째 줄 1칸: 'MINUS' 다음을 이해하지 못했습니다.", ErrorText.forUser(error, "-"));
 	}
 
 	@Test
