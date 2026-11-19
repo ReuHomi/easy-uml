@@ -97,7 +97,8 @@ public final class ParseService implements Closeable {
 
 	/**
 	 * Requires: text != null && requestListener != null.
-	 * Ensures: latest submission is delivered to this request's listener on callbackExecutor.
+	 * Ensures:  이 호출 뒤 quietMs 동안 새 submit이 없고 해석 뒤에도 최신 요청이면,
+	 *           callbackExecutor를 통해 requestListener.onResult(text, 결과)만 한 번 부른다. 그 사이에 새 submit이 있으면 requestListener를 부르지 않는다
 	 * Effects: schedules background parsing, invalidating older submissions.
 	 * Contract: docs/contracts/parser-invocation.md
 	 */
