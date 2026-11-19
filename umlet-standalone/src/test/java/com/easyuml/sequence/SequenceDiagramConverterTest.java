@@ -22,6 +22,8 @@ import com.baselet.control.enums.ElementId;
 import com.easyuml.parser.model.Participant;
 import com.easyuml.parser.model.SeqStatement;
 import com.easyuml.parser.model.SequenceModel;
+import com.easyuml.parser.model.SourcePos;
+import com.easyuml.parser.model.SourceRange;
 import com.easyuml.sync.LayoutComments;
 import com.easyuml.classdiagram.ElementSpec;
 
@@ -42,45 +44,39 @@ public class SequenceDiagramConverterTest {
 	public void example07MatchesReferenceValues() {
 		SequenceLayout l = convert(Examples.model("07-seq-blocks"));
 
-		assertBounds(20, 20, 80, 30, l.find("participant:A"));
-		assertBounds(180, 20, 80, 30, l.find("participant:B"));
-		assertBounds(50, 50, 20, 240, l.find("lifeline:A"));
-		assertBounds(210, 50, 20, 240, l.find("lifeline:B"));
-
-		String right = "10.0;20.0;150.0;20.0";
-		String left = "150.0;20.0;10.0;20.0";
-		assertMessage(l.find("message:1"), 60, 70, right, "lt=->>>\nping");
-		assertMessage(l.find("message:4"), 60, 110, left, "lt=->>>\nok");
-		assertMessage(l.find("message:6"), 60, 150, right, "lt=.>>>\nack");
-		assertMessage(l.find("message:9"), 60, 190, left, "lt=->>>\nerror");
-		assertMessage(l.find("message:12"), 60, 230, right, "lt=->>>\nretry");
-		ElementSpec activation = l.find("activation:5");
-		assertBounds(50, 130, 20, 40, activation);
-		assertEquals(ElementId.UMLGeneric, activation.getId());
-		assertEquals("bg=#ffffff\nlayer=1", activation.getPanelAttributes());
-		assertEquals("", activation.getAdditionalAttributes());
-		assertEquals(4 + 5 + 1, l.specs.size());
+		int i = 0;
+		assertSpec(l.specs.get(i++), "participant:A", ElementId.UMLGeneric, 20, 20, 80, 30, "A", "");
+		assertSpec(l.specs.get(i++), "participant:B", ElementId.UMLGeneric, 180, 20, 80, 30, "B", "");
+		assertSpec(l.specs.get(i++), "lifeline:A", ElementId.UMLGeneric, 50, 50, 20, 460, "bg=#e0e0e0", "");
+		assertSpec(l.specs.get(i++), "lifeline:B", ElementId.UMLGeneric, 210, 50, 20, 460, "bg=#e0e0e0", "");
+		assertSpec(l.specs.get(i++), "frame:0", ElementId.UMLFrame, 10, 80, 260, 80, "loop [매 초]\nlayer=-1", "");
+		assertSpec(l.specs.get(i++), "message:1", ElementId.Relation, 60, 110, 160, 30, "lt=->>>\nping", "10.0;20.0;150.0;20.0");
+		assertSpec(l.specs.get(i++), "frame:3", ElementId.UMLFrame, 10, 180, 260, 200, "alt [성공]\nlayer=-1", "");
+		assertSpec(l.specs.get(i++), "message:4", ElementId.Relation, 60, 210, 160, 30, "lt=->>>\nok", "150.0;20.0;10.0;20.0");
+		assertSpec(l.specs.get(i++), "activation:5", ElementId.UMLGeneric, 50, 230, 20, 40, "bg=#ffffff\nlayer=1", "");
+		assertSpec(l.specs.get(i++), "message:6", ElementId.Relation, 60, 250, 160, 30, "lt=.>>>\nack", "10.0;20.0;150.0;20.0");
+		assertSpec(l.specs.get(i++), "divider:8", ElementId.Relation, 0, 280, 280, 30, "lt=.\n[실패]", "10.0;20.0;270.0;20.0");
+		assertSpec(l.specs.get(i++), "message:9", ElementId.Relation, 60, 330, 160, 30, "lt=->>>\nerror", "150.0;20.0;10.0;20.0");
+		assertSpec(l.specs.get(i++), "frame:11", ElementId.UMLFrame, 10, 400, 260, 80, "opt [선택]\nlayer=-1", "");
+		assertSpec(l.specs.get(i++), "message:12", ElementId.Relation, 60, 430, 160, 30, "lt=->>>\nretry", "10.0;20.0;150.0;20.0");
+		assertEquals(i, l.specs.size());
 	}
 
-	private static void assertMessage(ElementSpec s, int x, int y, String points, String panel) {
-		assertNotNull(s);
-		assertEquals(ElementId.Relation, s.getId());
-		assertBounds(x, y, 160, 30, s);
-		assertEquals(points, s.getAdditionalAttributes());
-		assertEquals(panel, s.getPanelAttributes());
+	private static void assertSpec(ElementSpec s, String key, ElementId id, int x, int y, int w, int h, String panel, String points) {
+		assertNotNull(key, s);
+		assertEquals(key, s.getKey());
+		assertEquals(key, id, s.getId());
+		assertBounds(x, y, w, h, s);
+		assertEquals(key, panel, s.getPanelAttributes());
+		assertEquals(key, points, s.getAdditionalAttributes());
 	}
 
 	@Test
-	public void example07SkipsNonMessagesInStatementOrder() {
+	public void example07SkipsNotesInStatementOrder() {
 		SequenceModel model = Examples.model("07-seq-blocks");
 		SequenceLayout l = convert(model);
-		List<String> types = new ArrayList<String>();
-		for (SkippedStatement s : l.skipped) {
-			types.add(s.type);
-		}
-		assertEquals(Arrays.asList("blockStart", "blockEnd", "blockStart", "blockDivider",
-				"blockEnd", "blockStart", "blockEnd", "note", "note"), types);
-		assertEquals(model.getStatements().get(0).getRange(), l.skipped.get(0).range);
+		assertEquals(Arrays.asList(new SkippedStatement("note", model.getStatements().get(14).getRange()),
+				new SkippedStatement("note", model.getStatements().get(15).getRange())), l.skipped);
 	}
 
 	@Test
@@ -319,8 +315,10 @@ public class SequenceDiagramConverterTest {
 		Map<String, Point> fixed = new HashMap<String, Point>();
 		fixed.put("A", new Point(20, 100));
 		SequenceLayout l = SequenceDiagramConverter.convert(Examples.model("07-seq-blocks"), fixed, null, Examples.FAKE);
-		// B = 100 + 30, 첫 메시지 y = B + 40
-		assertEquals(170, (int) Examples.absolutePoints(l.find("message:1"))[0][1]);
+		Rectangle lowest = l.find("participant:A").getBounds();
+		int b = lowest.getY() + lowest.getHeight();
+		// 머리 상자 아래 여유 20, loop 40, 메시지 줄 중심까지 20.
+		assertEquals(b + 20 + 40 + 20, (int) Examples.absolutePoints(l.find("message:1"))[0][1]);
 	}
 
 	@Test
@@ -378,6 +376,74 @@ public class SequenceDiagramConverterTest {
 		assertBounds(220, 130, 20, 40, l.find("activation:3"));
 		assertBounds(210, 50, 20, 200, l.find("lifeline:B"));
 		assertTrue(l.skipped.isEmpty());
+	}
+
+	@Test
+	public void nestedFramesIncludeInnerFrameAndReferencedHeads() {
+		SequenceLayout l = convert(threeParticipants(block("blockStart", "alt", "성공"),
+				Examples.message("A", "B", "solid", "x"), block("blockStart", "loop", "반복"),
+				Examples.message("B", "C", "solid", "y"), block("blockEnd", "loop", null), block("blockEnd", "alt", null)));
+		assertBounds(20, 20, 80, 30, l.find("participant:A"));
+		assertBounds(180, 20, 80, 30, l.find("participant:B"));
+		assertBounds(340, 20, 80, 30, l.find("participant:C"));
+		assertSpec(l.find("frame:0"), "frame:0", ElementId.UMLFrame, 10, 80, 430, 180, "alt [성공]\nlayer=-1", "");
+		assertBounds(60, 110, 160, 30, l.find("message:1"));
+		assertSpec(l.find("frame:2"), "frame:2", ElementId.UMLFrame, 170, 160, 260, 80, "loop [반복]\nlayer=-1", "");
+		assertBounds(220, 190, 160, 30, l.find("message:3"));
+		assertBounds(50, 50, 20, 240, l.find("lifeline:A"));
+		assertTrue(l.skipped.isEmpty());
+	}
+
+	@Test
+	public void rectDoesNotDrawOrMoveCursor() {
+		SeqStatement start = block("blockStart", "rect", "rgb(0,0,0)");
+		SeqStatement end = block("blockEnd", "rect", null);
+		SeqStatement message = Examples.message("A", "B", "solid", "x");
+		SequenceLayout l = convert(threeParticipants(start, message, end));
+		assertEquals(Arrays.asList(new SkippedStatement("blockStart", start.getRange()),
+				new SkippedStatement("blockEnd", end.getRange())), l.skipped);
+		assertNull(l.find("frame:0"));
+		assertEquals(convert(threeParticipants(message)).find("message:0").getBounds(), l.find("message:1").getBounds());
+	}
+
+	@Test
+	public void unmatchedDeactivationBlockEndAndDividerAreSkipped() {
+		SeqStatement end = block("blockEnd", "loop", null);
+		SeqStatement divider = block("blockDivider", "alt", "다른 갈래");
+		SeqStatement deactivate = activation("deactivate", "A");
+		SeqStatement unknown = activation("activate", "Z");
+		SequenceLayout l = convert(threeParticipants(deactivate, end, divider, unknown));
+		assertEquals(Arrays.asList(new SkippedStatement("deactivate", deactivate.getRange()),
+				new SkippedStatement("blockEnd", end.getRange()), new SkippedStatement("blockDivider", divider.getRange()),
+				new SkippedStatement("activate", unknown.getRange())), l.skipped);
+		assertEquals(6, l.specs.size());
+		assertBounds(50, 50, 20, 40, l.find("lifeline:A"));
+	}
+
+	@Test
+	public void unclosedActivationsAndFramesFinishAtFinalCursor() {
+		SequenceLayout l = convert(threeParticipants(block("blockStart", "alt", null), activation("activate", "A")));
+		assertSpec(l.find("frame:0"), "frame:0", ElementId.UMLFrame, 10, 80, 100, 40, "alt\nlayer=-1", "");
+		assertBounds(50, 120, 20, 20, l.find("activation:1"));
+
+		SequenceLayout withMessages = convert(threeParticipants(block("blockStart", "loop", null), activation("activate", "A"),
+				Examples.message("A", "B", "solid", "x")));
+		assertBounds(10, 80, 260, 80, withMessages.find("frame:0"));
+		assertBounds(50, 120, 20, 30, withMessages.find("activation:1"));
+	}
+
+	@Test
+	public void longFrameTitleWidensFrameAndDivider() {
+		SequenceLayout l = convert(threeParticipants(block("blockStart", "par_over", repeat('x', 45)),
+				block("blockDivider", "par", ""), block("blockEnd", "par", null)));
+		assertSpec(l.find("frame:0"), "frame:0", ElementId.UMLFrame, 10, 80, 550, 80, "par [" + repeat('x', 45) + "]\nlayer=-1", "");
+		assertSpec(l.find("divider:1"), "divider:1", ElementId.Relation, 0, 100, 570, 30, "lt=.", "10.0;20.0;560.0;20.0");
+	}
+
+	private static SeqStatement block(String type, String block, String text) {
+		int line = "blockStart".equals(type) ? 1 : 2;
+		SourceRange range = new SourceRange(new SourcePos(line, 0, line * 10), new SourcePos(line, 3, line * 10 + 3));
+		return new SeqStatement(type, null, null, null, text, null, null, null, block, range);
 	}
 
 	private static SeqStatement activation(String type, String name) {

@@ -32,6 +32,8 @@ public final class SequenceDiagramConverter {
 	 * Ensures:  result.specs에 participants마다 key "participant:<name>", "lifeline:<name>" UMLGeneric 두 개,
 	 *           message 문장마다 key "message:<문장 위치(0부터)>" Relation 하나.
 	 *           참여자를 찾은 activate마다 key {@code activation:<i>} UMLGeneric 하나.
+	 *           rect가 아닌 blockStart마다 key {@code frame:<i>} UMLFrame 하나,
+	 *           짝이 있는 rect 아닌 blockDivider마다 key {@code divider:<i>} Relation 하나.
 	 *           모든 bounds는 확대 100% 기준 절대 px. fixed와 previous의 점이 모두 10의 배수이면, 모든 bounds는 10의 배수.
 	 *           message의 첫 점은 from 몸통 변, 마지막 점은 to 몸통 변 위.
 	 *           fixed에 있는 이름은 머리 상자 bounds.x, y가 fixed 값과 같음.
@@ -73,7 +75,7 @@ public final class SequenceDiagramConverter {
 		}
 
 		Map<String, Rectangle> headers = SequenceLayouter.place(names, widths, heights, statements, decided, measurer);
-		StatementLayout drawing = StatementLayout.draw(statements, headers);
+		StatementLayout drawing = StatementLayout.draw(statements, headers, measurer);
 
 		List<ElementSpec> specs = new ArrayList<ElementSpec>();
 		for (int k = 0; k < n; k++) {
