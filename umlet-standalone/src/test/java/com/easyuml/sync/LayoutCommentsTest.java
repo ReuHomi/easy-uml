@@ -176,6 +176,13 @@ public class LayoutCommentsTest {
 				LayoutComments.write(source, "A", new Point(10, 20)));
 	}
 
+	@Test
+	public void writeKeepsOutOfRangeLineAndUpdatesLaterValidLine() {
+		String source = "classDiagram\n%% @layout A 2147483648 0\n%% @layout A 10 20\n";
+		assertEquals("classDiagram\n%% @layout A 2147483648 0\n%% @layout A 30 40\n",
+				LayoutComments.write(source, "A", new Point(30, 40)));
+	}
+
 	private static void assertPosition(Map<String, Point> positions,
 			String name, int x, int y) {
 		Point point = positions.get(name);
