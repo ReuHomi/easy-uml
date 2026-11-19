@@ -166,6 +166,7 @@ public class ParseServiceTest {
 		try (ParseService service = new ParseService(new FakeParser(), QUIET_MS, DIRECT, constructorListener)) {
 			service.submit("a");
 			constructorListener.awaitAll(WAIT_S);
+			assertEquals(Collections.singletonList("a"), constructorListener.textSnapshot());
 		}
 	}
 
