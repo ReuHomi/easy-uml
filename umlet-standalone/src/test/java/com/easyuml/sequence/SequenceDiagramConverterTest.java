@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
@@ -194,16 +195,72 @@ public class SequenceDiagramConverterTest {
 	}
 
 	@Test
-	public void newFirstParticipantStartsAtX20AndMayOverlap() {
+	public void middleInsertDoesNotOverlap() {
+		assertMiddleInsertDoesNotOverlap(true);
+	}
+
+	@Test
+	public void middleInsertWithPreviousDoesNotOverlap() {
+		assertMiddleInsertDoesNotOverlap(false);
+	}
+
+	private static void assertMiddleInsertDoesNotOverlap(boolean useFixed) {
+		SequenceModel first = threeParticipants(Examples.message("A", "B", "solid", ""), Examples.message("B", "C", "solid", ""));
+		SequenceLayout before = convert(first);
+		List<Participant> ps = new ArrayList<Participant>(first.getParticipants());
+		ps.add(1, Examples.participant("X", "X", "participant"));
+		SequenceModel second = Examples.model(ps, first.getStatements());
+
+		Map<String, Point> fixed = null;
+		if (useFixed) {
+			fixed = new HashMap<String, Point>();
+			for (Participant p : first.getParticipants()) {
+				Rectangle bounds = before.find("participant:" + p.getName()).getBounds();
+				fixed.put(p.getName(), new Point(bounds.getX(), bounds.getY()));
+			}
+		}
+		SequenceLayout after = SequenceDiagramConverter.convert(second, fixed, useFixed ? null : before, Examples.FAKE);
+		assertSeparatedInsert(before, after, "X", "A", "B", "C");
+	}
+
+	@Test
+	public void newFirstParticipantDoesNotOverlap() {
 		SequenceModel first = Examples.model("07-seq-blocks");
 		SequenceLayout before = convert(first);
 		List<Participant> ps = new ArrayList<Participant>();
 		ps.add(Examples.participant("Z", "Z", "participant"));
 		ps.addAll(first.getParticipants());
 		SequenceLayout after = SequenceDiagramConverter.convert(Examples.model(ps, first.getStatements()), null, before, Examples.FAKE);
-		// 새 맨 앞 참여자는 x = 20. 기존 A도 x = 20에 남으므로 둘이 겹친다(겹침 검사 없음, 설계 9절)
-		assertEquals(20, after.find("participant:Z").getBounds().getX());
-		assertEquals(20, after.find("participant:A").getBounds().getX());
+		assertSeparatedInsert(before, after, "Z", "A", "B");
+	}
+
+	private static void assertSeparatedInsert(SequenceLayout before, SequenceLayout after, String insertedName, String... existingNames) {
+		Rectangle inserted = after.find("participant:" + insertedName).getBounds();
+		for (String name : existingNames) {
+			Rectangle old = before.find("participant:" + name).getBounds();
+			Rectangle kept = after.find("participant:" + name).getBounds();
+			assertEquals(name, old.getX(), kept.getX());
+			assertEquals(name, old.getY(), kept.getY());
+			assertTrue(insertedName + " / " + name,
+					inserted.getX() + inserted.getWidth() + 40 <= kept.getX()
+							|| kept.getX() + kept.getWidth() + 40 <= inserted.getX());
+		}
+	}
+
+	@Test
+	public void initialLayoutKeepsWideHeadersTwentyPixelsApart() {
+		String label = repeat('x', 20);
+		SequenceLayout layout = convert(Examples.model(Arrays.asList(Examples.participant("A", label, "participant"),
+				Examples.participant("B", label, "participant")), Collections.<SeqStatement> emptyList()));
+		Rectangle a = layout.find("participant:A").getBounds();
+		Rectangle b = layout.find("participant:B").getBounds();
+		assertEquals(a.getX() + a.getWidth() + 20, b.getX());
+	}
+
+	@Test
+	public void getElementsReturnsSpecs() {
+		SequenceLayout layout = convert(threeParticipants());
+		assertSame(layout.specs, layout.getElements());
 	}
 
 	@Test

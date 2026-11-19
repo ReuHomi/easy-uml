@@ -20,6 +20,15 @@ public final class SequenceLayout {
 		this.skipped = Collections.unmodifiableList(new ArrayList<SkippedStatement>(skipped));
 	}
 
+	/**
+	 * Requires: 없음
+	 * Ensures:  result == specs
+	 * Effects:  없음
+	 */
+	public List<ElementSpec> getElements() {
+		return specs;
+	}
+
 	/** key가 같은 명세. 없으면 null. */
 	public ElementSpec find(String key) {
 		for (ElementSpec s : specs) {
