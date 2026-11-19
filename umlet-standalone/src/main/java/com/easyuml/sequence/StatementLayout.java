@@ -42,11 +42,12 @@ final class StatementLayout {
 	/**
 	 * Requires: headers는 참여자 이름별 머리 상자 bounds. message의 from·to는 headers에 있음.
 	 *           좌표·크기는 확대 100% 기준 절대 px, statements는 문장 순서.
+	 *           notes는 statements와 같은 길이, 그릴 note 자리만 크기가 계산되어 있음.
 	 * Ensures:  몸통은 머리 상자 아래에서 시작해 마지막 커서 + 20에 끝난다.
 	 *           elements[i]는 i번째 문장이 만든 요소 또는 null. skipped는 문장 순서.
 	 * Effects:  measurer로 묶음 이름표의 줄 너비를 읽는다.
 	 */
-	static StatementLayout draw(List<SeqStatement> statements, Map<String, Rectangle> headers, TextMeasurer measurer) {
+	static StatementLayout draw(List<SeqStatement> statements, SequenceNote[] notes, Map<String, Rectangle> headers, TextMeasurer measurer) {
 		StatementLayout layout = new StatementLayout(statements.size(), headers, measurer);
 		int base = headers.isEmpty() ? 0 : Integer.MIN_VALUE;
 		for (Map.Entry<String, Rectangle> entry : headers.entrySet()) {
@@ -58,7 +59,7 @@ final class StatementLayout {
 		layout.y = base + HALF_ROW;
 		for (int i = 0; i < statements.size(); i++) {
 			SeqStatement s = statements.get(i);
-			if (!layout.drawStatement(i, s)) {
+			if (!layout.drawStatement(i, s, notes[i])) {
 				layout.skipped.add(new SkippedStatement(s.getType(), s.getRange()));
 			}
 		}
@@ -81,7 +82,7 @@ final class StatementLayout {
 	 * Ensures:  그릴 문장은 문장별 규칙에 따라 처리하고 true, 건너뛸 문장은 false.
 	 * Effects:  확대 100% 기준 절대 px 커서와 열린 막대·묶음 및 요소 목록을 갱신한다.
 	 */
-	private boolean drawStatement(int i, SeqStatement s) {
+	private boolean drawStatement(int i, SeqStatement s, SequenceNote note) {
 		if (s.getType() == null) {
 			return false;
 		}
@@ -137,6 +138,17 @@ final class StatementLayout {
 				}
 				finishBlock(blocks.pop(), y + SHORT_OFFSET);
 				y += HALF_ROW;
+				return true;
+			case "note":
+				for (String participant : s.getParticipants()) {
+					includeInBlock(headers.get(participant));
+				}
+				if (note == null) {
+					return false;
+				}
+				elements[i] = note.draw(i, y + SHORT_OFFSET, bodies);
+				includeInBlock(elements[i].getBounds());
+				y += note.height + HALF_ROW;
 				return true;
 			default:
 				return false;

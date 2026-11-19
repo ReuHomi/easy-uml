@@ -47,8 +47,8 @@ public class SequenceDiagramConverterTest {
 		int i = 0;
 		assertSpec(l.specs.get(i++), "participant:A", ElementId.UMLGeneric, 20, 20, 80, 30, "A", "");
 		assertSpec(l.specs.get(i++), "participant:B", ElementId.UMLGeneric, 180, 20, 80, 30, "B", "");
-		assertSpec(l.specs.get(i++), "lifeline:A", ElementId.UMLGeneric, 50, 50, 20, 460, "bg=#e0e0e0", "");
-		assertSpec(l.specs.get(i++), "lifeline:B", ElementId.UMLGeneric, 210, 50, 20, 460, "bg=#e0e0e0", "");
+		assertSpec(l.specs.get(i++), "lifeline:A", ElementId.UMLGeneric, 50, 50, 20, 580, "bg=#e0e0e0", "");
+		assertSpec(l.specs.get(i++), "lifeline:B", ElementId.UMLGeneric, 210, 50, 20, 580, "bg=#e0e0e0", "");
 		assertSpec(l.specs.get(i++), "frame:0", ElementId.UMLFrame, 10, 80, 260, 80, "loop [매 초]\nlayer=-1", "");
 		assertSpec(l.specs.get(i++), "message:1", ElementId.Relation, 60, 110, 160, 30, "lt=->>>\nping", "10.0;20.0;150.0;20.0");
 		assertSpec(l.specs.get(i++), "frame:3", ElementId.UMLFrame, 10, 180, 260, 200, "alt [성공]\nlayer=-1", "");
@@ -59,6 +59,8 @@ public class SequenceDiagramConverterTest {
 		assertSpec(l.specs.get(i++), "message:9", ElementId.Relation, 60, 330, 160, 30, "lt=->>>\nerror", "150.0;20.0;10.0;20.0");
 		assertSpec(l.specs.get(i++), "frame:11", ElementId.UMLFrame, 10, 400, 260, 80, "opt [선택]\nlayer=-1", "");
 		assertSpec(l.specs.get(i++), "message:12", ElementId.Relation, 60, 430, 160, 30, "lt=->>>\nretry", "10.0;20.0;150.0;20.0");
+		assertSpec(l.specs.get(i++), "note:14", ElementId.UMLNote, 250, 500, 80, 40, "메모\nbg=#ffffff\nlayer=1", "");
+		assertSpec(l.specs.get(i++), "note:15", ElementId.UMLNote, 30, 560, 220, 40, "공통\nbg=#ffffff\nlayer=1", "");
 		assertEquals(i, l.specs.size());
 	}
 
@@ -72,11 +74,8 @@ public class SequenceDiagramConverterTest {
 	}
 
 	@Test
-	public void example07SkipsNotesInStatementOrder() {
-		SequenceModel model = Examples.model("07-seq-blocks");
-		SequenceLayout l = convert(model);
-		assertEquals(Arrays.asList(new SkippedStatement("note", model.getStatements().get(14).getRange()),
-				new SkippedStatement("note", model.getStatements().get(15).getRange())), l.skipped);
+	public void example07SkipsNothing() {
+		assertTrue(convert(Examples.model("07-seq-blocks")).skipped.isEmpty());
 	}
 
 	@Test
@@ -438,6 +437,107 @@ public class SequenceDiagramConverterTest {
 				block("blockDivider", "par", ""), block("blockEnd", "par", null)));
 		assertSpec(l.find("frame:0"), "frame:0", ElementId.UMLFrame, 10, 80, 550, 80, "par [" + repeat('x', 45) + "]\nlayer=-1", "");
 		assertSpec(l.find("divider:1"), "divider:1", ElementId.Relation, 0, 100, 570, 30, "lt=.", "10.0;20.0;560.0;20.0");
+	}
+
+	@Test
+	public void firstParticipantMovesRightForLeftNote() {
+		SequenceLayout l = convert(twoParticipants(note("leftOf", "긴 메모 글자", "A"), Examples.message("A", "B", "solid", "m")));
+		assertEquals(150, center(l, "A"));
+		assertEquals(310, center(l, "B"));
+		assertBounds(110, 20, 80, 30, l.find("participant:A"));
+		assertBounds(270, 20, 80, 30, l.find("participant:B"));
+		assertBounds(20, 80, 100, 40, l.find("note:0"));
+		assertBounds(150, 130, 160, 30, l.find("message:1"));
+		assertEquals(150.0, Examples.absolutePoints(l.find("message:1"))[0][1], 0.0);
+		assertBounds(140, 50, 20, 140, l.find("lifeline:A"));
+	}
+
+	@Test
+	public void rightNoteWidensOnlyAdjacentGap() {
+		SequenceLayout l = convert(threeParticipants(note("rightOf", "열글자짜리메모입니다", "A")));
+		assertEquals(190, center(l, "B") - center(l, "A"));
+		assertEquals(160, center(l, "C") - center(l, "B"));
+		assertBounds(210, 20, 80, 30, l.find("participant:B"));
+		assertBounds(370, 20, 80, 30, l.find("participant:C"));
+		assertBounds(90, 80, 130, 40, l.find("note:0"));
+	}
+
+	@Test
+	public void noteLineBreaksSetHeightAndPanelText() {
+		SequenceLayout l = convert(twoParticipants(note("over", "첫 줄<br/>둘째 줄", "A")));
+		assertSpec(l.find("note:0"), "note:0", ElementId.UMLNote, 20, 80, 80, 60, "첫 줄\n둘째 줄\nbg=#ffffff\nlayer=1", "");
+		SequenceLayout mixed = convert(twoParticipants(note("over", "가<BR>나<br />다\n라", "A")));
+		assertSpec(mixed.find("note:0"), "note:0", ElementId.UMLNote, 20, 80, 80, 100, "가\n나\n다\n라\nbg=#ffffff\nlayer=1", "");
+	}
+
+	@Test
+	public void noteAndBlockLabelsEscapeUserText() {
+		SequenceLayout l = convert(twoParticipants(block("blockStart", "alt", "<<x>>"),
+				block("blockDivider", "alt", "<<x>>"), note("rightOf", "<<x>><br>bg=red", "B"), block("blockEnd", "alt", null)));
+		assertEquals("alt [\\<<x\\>>]\nlayer=-1", l.find("frame:0").getPanelAttributes());
+		assertEquals("lt=.\n[\\<<x\\>>]", l.find("divider:1").getPanelAttributes());
+		assertEquals("\\<<x\\>>\n bg=red\nbg=#ffffff\nlayer=1", l.find("note:2").getPanelAttributes());
+		// 오른쪽 note가 참여자 머리 상자보다 더 멀리 뻗는다.
+		assertBounds(170, 80, 180, 160, l.find("frame:0"));
+	}
+
+	@Test
+	public void overNoteRoundsWidthForOneParticipantAndCentersWideTextOverMany() {
+		SequenceLayout single = convert(twoParticipants(note("over", "123456", "A")));
+		assertBounds(10, 80, 100, 40, single.find("note:0"));
+
+		SequenceLayout multiple = convert(threeParticipants(note("over", repeat('x', 40), "C", "A", "B")));
+		assertBounds(10, 80, 430, 40, multiple.find("note:0"));
+	}
+
+	@Test
+	public void example07IsEqualWhenAllParticipantPositionsAreFixed() {
+		SequenceModel model = Examples.model("07-seq-blocks");
+		SequenceLayout first = convert(model);
+		Map<String, Point> fixed = new HashMap<String, Point>();
+		for (Participant p : model.getParticipants()) {
+			Rectangle bounds = first.find("participant:" + p.getName()).getBounds();
+			fixed.put(p.getName(), new Point(bounds.getX(), bounds.getY()));
+		}
+		assertEquals(first, SequenceDiagramConverter.convert(model, fixed, null, Examples.FAKE));
+	}
+
+	@Test
+	public void fixedFirstParticipantLeavesLeftNoteAtNegativeX() {
+		SequenceModel model = twoParticipants(note("leftOf", "긴 메모 글자", "A"));
+		SequenceLayout l = SequenceDiagramConverter.convert(model, Collections.singletonMap("A", new Point(20, 20)), null, Examples.FAKE);
+		assertBounds(20, 20, 80, 30, l.find("participant:A"));
+		assertBounds(-70, 80, 100, 40, l.find("note:0"));
+	}
+
+	@Test
+	public void skipsNoteIfAnyParticipantIsUnknown() {
+		SeqStatement unknown = note("over", "미등록", "A", "Z");
+		SequenceLayout l = convert(twoParticipants(unknown, Examples.message("A", "B", "solid", "x")));
+		assertEquals(Collections.singletonList(new SkippedStatement("note", unknown.getRange())), l.skipped);
+		assertNull(l.find("note:0"));
+		assertBounds(60, 70, 160, 30, l.find("message:1"));
+	}
+
+	@Test
+	public void noteAndMessageSpacingAreAppliedInStatementOrder() {
+		SeqStatement wideNote = note("rightOf", repeat('x', 19), "A");
+		SeqStatement longMessage = Examples.message("A", "C", "solid", repeat('x', 40));
+		SequenceLayout noteFirst = convert(threeParticipants(wideNote, longMessage));
+		assertEquals(280, center(noteFirst, "B") - center(noteFirst, "A"));
+		assertEquals(160, center(noteFirst, "C") - center(noteFirst, "B"));
+		SequenceLayout messageFirst = convert(threeParticipants(longMessage, wideNote));
+		assertEquals(280, center(messageFirst, "B") - center(messageFirst, "A"));
+		assertEquals(280, center(messageFirst, "C") - center(messageFirst, "B"));
+	}
+
+	private static SequenceModel twoParticipants(SeqStatement... statements) {
+		return Examples.model(Arrays.asList(Examples.participant("A", "A", "participant"),
+				Examples.participant("B", "B", "participant")), Arrays.asList(statements));
+	}
+
+	private static SeqStatement note(String placement, String text, String... participants) {
+		return new SeqStatement("note", null, null, null, text, null, placement, Arrays.asList(participants), null, null);
 	}
 
 	private static SeqStatement block(String type, String block, String text) {

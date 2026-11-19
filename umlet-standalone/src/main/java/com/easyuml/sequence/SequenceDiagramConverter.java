@@ -3,8 +3,10 @@ package com.easyuml.sequence;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.baselet.control.basics.geom.Point;
 import com.baselet.control.basics.geom.Rectangle;
@@ -30,16 +32,20 @@ public final class SequenceDiagramConverter {
 	 *           fixed의 점은 머리 상자 왼쪽 위, 정수 (확대 100% 기준 절대 px). fixed, previous는 null 가능
 	 *           measurer != null
 	 * Ensures:  result.specs에 participants마다 key "participant:<name>", "lifeline:<name>" UMLGeneric 두 개,
-	 *           message 문장마다 key "message:<문장 위치(0부터)>" Relation 하나.
-	 *           참여자를 찾은 activate마다 key {@code activation:<i>} UMLGeneric 하나.
-	 *           rect가 아닌 blockStart마다 key {@code frame:<i>} UMLFrame 하나,
-	 *           짝이 있는 rect 아닌 blockDivider마다 key {@code divider:<i>} Relation 하나.
+	 *           message마다 key "message:<i>" Relation,
+	 *           참여자를 찾은 activate마다 key {@code activation:<i>} UMLGeneric,
+	 *           rect가 아닌 blockStart마다 key {@code frame:<i>} UMLFrame,
+	 *           짝이 있는 rect 아닌 blockDivider마다 key {@code divider:<i>} Relation,
+	 *           배치 위치와 참여자를 찾은 note마다 key {@code note:<i>} UMLNote 하나. i는 문장 목록의 0부터 센 위치.
+	 *           머리 상자, 몸통, 문장 요소 순으로 넣고, 문장 요소는 i 순서다.
+	 *           세로 커서는 모든 머리 상자 아래 끝의 최댓값 + 20에서 시작해 설계 7절 규칙으로 진행한다.
+	 *           몸통 아래 끝 == 마지막 커서 + 20.
 	 *           모든 bounds는 확대 100% 기준 절대 px. fixed와 previous의 점이 모두 10의 배수이면, 모든 bounds는 10의 배수.
 	 *           message의 첫 점은 from 몸통 변, 마지막 점은 to 몸통 변 위.
 	 *           fixed에 있는 이름은 머리 상자 bounds.x, y가 fixed 값과 같음.
 	 *           fixed에 없고 previous에 "participant:<name>"이 있으면 머리 상자 bounds.x, y가 그 값과 같음.
 	 *           result.skipped == 그리지 않은 문장의 (type, range), 문장 순서.
-	 * Effects:  measurer로 글 너비를 읽는다.
+	 * Effects:  measurer로 글 너비와 줄 높이를 읽는다.
 	 * Contract: docs/contracts/model-json.md
 	 */
 	public static SequenceLayout convert(SequenceModel model, Map<String, Point> fixed, SequenceLayout previous, TextMeasurer measurer) {
@@ -74,8 +80,16 @@ public final class SequenceDiagramConverter {
 			}
 		}
 
-		Map<String, Rectangle> headers = SequenceLayouter.place(names, widths, heights, statements, decided, measurer);
-		StatementLayout drawing = StatementLayout.draw(statements, headers, measurer);
+		Set<String> knownNames = new HashSet<String>(names);
+		SequenceNote[] notes = new SequenceNote[statements.size()];
+		for (int i = 0; i < statements.size(); i++) {
+			SeqStatement s = statements.get(i);
+			if ("note".equals(s.getType())) {
+				notes[i] = SequenceNote.measure(s, knownNames, measurer);
+			}
+		}
+		Map<String, Rectangle> headers = SequenceLayouter.place(names, widths, heights, statements, notes, decided, measurer);
+		StatementLayout drawing = StatementLayout.draw(statements, notes, headers, measurer);
 
 		List<ElementSpec> specs = new ArrayList<ElementSpec>();
 		for (int k = 0; k < n; k++) {
