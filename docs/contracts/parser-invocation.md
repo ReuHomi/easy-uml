@@ -43,6 +43,7 @@ app은 `com.easyuml.parser.ParseService` 하나만 쓴다. `NodeMermaidParser`�
 - 내용: `result.getErrors()`의 첫 항목만 보인다.
   - `range`가 있으면: `<줄>번째 줄: <message>` (`<줄>`은 `range.start.line`, 1부터)
   - `range`가 `null`이면: `<message>`
+  - 문법 오류(message가 Parse error로 시작)의 화면 문구는 `<줄>번째 줄 <칸>칸: …` 형식이다(ErrorText 규칙 1).
 - 성공하면 상태 줄을 비운다.
 - 코드창 안의 해당 구간 강조(`range.start.offset`~`range.end.offset`)는 선택 사항이다. 1차 범위에 넣지 않는다.
 

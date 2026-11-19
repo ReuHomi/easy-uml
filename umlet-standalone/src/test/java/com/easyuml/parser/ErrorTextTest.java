@@ -59,7 +59,7 @@ public class ErrorTextTest {
 		String source = "classDiagram\n  class A {\n";
 		SourceRange range = new SourceRange(new SourcePos(2, 10, 23), new SourcePos(2, 11, 24));
 		ParseError error = new ParseError("Parse error on line 2:", range, Arrays.asList("STRUCT_STOP", "MEMBER"), "EOF_IN_STRUCT");
-		assertEquals("2번째 줄 11칸: 코드가 중간에 끝났습니다. '{' 다음에 '}' 또는 멤버이(가) 와야 합니다.",
+		assertEquals("2번째 줄 11칸: 코드가 중간에 끝났습니다. '{' 다음에 '}' 또는 멤버가 와야 합니다.",
 				ErrorText.forUser(error, source));
 	}
 
@@ -68,7 +68,7 @@ public class ErrorTextTest {
 		String source = "sequenceDiagram\n  A->>\n";
 		SourceRange range = new SourceRange(new SourcePos(2, 3, 19), new SourcePos(2, 6, 22));
 		ParseError error = new ParseError("Parse error on line 2:", range, Arrays.asList("+", "-", "()", "ACTOR"), "NEWLINE");
-		assertEquals("2번째 줄 4칸: '->>' 다음에 이름이(가) 와야 합니다.", ErrorText.forUser(error, source));
+		assertEquals("2번째 줄 4칸: '->>' 다음에 이름이 와야 합니다.", ErrorText.forUser(error, source));
 	}
 
 	@Test
@@ -80,9 +80,19 @@ public class ErrorTextTest {
 	}
 
 	@Test
-	public void foundEofWithoutRangeIsUsedAsFragment() {
-		ParseError error = new ParseError("Parse error on line 1:", null, Collections.singletonList("end"), "EOF");
-		assertEquals("코드가 중간에 끝났습니다. 'EOF' 다음에 end이(가) 와야 합니다.", ErrorText.forUser(error, "loop"));
+	public void foundEofIsNotUsedAsFragment() {
+		for (String found : Arrays.asList("EOF", "EOF_IN_STRUCT")) {
+			ParseError error = new ParseError("Parse error on line 1:", null, Collections.singletonList("end"), found);
+			assertEquals("코드가 중간에 끝났습니다. 여기에는 end이(가) 와야 합니다.", ErrorText.forUser(error, "loop"));
+		}
+	}
+
+	@Test
+	public void choosesSubjectParticleByLastWord() {
+		assertEquals("이", ErrorText.subjectParticle("이름"));
+		assertEquals("가", ErrorText.subjectParticle("멤버"));
+		assertEquals("이(가)", ErrorText.subjectParticle("'}'"));
+		assertEquals("이(가)", ErrorText.subjectParticle("end"));
 	}
 
 	@Test
