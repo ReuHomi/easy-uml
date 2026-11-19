@@ -4,7 +4,7 @@
 
 ## 1. 개요
 
-Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥락은 `AGENTS.md` 참고.
+Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥락은 `AGENTS.md` 참고. 처음 온 사람은 `docs/ONBOARDING.md`부터 읽는다.
 
 - 현황: UMLet 원본 가져오기 — 완료. 파일 수정 없음
 
