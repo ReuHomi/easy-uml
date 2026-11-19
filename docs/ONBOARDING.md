@@ -32,10 +32,10 @@ flowchart LR
 | `parser` | Mermaid 글을 해석해 "모델"(클래스·관계·메시지 + 원문 위치)로 바꾼다 | `mermaid-bridge/`(Node), `com.easyuml.parser`(Java) | `docs/contracts/model-json.md`, `docs/parser/` |
 | `class` | 클래스 모델을 UMLet 상자·연결선 명세로 바꾸고 배치한다 | `com.easyuml.classdiagram` | `docs/class/design.md` |
 | `sequence` | 시퀀스 모델을 참여자·메시지 명세로 바꾸고 배치한다 | `com.easyuml.sequence` | `docs/sequence/design.md` |
-| `sync` | 캔버스 편집을 코드에 되쓴다. 배치 정보는 `%% @layout` 주석에 둔다 | `com.easyuml.sync` | `docs/contracts/layout-comment.md`, `id-rule.md` |
+| `sync` | 캔버스 편집을 코드에 되쓴다. 배치 정보는 `%% @layout` 주석에 둔다 | `com.easyuml.sync` | `docs/contracts/layout-comment.md`, `docs/contracts/id-rule.md` |
 | `app` | 화면(코드창+캔버스), 저장, 내보내기, 빌드, CI | `com.easyuml.app`, `pom.xml`, `.github/workflows/` | `docs/ARCHITECTURE.md`의 app 절 |
 
-- Java 코드는 모두 `umlet-standalone/src/main/java/com/easyuml/<영역>/`에 있다.
+- Java 코드는 모두 `umlet-standalone/src/main/java/com/easyuml/<영역>/`(class 영역은 `classdiagram`)에 있다.
 - UMLet 원본 코드는 `com.baselet` 패키지다. 되도록 고치지 않는다.
 - 영역 사이에 주고받는 형식은 `docs/contracts/`의 **약속 문서**가 정한다. 예시는 `docs/contracts/examples/`에 있다.
 
