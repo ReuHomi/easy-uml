@@ -1,13 +1,20 @@
 package com.easyuml.sequence;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.Test;
 
 import com.baselet.control.basics.geom.Rectangle;
 import com.baselet.diagram.draw.DrawHandler;
 import com.baselet.element.NewGridElement;
+import com.baselet.element.elementnew.uml.Frame;
 import com.baselet.element.elementnew.uml.Generic;
+import com.baselet.element.elementnew.uml.Note;
 import com.baselet.element.interfaces.DrawHandlerInterface;
 import com.baselet.element.relation.Relation;
 import com.baselet.element.sticking.StickableMap;
@@ -88,5 +95,59 @@ public class UmletParseTest {
 		ElementSpec tricky = new ElementSpec("participant:X", com.baselet.control.enums.ElementId.UMLGeneric, new Rectangle(20, 20, 80, 30),
 				ParticipantTextBuilder.headerText(Examples.participant("X", "lt=oops", "actor")), "");
 		assertNull(parse(new RecordingGeneric(), tricky));
+	}
+
+	@Test
+	public void example07NewElementsParseWithExpectedLayers() {
+		SequenceLayout layout = SequenceDiagramConverter.convert(Examples.model("07-seq-blocks"), null, null, Examples.FAKE);
+		List<String> errors = new ArrayList<String>();
+		int checked = 0;
+		for (ElementSpec spec : layout.specs) {
+			String key = spec.getKey();
+			if (key.startsWith("participant:") || key.startsWith("lifeline:") || key.startsWith("message:")) {
+				continue;
+			}
+			NewGridElement element;
+			int layer = 1;
+			switch (spec.getId()) {
+				case UMLFrame:
+					element = new Frame() {
+						@Override
+						protected void drawError(DrawHandler drawer, String text) {
+							errors.add(text);
+						}
+					};
+					layer = -1;
+					break;
+				case UMLNote:
+					element = new Note() {
+						@Override
+						protected void drawError(DrawHandler drawer, String text) {
+							errors.add(text);
+						}
+					};
+					break;
+				case UMLGeneric:
+					element = new RecordingGeneric();
+					break;
+				case Relation:
+					element = new RecordingRelation();
+					break;
+				default:
+					throw new AssertionError(key);
+			}
+			element.init(spec.getBounds(), spec.getPanelAttributes(), spec.getAdditionalAttributes(), new HeadlessComponent(), HANDLER);
+			element.updateModelFromText();
+			assertTrue(key + ": " + errors, errors.isEmpty());
+			if (element instanceof RecordingGeneric) {
+				assertNull(key, ((RecordingGeneric) element).error);
+			}
+			if (element instanceof RecordingRelation) {
+				assertNull(key, ((RecordingRelation) element).error);
+			}
+			assertEquals(key, Integer.valueOf(layer), element.getLayer());
+			checked++;
+		}
+		assertEquals(7, checked);
 	}
 }
