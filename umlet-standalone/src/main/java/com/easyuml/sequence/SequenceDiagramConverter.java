@@ -31,7 +31,7 @@ public final class SequenceDiagramConverter {
 	 *           measurer != null
 	 * Ensures:  result.specs에 participants마다 key "participant:<name>", "lifeline:<name>" UMLGeneric 두 개,
 	 *           message 문장마다 key "message:<문장 위치(0부터)>" Relation 하나.
-	 *           모든 bounds는 확대 100% 기준 절대 px. 자동 배치한 bounds는 10의 배수.
+	 *           모든 bounds는 확대 100% 기준 절대 px. fixed와 previous의 점이 모두 10의 배수이면, 모든 bounds는 10의 배수.
 	 *           message의 첫 점은 from 몸통 변, 마지막 점은 to 몸통 변 위.
 	 *           fixed에 있는 이름은 머리 상자 bounds.x, y가 fixed 값과 같음.
 	 *           fixed에 없고 previous에 "participant:<name>"이 있으면 머리 상자 bounds.x, y가 그 값과 같음.

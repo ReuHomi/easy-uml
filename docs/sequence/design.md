@@ -52,7 +52,7 @@ class 제공 타입 (`com.easyuml.classdiagram`). 캔버스 적용 단계(app)�
 
 | 타입 | 칸·함수 |
 | --- | --- |
-| `SequenceLayout` | `specs`, `skipped`, `find(key)` |
+| `SequenceLayout` | `specs`, `skipped`, `getElements()`, `find(key)` |
 | `SkippedStatement` | `type`, `range`(`SourceRange`) |
 
 UMLet 타입: `Rectangle`, `Point`(`com.baselet.control.basics.geom`), `ElementId`(`com.baselet.control.enums`).
@@ -60,7 +60,7 @@ UMLet 타입: `Rectangle`, `Point`(`com.baselet.control.basics.geom`), `ElementI
 ## 3. 좌표 기준
 
 - 모든 좌표는 **확대 100%(grid 10) 기준 px**. 현재 확대 비율은 적용 단계가 곱한다.
-- 요소 `bounds`는 캔버스 원점 기준 절대 좌표다. 자동 배치한 x, y와 모든 w, h는 10의 배수이고, 고정·이전 위치는 그 정수 값 그대로다.
+- 요소 `bounds`는 캔버스 원점 기준 절대 좌표다. `fixed`와 `previous`의 점이 모두 10의 배수이면, 모든 `bounds`는 10의 배수다. 고정·이전 위치는 입력의 정수 값을 그대로 쓴다.
 - 메시지(`Relation`)의 점 목록은 그 `bounds` 왼쪽 위 기준 상대 좌표다.
 - 끝점과 상자 테두리의 거리가 9px 미만이어야 UMLet이 붙은 것으로 본다(`Stickables`, 최대 거리 = grid − 1). 끝점은 테두리 위에 정확히 둔다.
 - 배치 주석의 좌표는 "상자 왼쪽 위, 확대 100% 기준 절대 px"다. 참여자의 고정 위치는 머리 상자 왼쪽 위다.
@@ -150,13 +150,13 @@ UMLet 타입: `Rectangle`, `Point`(`com.baselet.control.basics.geom`), `ElementI
 | --- | --- |
 | `fixed`에 있음 | `fixed` 값 |
 | `previous`에 같은 `name`의 머리 상자가 있음 | 이전 x, y |
-| 그 밖 | 7절 규칙. 맨 앞 참여자면 x = 20, 아니면 중심 = 바로 앞 참여자 중심 + `gap`. y = 20. 맨 앞 참여자가 새로 생긴 경우도 x = 20 |
+| 그 밖 | 7절 규칙. 맨 앞 참여자면 x = 20, 아니면 중심 = 바로 앞 참여자 중심 + `gap`. y = 20. 맨 앞 참여자가 새로 생긴 경우도 x = 20 (겹치면 1번 규칙으로 오른쪽으로 옮김) |
 
 - `fixed`의 좌표는 정수다(`layout-comment.md`).
 - 몸통 x는 머리 상자 중심에서, 몸통 y는 머리 상자 아래 끝에서 정한다.
 - 메시지 y의 시작은 모든 머리 상자 아래 끝의 최댓값 `B`를 쓴다.
 - 모델에서 사라진 참여자는 결과에 없다. 그 참여자의 메시지도 없다.
-- 겹침은 검사하지 않는다. 새 참여자(맨 앞 포함)는 위치가 정해진 기존 참여자와 겹칠 수 있다.
+- **1번 규칙 (겹침 방지)**. 고정·이전 위치로 정해진 참여자가 하나라도 있으면, 새 참여자의 머리 상자 가로 범위 `[x, x + w)`를 위치가 정해진 모든 상자 및 앞에서 배치한 상자와 비교한다. 겹치거나 간격이 40 미만인 상자의 오른쪽 끝 중 최댓값 + 40으로 x를 옮긴다. 모든 가로 간격이 40 이상이 될 때까지 반복한다. 다음 자동 배치 참여자는 옮겨진 중심에 `gap`을 더해 시작한다.
 - 메시지는 늘 다시 계산한다.
 - 이름이 바뀌면 새 참여자로 취급한다.
 
@@ -173,7 +173,7 @@ public final class SequenceDiagramConverter {
    *           measurer != null
    * Ensures:  result.specs에 participants마다 key "participant:<name>", "lifeline:<name>" UMLGeneric 두 개,
    *           message 문장마다 key "message:<문장 위치(0부터)>" Relation 하나.
-   *           모든 bounds는 확대 100% 기준 절대 px. 자동 배치한 bounds는 10의 배수.
+   *           모든 bounds는 확대 100% 기준 절대 px. fixed와 previous의 점이 모두 10의 배수이면, 모든 bounds는 10의 배수.
    *           message의 첫 점은 from 몸통 변, 마지막 점은 to 몸통 변 위.
    *           fixed에 있는 이름은 머리 상자 bounds.x, y가 fixed 값과 같음.
    *           fixed에 없고 previous에 "participant:<name>"이 있으면 머리 상자 bounds.x, y가 그 값과 같음.
