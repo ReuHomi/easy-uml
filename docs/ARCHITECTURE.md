@@ -83,7 +83,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 ### app
 `umlet-standalone`의 `StandaloneGUIBuilder`가 `CodeEditorPanel`과 기존 UMLet 캔버스·팔레트를 좌우로 배치하고, `diagramtabs`의 선택 탭과 코드창을 연결한다. `CodeEditorPanel`은 탭별 Mermaid 원문·상태·적용기를 보관한다. 입력 변경은 `ParseService`에 넘겨 백그라운드에서 해석하며, EDT에서 현재 탭·최신 입력에 해당하는 결과만 반영한다. 파싱 또는 파서 초기화 오류가 나면 상태 줄을 갱신하고 마지막 성공 캔버스를 유지한다. 앱 종료 때 파서 작업자를 닫는다.
 
-`DiagramApplier`는 class·sequence 변환 결과의 `ElementSpec`을 UMLet 요소로 만들어 캔버스에 반영한다. 이전에 생성한 요소만 교체하고 수동 추가 요소를 보존한다. 기존 클래스·참여자 상자의 이동 위치와 `LayoutComments`의 고정 위치를 다음 배치에 전달한다.
+`DiagramApplier`는 class·sequence 변환 결과의 `ElementSpec`을 UMLet 요소로 만들어 캔버스에 반영한다. 이전에 생성한 요소만 교체하고 수동 추가 요소를 보존한다. 기존 클래스·참여자 상자의 이동 위치와 `LayoutComments`의 고정 위치를 다음 배치에 전달한다. 생성한 요소에 마우스 놓기 감지를 달아, 놓은 뒤 위치가 바뀐 클래스·참여자 머리 상자를 `CanvasMoves`로 골라 `CodeEditorPanel`에 넘긴다. `CodeEditorPanel`은 `CanvasMoves.writeAll`로 `%% @layout` 줄을 코드에 적고 커서 위치를 유지한다.
 
 루트 `pom.xml`은 `umlet-elements`, `umlet-res`, `umlet-swing`, `umlet-standalone`만 빌드한다. `MainStandalone`은 설정을 읽은 뒤 GUI 테마가 비어 있으면 초기화한다. 웹·VS Code·Eclipse 소스 디렉터리는 아직 보존한다.
 
@@ -94,6 +94,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - 현황: 웹·VS Code·Eclipse 모듈 제거 — 구현 중. Maven reactor에서 제외, 소스 디렉터리 보존
 - 현황: Mermaid 코드 → UMLet 캔버스 — 구현 완료. 탭별 비동기 파싱, 최신 결과만 EDT 반영, 파서 초기화·파싱 오류 표시, 마지막 캔버스·수동 요소·이동 위치 보존. Java 11 `clean install -P checks` 통과; 실제 화면 배치 수동 검수 남음
 - 현황: Node 브리지 CI 검증 — 구현 및 GitHub Actions 검증 완료. Node 22.22.2, Node 테스트 47건 통과, `NodeMermaidParserTest` 5건(skip·실패·오류 0), Maven 빌드 및 Umlet Standalone 아티팩트 업로드 성공. [GitHub Actions 실행 결과](https://github.com/ReuHomi/easy-uml/actions/runs/43811415470)
+- 현황: 캔버스 상자 이동 → 코드 — 구현 완료. 마우스로 옮긴 클래스·참여자 머리 상자를 `%% @layout`으로 기록, 여러 상자 동시 이동 포함. 되돌리기·방향키 이동은 감지하지 않음; CI와 실제 화면 확인 남음
 - 현황: 저장·불러오기 — 미구현. 저장 형식 미정
 - 현황: PNG·JPG 내보내기 — 미구현. UMLet 기능 재사용
 
