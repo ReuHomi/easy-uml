@@ -54,11 +54,11 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - 설계 초안: `docs/class/design.md`. 코드는 `umlet-standalone`의 `com.easyuml.classdiagram`
 - 패키지 `com.easyuml.classdiagram`. 패널 글 만들기, 상자 크기, 처음 배치, 연결선 경로를 캔버스 접근 없는 함수로 나누고, 결과 `ElementSpec`(UMLet 요소 id, 확대 100% 기준 절대 px bounds, 패널 글, 점 목록)을 적용 단계 한 곳에서 `DiagramHandler`에 넣음
 - 연결선은 `from` 상자에서 시작해 `to` 상자에서 끝남. `fromEnd`·`toEnd`를 UMLet `lt` 왼쪽·오른쪽 화살표로 옮김
-- 처음 배치는 관계 방향 기준 계층형 배치(무작위 없음). 다시 맞출 때는 이름이 같은 클래스의 위치 유지
+- 처음 배치는 관계 방향 기준 계층형 배치(무작위 없음). 다시 맞출 때는 이름이 같은 클래스의 위치 유지, 새 클래스는 관계로 이어진 상자의 `direction` 다음 쪽 첫 빈 칸
 - lollipop 관계는 인터페이스 쪽 상자 없이 클래스 상자 오른쪽 빈 자리에 UMLet 원(`()`)을 그림. 인터페이스 이름은 원 쪽 끝 글
 - 클래스 이름은 굵게. namespace 패키지 상자는 1차 이후
 - 외부 연결: 입력은 parser의 모델 Java 형식(`docs/contracts/model-json.md`), 고정 위치는 sync가 `layout-comment.md`에서 읽어 넘김
-- 현황: 모델 → 클래스 상자·연결선 요소 목록 — 구현 완료(공개 함수 `ClassDiagramConverter.convert`: 패널 글, 상자 크기, 계층 배치, 연결선 경로, 고정 위치·이전 위치 유지). 캔버스 반영(`DiagramApplier`)과 새 클래스를 관계 근처에 두기 남음
+- 현황: 모델 → 클래스 상자·연결선 요소 목록 — 구현 완료(공개 함수 `ClassDiagramConverter.convert`: 패널 글, 상자 크기, 계층 배치, 연결선 경로, 고정 위치·이전 위치 유지, 새 클래스를 관계 근처 빈 칸에 두기). 캔버스 반영은 app `DiagramApplier`(#33). 화면에서 모양 확인 남음
 
 ### sequence
 - 설계: `docs/sequence/design.md`. 코드는 `umlet-standalone`의 `com.easyuml.sequence`
