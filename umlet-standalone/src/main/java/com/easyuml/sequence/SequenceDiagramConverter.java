@@ -31,11 +31,12 @@ public final class SequenceDiagramConverter {
 	 *           measurer != null
 	 * Ensures:  result.specs에 participants마다 key "participant:<name>", "lifeline:<name>" UMLGeneric 두 개,
 	 *           message 문장마다 key "message:<문장 위치(0부터)>" Relation 하나.
+	 *           참여자를 찾은 activate마다 key {@code activation:<i>} UMLGeneric 하나.
 	 *           모든 bounds는 확대 100% 기준 절대 px. fixed와 previous의 점이 모두 10의 배수이면, 모든 bounds는 10의 배수.
 	 *           message의 첫 점은 from 몸통 변, 마지막 점은 to 몸통 변 위.
 	 *           fixed에 있는 이름은 머리 상자 bounds.x, y가 fixed 값과 같음.
 	 *           fixed에 없고 previous에 "participant:<name>"이 있으면 머리 상자 bounds.x, y가 그 값과 같음.
-	 *           result.skipped == message가 아닌 문장의 (type, range), 문장 순서.
+	 *           result.skipped == 그리지 않은 문장의 (type, range), 문장 순서.
 	 * Effects:  measurer로 글 너비를 읽는다.
 	 * Contract: docs/contracts/model-json.md
 	 */
@@ -71,36 +72,23 @@ public final class SequenceDiagramConverter {
 			}
 		}
 
-		List<SequenceLayouter.Message> messages = new ArrayList<SequenceLayouter.Message>();
-		List<Integer> messageIndexes = new ArrayList<Integer>();
-		List<SkippedStatement> skipped = new ArrayList<SkippedStatement>();
-		for (int i = 0; i < statements.size(); i++) {
-			SeqStatement s = statements.get(i);
-			if ("message".equals(s.getType())) {
-				messages.add(new SequenceLayouter.Message(s.getFrom(), s.getTo(), s.getText()));
-				messageIndexes.add(i);
-			}
-			else {
-				skipped.add(new SkippedStatement(s.getType(), s.getRange()));
-			}
-		}
-
-		SequenceLayouter.Placement placement = SequenceLayouter.place(names, widths, heights, messages, decided, measurer);
+		Map<String, Rectangle> headers = SequenceLayouter.place(names, widths, heights, statements, decided, measurer);
+		StatementLayout drawing = StatementLayout.draw(statements, headers);
 
 		List<ElementSpec> specs = new ArrayList<ElementSpec>();
 		for (int k = 0; k < n; k++) {
 			String name = names.get(k);
-			specs.add(new ElementSpec(participantKey(name), ElementId.UMLGeneric, placement.headers.get(name), headerTexts.get(k), ""));
-			specs.add(new ElementSpec("lifeline:" + name, ElementId.UMLGeneric, placement.bodies.get(name), BODY_PANEL, ""));
+			specs.add(new ElementSpec(participantKey(name), ElementId.UMLGeneric, headers.get(name), headerTexts.get(k), ""));
 		}
-		for (int m = 0; m < messages.size(); m++) {
-			SeqStatement s = statements.get(messageIndexes.get(m));
-			Rectangle fromBody = placement.bodies.get(s.getFrom());
-			Rectangle toBody = placement.bodies.get(s.getTo());
-			boolean self = s.getFrom().equals(s.getTo());
-			specs.add(MessageRouter.route("message:" + messageIndexes.get(m), fromBody, toBody, self, placement.messageYs.get(m), s.getLineType(), s.getText()));
+		for (String name : names) {
+			specs.add(new ElementSpec("lifeline:" + name, ElementId.UMLGeneric, drawing.bodies.get(name), BODY_PANEL, ""));
 		}
-		return new SequenceLayout(specs, skipped);
+		for (ElementSpec element : drawing.elements) {
+			if (element != null) {
+				specs.add(element);
+			}
+		}
+		return new SequenceLayout(specs, drawing.skipped);
 	}
 
 	static String participantKey(String name) {

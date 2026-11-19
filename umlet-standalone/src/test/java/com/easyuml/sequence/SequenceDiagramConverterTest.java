@@ -54,7 +54,12 @@ public class SequenceDiagramConverterTest {
 		assertMessage(l.find("message:6"), 60, 150, right, "lt=.>>>\nack");
 		assertMessage(l.find("message:9"), 60, 190, left, "lt=->>>\nerror");
 		assertMessage(l.find("message:12"), 60, 230, right, "lt=->>>\nretry");
-		assertEquals(4 + 5, l.specs.size());
+		ElementSpec activation = l.find("activation:5");
+		assertBounds(50, 130, 20, 40, activation);
+		assertEquals(ElementId.UMLGeneric, activation.getId());
+		assertEquals("bg=#ffffff\nlayer=1", activation.getPanelAttributes());
+		assertEquals("", activation.getAdditionalAttributes());
+		assertEquals(4 + 5 + 1, l.specs.size());
 	}
 
 	private static void assertMessage(ElementSpec s, int x, int y, String points, String panel) {
@@ -73,7 +78,7 @@ public class SequenceDiagramConverterTest {
 		for (SkippedStatement s : l.skipped) {
 			types.add(s.type);
 		}
-		assertEquals(Arrays.asList("blockStart", "blockEnd", "blockStart", "activate", "deactivate", "blockDivider",
+		assertEquals(Arrays.asList("blockStart", "blockEnd", "blockStart", "blockDivider",
 				"blockEnd", "blockStart", "blockEnd", "note", "note"), types);
 		assertEquals(model.getStatements().get(0).getRange(), l.skipped.get(0).range);
 	}
@@ -361,6 +366,22 @@ public class SequenceDiagramConverterTest {
 	private static int center(SequenceLayout l, String name) {
 		Rectangle b = l.find("lifeline:" + name).getBounds();
 		return b.getX() + b.getWidth() / 2;
+	}
+
+	@Test
+	public void nestedActivationsCloseInReverseOrder() {
+		SequenceLayout l = convert(threeParticipants(Examples.message("A", "B", "solid", "a"), activation("activate", "B"),
+				Examples.message("B", "B", "solid", "b"), activation("activate", "B"),
+				Examples.message("B", "A", "dotted", "c"), activation("deactivate", "B"),
+				Examples.message("B", "A", "dotted", "d"), activation("deactivate", "B")));
+		assertBounds(210, 90, 20, 120, l.find("activation:1"));
+		assertBounds(220, 130, 20, 40, l.find("activation:3"));
+		assertBounds(210, 50, 20, 200, l.find("lifeline:B"));
+		assertTrue(l.skipped.isEmpty());
+	}
+
+	private static SeqStatement activation(String type, String name) {
+		return new SeqStatement(type, null, null, null, null, name, null, null, null, null);
 	}
 
 	private static SequenceModel threeParticipants(SeqStatement... statements) {
