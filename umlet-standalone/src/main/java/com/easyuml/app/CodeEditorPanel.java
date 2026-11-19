@@ -22,6 +22,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
 import com.baselet.diagram.DrawPanel;
+import com.easyuml.parser.ErrorText;
 import com.easyuml.parser.MermaidParser;
 import com.easyuml.parser.ParseService;
 import com.easyuml.parser.model.ParseError;
@@ -217,8 +218,7 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		}
 		else {
 			ParseError error = result.getErrors().get(0);
-			state.status = error.getRange() == null ? error.getMessage()
-					: error.getRange().getStart().getLine() + "번째 줄: " + error.getMessage();
+			state.status = ErrorText.forUser(error, text);
 			state.lastParsedText = text;
 		}
 		status.setText(state.status);
