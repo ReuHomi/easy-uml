@@ -16,10 +16,12 @@ app은 `com.easyuml.parser.ParseService` 하나만 쓴다. `NodeMermaidParser`�
 | 만들기 | `ParseService.forRepository(SwingUtilities::invokeLater, listener)` | 앱을 켤 때 한 번 |
 | 미리 띄우기 | `service.warmUp()` | 만든 직후. 파서 시작에 약 1초가 걸리므로 미리 해 둔다 |
 | 해석 요청 | `service.submit(코드창 글 전체)` | 코드창 글이 바뀔 때마다 |
+| 탭마다 결과를 따로 받기 | `service.submit(글, (text, result) -> …)` | 요청마다 다른 곳에 결과를 보낼 때(예: 다이어그램 탭) |
 | 닫기 | `service.close()` | 앱을 끌 때 한 번 |
 
 - `submit`과 `warmUp`은 바로 돌아온다. 화면 스레드에서 불러도 화면이 멈추지 않는다.
 - `listener.onResult(text, result)`는 `callbackExecutor`에서 불린다. 위 표처럼 `SwingUtilities::invokeLater`를 넘기면 화면 스레드에서 불린다.
+- 요청별 듣는 쪽을 넘겨도 '가장 최신 요청 하나만 결과를 받는다'는 규칙은 같다. 옛 요청의 듣는 쪽은 불리지 않는다.
 
 ## 2. 부르는 시점
 
@@ -43,6 +45,7 @@ app은 `com.easyuml.parser.ParseService` 하나만 쓴다. `NodeMermaidParser`�
 - 내용: `result.getErrors()`의 첫 항목만 보인다.
   - `range`가 있으면: `<줄>번째 줄: <message>` (`<줄>`은 `range.start.line`, 1부터)
   - `range`가 `null`이면: `<message>`
+  - 문법 오류(message가 Parse error로 시작)의 화면 문구는 `<줄>번째 줄 <칸>칸: …` 형식이다(ErrorText 규칙 1).
 - 성공하면 상태 줄을 비운다.
 - 코드창 안의 해당 구간 강조(`range.start.offset`~`range.end.offset`)는 선택 사항이다. 1차 범위에 넣지 않는다.
 
@@ -56,7 +59,7 @@ app은 `com.easyuml.parser.ParseService` 하나만 쓴다. `NodeMermaidParser`�
 | 파서 멈춤·시간 초과 | `파서가 멈췄다. 다음 해석 때 다시 시작한다` | 다음 `submit` 때 자동으로 다시 시작한다. app은 할 일이 없다 |
 | 내부 오류 | `파서 내부 오류: …` | 파서 쪽 결함. parser에 알린다 |
 
-- 문법 오류 문구를 한국어 안내로 바꾸는 일은 parser가 뒤에 한다. 그때 `message`만 바뀌고 이 문서의 형식은 바뀌지 않는다.
+- 화면 문구는 `ErrorText.forUser(error, 원문)`으로 만든다.
 
 ## 5. 실행 조건
 

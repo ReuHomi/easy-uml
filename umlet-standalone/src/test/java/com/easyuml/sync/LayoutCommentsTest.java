@@ -112,6 +112,12 @@ public class LayoutCommentsTest {
 	}
 
 	@Test
+	public void insertsAfterClassV2HeaderWhenNoLayoutExists() {
+		assertEquals("classDiagram-v2\n%% @layout A 10 20\n  class A\n",
+				LayoutComments.write("classDiagram-v2\n  class A\n", "A", new Point(10, 20)));
+	}
+
+	@Test
 	public void insertsAfterSequenceHeader() {
 		String source = "sequenceDiagram\nparticipant A\n";
 
@@ -155,9 +161,26 @@ public class LayoutCommentsTest {
 		LayoutComments.readSource("classDiagram\r\n");
 	}
 
-	@Test(expected = NumberFormatException.class)
-	public void rejectsCoordinatesOutsideJavaIntRange() {
-		LayoutComments.readSource("%% @layout A 2147483648 0");
+	@Test
+	public void ignoresCoordinatesOutsideJavaIntRange() {
+		String outOfRange = "%% @layout A 2147483648 0";
+		String valid = "%% @layout A 10 20";
+		String source = "classDiagram\n" + outOfRange + "\n";
+		assertPosition(LayoutComments.readSource(source + valid), "A", 10, 20);
+		assertFalse(LayoutComments.readSource(source).containsKey("A"));
+		assertPosition(LayoutComments.readComments(Arrays.asList(
+				new Comment(outOfRange, null), new Comment(valid, null))), "A", 10, 20);
+		assertFalse(LayoutComments.readComments(Arrays.asList(
+				new Comment("%% @layout A 0 -2147483649", null))).containsKey("A"));
+		assertEquals("classDiagram\n" + valid + "\n" + outOfRange + "\n",
+				LayoutComments.write(source, "A", new Point(10, 20)));
+	}
+
+	@Test
+	public void writeKeepsOutOfRangeLineAndUpdatesLaterValidLine() {
+		String source = "classDiagram\n%% @layout A 2147483648 0\n%% @layout A 10 20\n";
+		assertEquals("classDiagram\n%% @layout A 2147483648 0\n%% @layout A 30 40\n",
+				LayoutComments.write(source, "A", new Point(30, 40)));
 	}
 
 	private static void assertPosition(Map<String, Point> positions,

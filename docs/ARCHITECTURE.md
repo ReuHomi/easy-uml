@@ -42,6 +42,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
   - `NodeMermaidParser`: 진짜 파서. `node mermaid-bridge/src/main.mjs`를 띄워 한 줄 JSON으로 해석(`docs/parser/bridge-protocol.md`). 첫 `parse` 때 시작, 시간 제한 시작 15초·요청 3초. 시작 실패·시간 초과·종료는 `ok == false` 결과, 다음 `parse` 때 다시 띄움. 다 쓰면 `close()`
   - `NodeMermaidParser` 실행 조건: Node v22.22.2 이상 v23 미만, 또는 v24.15.0 이상, `mermaid-bridge`에서 `npm ci`와 `npm run build:grammar` 1회. 시스템 속성 `easyuml.node`, `easyuml.bridge.dir`로 경로 변경 가능
   - `ParseService`: 코드창용 호출 도우미. 작업 스레드(`easyuml-parse`) 하나에서 해석, 마지막 `submit` 뒤 300ms 조용하면 해석, 가장 최신 글의 결과만 `callbackExecutor`로 `Listener`에 넘김. `warmUp`·`close` 포함. 사용법은 `docs/contracts/parser-invocation.md`
+  - `ErrorText`: `ParseError`와 해당 원문에서 코드창 상태 줄에 표시할 한국어 안내를 만듦
   - `BridgeResponse`(패키지 전용): 브리지 응답 한 줄. `ModelJson.helloRequest`·`parseRequest`·`parseResponse`가 요청·응답 글 처리
   - `model/`: 약속 형식의 Java 클래스 16개(`ParseResult`, `ClassModel`, `SequenceModel`, `SourceRange` 등). `SourceRange.textOf(원문)`로 원문 글 추출
   - 통합 테스트: `umlet-standalone/src/test/java/com/easyuml/parser/integration/`(글 → 진짜 파서 → 변환). 확인 항목과 요구사항 대응표는 `docs/parser/integration-tests.md`
@@ -54,11 +55,11 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - 설계 초안: `docs/class/design.md`. 코드는 `umlet-standalone`의 `com.easyuml.classdiagram`
 - 패키지 `com.easyuml.classdiagram`. 패널 글 만들기, 상자 크기, 처음 배치, 연결선 경로를 캔버스 접근 없는 함수로 나누고, 결과 `ElementSpec`(UMLet 요소 id, 확대 100% 기준 절대 px bounds, 패널 글, 점 목록)을 적용 단계 한 곳에서 `DiagramHandler`에 넣음
 - 연결선은 `from` 상자에서 시작해 `to` 상자에서 끝남. `fromEnd`·`toEnd`를 UMLet `lt` 왼쪽·오른쪽 화살표로 옮김
-- 처음 배치는 관계 방향 기준 계층형 배치(무작위 없음). 다시 맞출 때는 이름이 같은 클래스의 위치 유지
+- 처음 배치는 관계 방향 기준 계층형 배치(무작위 없음). 다시 맞출 때는 이름이 같은 클래스의 위치 유지, 새 클래스는 관계로 이어진 상자의 `direction` 다음 쪽 첫 빈 칸
 - lollipop 관계는 인터페이스 쪽 상자 없이 클래스 상자 오른쪽 빈 자리에 UMLet 원(`()`)을 그림. 인터페이스 이름은 원 쪽 끝 글
 - 클래스 이름은 굵게. namespace 패키지 상자는 1차 이후
 - 외부 연결: 입력은 parser의 모델 Java 형식(`docs/contracts/model-json.md`), 고정 위치는 sync가 `layout-comment.md`에서 읽어 넘김
-- 현황: 모델 → 클래스 상자·연결선 요소 목록 — 구현 완료(공개 함수 `ClassDiagramConverter.convert`: 패널 글, 상자 크기, 계층 배치, 연결선 경로, 고정 위치·이전 위치 유지). 캔버스 반영(`DiagramApplier`)과 새 클래스를 관계 근처에 두기 남음
+- 현황: 모델 → 클래스 상자·연결선 요소 목록 — 구현 완료(공개 함수 `ClassDiagramConverter.convert`: 패널 글, 상자 크기, 계층 배치, 연결선 경로, 고정 위치·이전 위치 유지, 새 클래스를 관계 근처 빈 칸에 두기). 캔버스 반영은 app `DiagramApplier`(#33). 화면에서 모양 확인 남음
 
 ### sequence
 - 설계: `docs/sequence/design.md`. 코드는 `umlet-standalone`의 `com.easyuml.sequence`
@@ -67,7 +68,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - 1차는 참여자·메시지만 그림. 활성 막대·블록·note는 건너뛴 목록으로 돌려줌
 - 좌표는 확대 100%(grid 10) 기준 px. 처음 배치는 참여자 가로 순서, 문장 세로 순서(무작위 없음). 다시 맞출 때는 이름이 같은 참여자의 위치 유지
 - 외부 연결: 입력은 parser의 `com.easyuml.parser.model`(`docs/contracts/model-json.md` §5), 고정 위치는 sync `LayoutComments`가 읽은 `Map<String, Point>`, `ElementSpec`·`TextMeasurer`는 class(`com.easyuml.classdiagram`) 것을 씀
-- 현황: 모델 → 시퀀스 요소 — 구현 완료(공개 함수 `SequenceDiagramConverter.convert`: 머리 상자 글·크기, 배치, 메시지 경로, 고정 위치·이전 위치 유지, 새 참여자 겹침 방지). 캔버스 반영(`DiagramApplier`, app)과 활성 막대·블록·note 남음
+- 현황: 모델 → 시퀀스 요소 — 구현 완료(공개 함수 `SequenceDiagramConverter.convert`의 머리 상자 글·크기, 배치, 메시지 경로, 고정 위치·이전 위치 유지, 새 참여자 겹침 방지, 활성 막대·묶음·note 그리기). 캔버스 반영은 app의 `DiagramApplier`가 맡는다.
 
 ### sync
 - 구현: `umlet-standalone`의 `com.easyuml.sync.LayoutComments`. 사용법은 `docs/sync/layout-comments.md`
@@ -76,7 +77,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - `write`는 이동한 상자 하나의 배치 주석을 갱신하거나 추가한다. 기존 줄은 숫자만 바꾸고 다른 원문과 짝 없는 주석은 보존한다.
 - 좌표는 상자 왼쪽 위, 확대 100%(grid 10) 기준 절대 px, Java int 범위다.
 - 외부 연결: parser의 주석을 읽어 class·sequence에 고정 위치를 전달한다. 원문 되쓰기 결과를 코드창에 적용하는 것은 app 호출부가 담당한다.
-- 현황: 배치 주석 읽기·쓰기 — 구현 완료. 단위 테스트 통과, parser 통합 테스트 대역 교체와 화면 연결 남음
+- 현황: 배치 주석 읽기·쓰기 — 구현 완료. 단위 테스트 통과, parser 통합 테스트 대역 교체와 화면 연결 남음. 범위 밖 좌표 무시, classDiagram-v2 인식
 - `CanvasMoves`는 요소 key → 이름, 화면 px → 확대 100% 기준 좌표, 옮긴 상자 고르기, 여러 상자 기록을 맡는다. 이벤트 감지와 코드창 반영은 app 호출부가 담당한다.
 - 현황: 캔버스 상자 이동 → 코드 반영 — 구현 중. sync 순수 함수 구현 완료, app 이벤트 연결 남음. 구조 편집(추가·삭제·이름 변경)은 범위 밖
 
