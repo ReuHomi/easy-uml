@@ -22,6 +22,7 @@ public final class ClassDiagramConverter {
 
 	private static final String LOLLIPOP = "lollipop";
 	private static final int NEW_CLASS_GAP = 60;
+	private static final int MIN_CLEARANCE = 20;
 
 	private ClassDiagramConverter() {}
 
@@ -42,6 +43,8 @@ public final class ClassDiagramConverter {
 	 *              너비 == previous에 같은 key가 있으면 max(이전 너비, 필요 너비), 없으면 필요 너비
 	 *           && 그 밖에 previous에 같은 key가 있는 이름: (x, y) == 이전 (x, y), 너비 == max(이전 너비, 필요 너비)
 	 *           && previous가 null이면 상자 위치는 ClassLayouter.layout 결과
+	 *           && previous가 있고 fixed·previous 어디에도 없는 새 이름: 관계로 이어진 상자가 있으면 besideRelated 자리,
+	 *              없으면 남은 상자들 오른쪽 60px 열에서 위부터 firstFree 자리. 새 상자는 다른 상자와 겹치지 않는다
 	 *           (fixed가 일부 이름에만 있으면 고정 상자와 자동 배치 상자가 겹칠 수 있다. 겹침 처리는 sync 연결 때 정한다)
 	 * Effects:  없음
 	 * Contract: docs/contracts/model-json.md
@@ -123,12 +126,29 @@ public final class ClassDiagramConverter {
 			right = Math.max(right, box.getX() + box.getWidth() + extra);
 		}
 
-		int x = BoxSizer.ceil10(Math.max(ClassLayouter.ORIGIN, right + NEW_CLASS_GAP));
-		int y = ClassLayouter.ORIGIN;
-		for (String name : newNames) {
+		int columnX = BoxSizer.ceil10(Math.max(ClassLayouter.ORIGIN, right + NEW_CLASS_GAP));
+		List<String> waiting = new ArrayList<String>(newNames);
+		while (!waiting.isEmpty()) {
+			String name = null;
+			Rectangle anchor = null;
+			for (String candidate : waiting) {
+				anchor = relatedBox(candidate, model.getRelations(), boxes);
+				if (anchor != null) {
+					name = candidate;
+					break;
+				}
+			}
+			if (name == null) {
+				name = waiting.get(0);
+			}
+			waiting.remove(name);
 			int[] size = sizes.get(name);
-			boxes.put(name, new Rectangle(x, y, size[0], size[1]));
-			y += size[1] + NEW_CLASS_GAP;
+			int extra = lollipopExtra.containsKey(name) ? lollipopExtra.get(name) : 0;
+			List<Rectangle> occupied = occupied(boxes, lollipopExtra);
+			Rectangle slot = anchor == null
+					? firstFree(columnX, ClassLayouter.ORIGIN, size[0] + extra, size[1], false, occupied)
+					: besideRelated(anchor, size[0] + extra, size[1], model.getDirection(), occupied);
+			boxes.put(name, new Rectangle(slot.getX(), slot.getY(), size[0], size[1]));
 		}
 
 		Map<String, Rectangle> ordered = new LinkedHashMap<String, Rectangle>();
@@ -136,6 +156,92 @@ public final class ClassDiagramConverter {
 			ordered.put(name, boxes.get(name));
 		}
 		return ordered;
+	}
+
+	/**
+	 * Purpose:  새 클래스를 붙일 기존 상자. 관계 근처에 두기 위함(설계 9절).
+	 * Requires: relations는 모델 순서, placed는 이미 자리가 정해진 상자(확대 100% 기준 절대 px)
+	 * Ensures:  result == 모델 순서로 첫 관계 r 중 name이 한쪽 끝이고, 다른 끝 o ≠ name, o ∈ placed,
+	 *             r의 어느 끝도 lollipop이 아닌 r의 placed[o]. 없으면 null
+	 * Effects:  없음
+	 */
+	static Rectangle relatedBox(String name, List<Relation> relations, Map<String, Rectangle> placed) {
+		for (Relation r : relations) {
+			if (LOLLIPOP.equals(r.getFromEnd()) || LOLLIPOP.equals(r.getToEnd())) {
+				continue;
+			}
+			String other = name.equals(r.getFrom()) ? r.getTo() : name.equals(r.getTo()) ? r.getFrom() : null;
+			if (other != null && !other.equals(name) && placed.containsKey(other)) {
+				return placed.get(other);
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Purpose:  관계로 이어진 상자의 direction 다음 쪽 첫 빈 칸(설계 9절).
+	 * Requires: anchor != null && width > 0 && height > 0 && occupied의 사각형과 anchor는 확대 100% 기준 절대 px
+	 * Ensures:  시작점 == TB(기본)·TD: (anchor.x, anchor 아래 + 80), BT: (anchor.x, anchor 위 − 80 − height),
+	 *             LR: (anchor 오른쪽 + 80, anchor.y), RL: (anchor.x − 80 − width, anchor.y)
+	 *           && result == firstFree(시작점, width, height, TB·BT는 오른쪽으로 / LR·RL은 아래로 밀기, occupied)
+	 * Effects:  없음
+	 */
+	static Rectangle besideRelated(Rectangle anchor, int width, int height, String direction, List<Rectangle> occupied) {
+		int gap = ClassLayouter.GAP_BETWEEN_LAYERS;
+		if ("LR".equals(direction)) {
+			return firstFree(anchor.getX() + anchor.getWidth() + gap, anchor.getY(), width, height, false, occupied);
+		}
+		if ("RL".equals(direction)) {
+			return firstFree(anchor.getX() - gap - width, anchor.getY(), width, height, false, occupied);
+		}
+		if ("BT".equals(direction)) {
+			return firstFree(anchor.getX(), anchor.getY() - gap - height, width, height, true, occupied);
+		}
+		return firstFree(anchor.getX(), anchor.getY() + anchor.getHeight() + gap, width, height, true, occupied);
+	}
+
+	/**
+	 * Purpose:  (x, y)에서 시작해 한 방향으로만 밀어 다른 상자와 겹치지 않는 첫 자리를 찾는다.
+	 * Requires: width > 0 && height > 0 && 좌표는 확대 100% 기준 절대 px
+	 * Ensures:  result.width == width && result.height == height
+	 *           && slideRight이면 result.y == y && result.x >= x, 아니면 result.x == x && result.y >= y
+	 *           && ∀ o ∈ occupied: result와 o 사이 가로 또는 세로 간격 >= 20 (겹치지 않음)
+	 *           && 그런 자리 중 미는 방향 좌표가 가장 작은 것은 아닐 수 있다(장애물 오른쪽·아래 끝 + 60으로 건너뜀)
+	 * Effects:  없음
+	 */
+	static Rectangle firstFree(int x, int y, int width, int height, boolean slideRight, List<Rectangle> occupied) {
+		Rectangle slot = new Rectangle(x, y, width, height);
+		for (int guard = 0; guard <= occupied.size(); guard++) {
+			Rectangle hit = null;
+			for (Rectangle o : occupied) {
+				if (tooClose(slot, o)) {
+					hit = o;
+					break;
+				}
+			}
+			if (hit == null) {
+				return slot;
+			}
+			slot = slideRight
+					? new Rectangle(hit.getX() + hit.getWidth() + NEW_CLASS_GAP, y, width, height)
+					: new Rectangle(x, hit.getY() + hit.getHeight() + NEW_CLASS_GAP, width, height);
+		}
+		return slot;
+	}
+
+	private static boolean tooClose(Rectangle a, Rectangle b) {
+		return a.getX() < b.getX() + b.getWidth() + MIN_CLEARANCE && b.getX() < a.getX() + a.getWidth() + MIN_CLEARANCE
+				&& a.getY() < b.getY() + b.getHeight() + MIN_CLEARANCE && b.getY() < a.getY() + a.getHeight() + MIN_CLEARANCE;
+	}
+
+	private static List<Rectangle> occupied(Map<String, Rectangle> boxes, Map<String, Integer> lollipopExtra) {
+		List<Rectangle> result = new ArrayList<Rectangle>();
+		for (Map.Entry<String, Rectangle> e : boxes.entrySet()) {
+			Rectangle b = e.getValue();
+			int extra = lollipopExtra.containsKey(e.getKey()) ? lollipopExtra.get(e.getKey()) : 0;
+			result.add(new Rectangle(b.getX(), b.getY(), b.getWidth() + extra, b.getHeight()));
+		}
+		return result;
 	}
 
 	private static List<ElementSpec> relations(List<Relation> relations, Map<String, Rectangle> boxes) {

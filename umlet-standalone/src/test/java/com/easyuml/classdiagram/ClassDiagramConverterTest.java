@@ -4,9 +4,11 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -185,21 +187,113 @@ public class ClassDiagramConverterTest {
 	}
 
 	@Test
-	public void newClassAfterPreviousGoesRightOfKeptBoxes() {
+	public void newRelatedClassGoesBelowItsRelatedBox() {
 		ClassModel m = model("01-class-basic");
-		List<ElementSpec> withoutDog = new ArrayList<ElementSpec>();
-		for (ElementSpec e : ClassDiagramConverter.convert(m, null, null, LayoutTestSupport.FAKE).getElements()) {
-			if (!e.getKey().equals("class:Dog")) {
-				withoutDog.add(e);
-			}
-		}
-		ClassLayout before = new ClassLayout(withoutDog);
+		ClassLayout before = without(ClassDiagramConverter.convert(m, null, null, LayoutTestSupport.FAKE), "Dog");
 		ClassLayout after = ClassDiagramConverter.convert(m, null, before, LayoutTestSupport.FAKE);
 		Rectangle animal = after.find("class:Animal").getBounds();
 		assertEquals(before.find("class:Animal").getBounds().getX(), animal.getX());
 		Rectangle dog = after.find("class:Dog").getBounds();
-		assertEquals(animal.getX() + animal.getWidth() + 60, dog.getX());
+		assertEquals(animal.getX(), dog.getX());
+		assertEquals(animal.getY() + animal.getHeight() + 80, dog.getY());
 		assertTrue(LayoutTestSupport.umletSticks(dog, LayoutTestSupport.absolutePoints(after.find("relation:0")).get(1)));
+	}
+
+	@Test
+	public void newClassesWithoutPlacedRelativesStartTheRightColumnAndPullTheirPartner() {
+		ClassModel m = model("02-class-relations");
+		ClassLayout full = ClassDiagramConverter.convert(m, null, null, LayoutTestSupport.FAKE);
+		ClassLayout before = without(full, "Student", "Course");
+		int right = 0;
+		for (ElementSpec e : before.getElements()) {
+			if (e.getKey().startsWith("class:")) {
+				right = Math.max(right, e.getBounds().getX() + e.getBounds().getWidth());
+			}
+		}
+		ClassLayout after = ClassDiagramConverter.convert(m, null, before, LayoutTestSupport.FAKE);
+		Rectangle student = after.find("class:Student").getBounds();
+		Rectangle course = after.find("class:Course").getBounds();
+		assertEquals(BoxSizer.ceil10(right + 60), student.getX());
+		assertEquals(20, student.getY());
+		assertEquals(student.getX(), course.getX());
+		assertEquals(student.getY() + student.getHeight() + 80, course.getY());
+		assertNoOverlap(after);
+	}
+
+	@Test
+	public void newBoxesNeverOverlapKeptBoxes() {
+		ClassModel m = model("02-class-relations");
+		ClassLayout full = ClassDiagramConverter.convert(m, null, null, LayoutTestSupport.FAKE);
+		assertNoOverlap(ClassDiagramConverter.convert(m, null, without(full, "Pet", "Engine", "Book", "Service", "Circle"), LayoutTestSupport.FAKE));
+		assertNoOverlap(ClassDiagramConverter.convert(m, null, without(full, "Owner", "Car", "Library", "Client", "Shape", "Student"), LayoutTestSupport.FAKE));
+	}
+
+	@Test
+	public void besideRelatedFollowsDirection() {
+		Rectangle anchor = new Rectangle(100, 100, 80, 40);
+		List<Rectangle> none = Collections.<Rectangle> emptyList();
+		assertRect(ClassDiagramConverter.besideRelated(anchor, 60, 30, null, none), 100, 220);
+		assertRect(ClassDiagramConverter.besideRelated(anchor, 60, 30, "TB", none), 100, 220);
+		assertRect(ClassDiagramConverter.besideRelated(anchor, 60, 30, "BT", none), 100, -10);
+		assertRect(ClassDiagramConverter.besideRelated(anchor, 60, 30, "LR", none), 260, 100);
+		assertRect(ClassDiagramConverter.besideRelated(anchor, 60, 30, "RL", none), -40, 100);
+	}
+
+	@Test
+	public void firstFreeSlidesPastEveryObstacleInOneDirection() {
+		List<Rectangle> occupied = Arrays.asList(new Rectangle(100, 220, 80, 40), new Rectangle(230, 200, 50, 50));
+		Rectangle right = ClassDiagramConverter.firstFree(100, 220, 60, 30, true, occupied);
+		assertRect(right, 340, 220);
+		Rectangle down = ClassDiagramConverter.firstFree(100, 220, 60, 30, false, occupied);
+		assertRect(down, 100, 320);
+		for (Rectangle o : occupied) {
+			assertFalse(LayoutTestSupport.overlaps(right, o));
+			assertFalse(LayoutTestSupport.overlaps(down, o));
+		}
+	}
+
+	@Test
+	public void relatedBoxSkipsLollipopSelfAndUnplacedRelations() {
+		Map<String, Rectangle> placed = new HashMap<String, Rectangle>();
+		Rectangle a = new Rectangle(0, 0, 10, 10);
+		placed.put("A", a);
+		List<Relation> relations = Arrays.asList(
+				new Relation(0, "N", "N", "none", "none", "solid", null, null, null, null),
+				new Relation(1, "I", "N", "lollipop", "none", "solid", null, null, null, null),
+				new Relation(2, "N", "B", "none", "none", "solid", null, null, null, null),
+				new Relation(3, "A", "N", "extension", "none", "solid", null, null, null, null));
+		assertSame(a, ClassDiagramConverter.relatedBox("N", relations, placed));
+		assertNull(ClassDiagramConverter.relatedBox("N", relations.subList(0, 3), placed));
+	}
+
+	private static ClassLayout without(ClassLayout layout, String... names) {
+		List<String> drop = Arrays.asList(names);
+		List<ElementSpec> kept = new ArrayList<ElementSpec>();
+		for (ElementSpec e : layout.getElements()) {
+			if (!(e.getKey().startsWith("class:") && drop.contains(e.getKey().substring("class:".length())))) {
+				kept.add(e);
+			}
+		}
+		return new ClassLayout(kept);
+	}
+
+	private static void assertNoOverlap(ClassLayout layout) {
+		List<Rectangle> boxes = new ArrayList<Rectangle>();
+		for (ElementSpec e : layout.getElements()) {
+			if (e.getKey().startsWith("class:")) {
+				boxes.add(e.getBounds());
+			}
+		}
+		for (int i = 0; i < boxes.size(); i++) {
+			for (int j = i + 1; j < boxes.size(); j++) {
+				assertFalse(boxes.get(i) + " / " + boxes.get(j), LayoutTestSupport.overlaps(boxes.get(i), boxes.get(j)));
+			}
+		}
+	}
+
+	private static void assertRect(Rectangle r, int x, int y) {
+		assertEquals(x, r.getX());
+		assertEquals(y, r.getY());
 	}
 
 	@Test

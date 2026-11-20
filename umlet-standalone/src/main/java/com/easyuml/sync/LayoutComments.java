@@ -16,7 +16,7 @@ public final class LayoutComments {
 			"^(\\s*%%\\s*@layout\\s+)(\\S+)(\\s+)(-?[0-9]+)(\\s+)(-?[0-9]+)(\\s*)$");
 
 	private static final Pattern HEADER = Pattern.compile(
-			"^\\s*(?:classDiagram|sequenceDiagram)\\s*$");
+			"^\\s*(?:classDiagram(?:-v2)?|sequenceDiagram)\\s*$");
 
 	private LayoutComments() {}
 
@@ -24,9 +24,9 @@ public final class LayoutComments {
 	 * Purpose: 파서가 전달한 주석에서 고정 위치를 읽는다.
 	 * Requires: comments != null && 모든 comment와 comment.text != null
 	 *           && comments는 원문 줄 순서
-	 *           && 형식에 맞는 좌표는 Java int 범위
 	 * Ensures: result[name] == name의 첫 유효한 배치 주석의 좌표
 	 *           && 좌표는 상자 왼쪽 위, 확대 100% 기준 절대 px
+	 *           && Java int 범위를 넘는 좌표의 줄은 형식에 맞지 않는 줄로 봄
 	 *           && 형식에 맞지 않는 주석은 결과에 영향을 주지 않음
 	 * Effects: 없음
 	 * Contract: docs/contracts/layout-comment.md
@@ -44,9 +44,9 @@ public final class LayoutComments {
 	/**
 	 * Purpose: 되쓰기 결과를 포함한 Mermaid 원문에서 고정 위치를 읽는다.
 	 * Requires: source != null && 줄바꿈은 LF
-	 *           && 형식에 맞는 좌표는 Java int 범위
 	 * Ensures: result[name] == name의 첫 유효한 배치 주석의 좌표
 	 *           && 좌표는 상자 왼쪽 위, 확대 100% 기준 절대 px
+	 *           && Java int 범위를 넘는 좌표의 줄은 형식에 맞지 않는 줄로 봄
 	 *           && 형식에 맞지 않는 줄은 결과에 영향을 주지 않음
 	 * Effects: 없음
 	 * Contract: docs/contracts/layout-comment.md
@@ -67,8 +67,8 @@ public final class LayoutComments {
 	 *           && position != null
 	 *           && position은 상자 왼쪽 위, 확대 100% 기준 절대 px
 	 *           && 기존 배치 주석이 없으면 다이어그램 선언 줄이 존재
-	 *           && 형식에 맞는 기존 좌표는 Java int 범위
 	 * Ensures: readSource(result)[name] == position
+	 *           && Java int 범위를 넘는 좌표의 줄은 형식에 맞지 않는 줄로 봄
 	 *           && 기존 name 줄이 있으면 첫 유효한 줄의 숫자만 변경
 	 *           && 없으면 마지막 유효한 배치 주석 다음에 한 줄 추가
 	 *           && 배치 주석도 없으면 다이어그램 선언 다음에 한 줄 추가
@@ -87,8 +87,7 @@ public final class LayoutComments {
 
 		for (int i = 0; i < lines.length; i++) {
 			Matcher matcher = LAYOUT.matcher(lines[i]);
-			if (matcher.matches()) {
-				parsePoint(matcher);
+			if (matcher.matches() && parsePoint(matcher) != null) {
 				lastLayout = i;
 				if (name.equals(matcher.group(2))) {
 					lines[i] = matcher.group(1) + matcher.group(2)
@@ -130,21 +129,27 @@ public final class LayoutComments {
 		if (matcher.matches()) {
 			Point point = parsePoint(matcher);
 			String name = matcher.group(2);
-			if (!positions.containsKey(name)) {
+			if (point != null && !positions.containsKey(name)) {
 				positions.put(name, point);
 			}
 		}
 	}
 
 	/**
-	 * Requires: matcher.matches() == true && 좌표는 Java int 범위
+	 * Requires: matcher != null && matcher는 LAYOUT 패턴에서 생성 && matcher.matches() == true
 	 * Ensures: result == 주석의 상자 왼쪽 위, 확대 100% 기준 절대 px
+	 *           (좌표가 Java int 범위를 넘으면 result == null)
 	 * Effects: 없음
 	 * Contract: docs/contracts/layout-comment.md
 	 */
 	private static Point parsePoint(Matcher matcher) {
-		return new Point(Integer.parseInt(matcher.group(4)),
-				Integer.parseInt(matcher.group(6)));
+		try {
+			return new Point(Integer.parseInt(matcher.group(4)),
+					Integer.parseInt(matcher.group(6)));
+		}
+		catch (NumberFormatException e) {
+			return null;
+		}
 	}
 
 	private static void requireLf(String source) {
