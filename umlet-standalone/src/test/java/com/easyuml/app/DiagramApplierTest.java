@@ -5,7 +5,9 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.event.MouseListener;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -22,6 +24,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import com.baselet.control.basics.geom.Point;
 import com.baselet.control.basics.geom.Rectangle;
 import com.baselet.control.config.Config;
 import com.baselet.control.constants.Constants;
@@ -123,6 +126,101 @@ public class DiagramApplierTest {
 	}
 
 	@Test
+	public void reportsOnlyBoxesMovedSinceTheLastApply() throws Exception {
+		final ParseResult classResult = example("01-class-basic");
+		onEdt(new Callable<Void>() {
+			@Override
+			public Void call() {
+				DiagramHandler handler = DiagramHandler.forExport(null);
+				DrawPanel panel = handler.getDrawPanel();
+				final List<Map<String, Point>> reports = new ArrayList<Map<String, Point>>();
+				DiagramApplier applier = new DiagramApplier(handler, moves -> reports.add(new LinkedHashMap<String, Point>(moves)));
+				ClassLayout classLayout = ClassDiagramConverter.convert(classResult.getClassModel(), null, null, new FontTextMeasurer());
+				applier.apply(classResult);
+
+				applier.reportMoves();
+				assertTrue("움직이지 않으면 알리지 않는다", reports.isEmpty());
+
+				GridElement animal = panel.getGridElements().get(indexOf(classLayout, "class:Animal"));
+				assertTrue("생성한 상자에 놓기 감지가 붙는다", hasMoveListener(animal));
+				animal.setLocation(animal.getRectangle().x + 30, animal.getRectangle().y + 20);
+				panel.updatePanelAndScrollbars();
+				int movedX = absoluteX(animal, panel, handler);
+				int movedY = absoluteY(animal, panel, handler);
+				applier.reportMoves();
+
+				assertEquals(1, reports.size());
+				assertEquals(1, reports.get(0).size());
+				Point reported = reports.get(0).get("Animal");
+				assertEquals(movedX, reported.getX());
+				assertEquals(movedY, reported.getY());
+
+				applier.reportMoves();
+				assertEquals("같은 이동을 두 번 알리지 않는다", 1, reports.size());
+				return null;
+			}
+		});
+	}
+
+	@Test
+	public void movingABoxWritesALayoutCommentIntoTheCode() throws Exception {
+		final ParseResult successfulResult = example("01-class-basic");
+		final SwitchingParser parser = new SwitchingParser(successfulResult);
+		final DiagramHandler handler = DiagramHandler.forExport(null);
+		final DrawPanel panel = handler.getDrawPanel();
+		final CodeEditorPanel editor = new CodeEditorPanel(parser, 10);
+		final JTabbedPane tabs = new JTabbedPane();
+		final JScrollPane scrollPane = panel.getScrollPane();
+		final ClassLayout classLayout = ClassDiagramConverter.convert(successfulResult.getClassModel(), null, null, new FontTextMeasurer());
+		onEdt(new Callable<Void>() {
+			@Override
+			public Void call() {
+				tabs.addTab("diagram", scrollPane);
+				editor.connectTabs(tabs);
+				editor.getCodeArea().setText("classDiagram\nclass Animal");
+				return null;
+			}
+		});
+		try {
+			awaitElementCount(panel, classLayout.getElements().size());
+			final String expected = onEdt(new Callable<String>() {
+				@Override
+				public String call() {
+					GridElement animal = panel.getGridElements().get(indexOf(classLayout, "class:Animal"));
+					animal.setLocation(animal.getRectangle().x + 40, animal.getRectangle().y + 10);
+					panel.updatePanelAndScrollbars();
+					String line = "%% @layout Animal " + absoluteX(animal, panel, handler) + " " + absoluteY(animal, panel, handler);
+					for (MouseListener listener : ((java.awt.Component) animal.getComponent()).getMouseListeners()) {
+						if (listener instanceof DiagramApplier.MoveListener) {
+							listener.mouseReleased(null);
+						}
+					}
+					return "classDiagram\n" + line + "\nclass Animal";
+				}
+			});
+			awaitCode(editor, expected);
+		} finally {
+			onEdt(new Callable<Void>() {
+				@Override
+				public Void call() {
+					editor.close();
+					return null;
+				}
+			});
+		}
+	}
+
+	@Test
+	public void caretStaysOnTheSameTextAfterACommentIsInserted() {
+		String before = "classDiagram\nclass A\n";
+		String after = "classDiagram\n%% @layout A 10 20\nclass A\n";
+		assertEquals(5, CodeEditorPanel.caretAfterEdit(before, after, 5));
+		int inClassLine = before.indexOf("class A") + 2;
+		assertEquals(after.indexOf("class A") + 2, CodeEditorPanel.caretAfterEdit(before, after, inClassLine));
+		assertEquals(after.length(), CodeEditorPanel.caretAfterEdit(before, after, before.length()));
+	}
+
+	@Test
 	public void keepsTheLastSuccessfulCanvasWhenTheNextParseFails() throws Exception {
 		final ParseResult successfulResult = example("01-class-basic");
 		final SwitchingParser parser = new SwitchingParser(successfulResult);
@@ -187,6 +285,33 @@ public class DiagramApplierTest {
 			}
 		}
 		throw new AssertionError("요소가 없다: " + key);
+	}
+
+	private static boolean hasMoveListener(GridElement element) {
+		for (MouseListener listener : ((java.awt.Component) element.getComponent()).getMouseListeners()) {
+			if (listener instanceof DiagramApplier.MoveListener) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static void awaitCode(final CodeEditorPanel editor, final String expected) throws Exception {
+		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
+		String actual = null;
+		while (System.nanoTime() < deadline) {
+			actual = onEdt(new Callable<String>() {
+				@Override
+				public String call() {
+					return editor.getCodeText();
+				}
+			});
+			if (expected.equals(actual)) {
+				return;
+			}
+			Thread.sleep(10);
+		}
+		throw new AssertionError("코드창에 위치가 적히지 않았다. expected=" + expected + " actual=" + actual);
 	}
 
 	private static int absoluteX(GridElement element, DrawPanel panel, DiagramHandler handler) {

@@ -21,12 +21,14 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
+import com.baselet.control.basics.geom.Point;
 import com.baselet.diagram.DrawPanel;
 import com.easyuml.parser.ErrorText;
 import com.easyuml.parser.MermaidParser;
 import com.easyuml.parser.ParseService;
 import com.easyuml.parser.model.ParseError;
 import com.easyuml.parser.model.ParseResult;
+import com.easyuml.sync.CanvasMoves;
 
 public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 
@@ -207,7 +209,7 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 				if (state.applier == null) {
 					JScrollPane scroll = (JScrollPane) tab;
 					DrawPanel panel = (DrawPanel) scroll.getViewport().getView();
-					state.applier = new DiagramApplier(panel.getHandler());
+					state.applier = new DiagramApplier(panel.getHandler(), moves -> onBoxesMoved(tab, moves));
 				}
 				state.applier.apply(result);
 				state.status = " ";
@@ -222,6 +224,52 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 			state.lastParsedText = text;
 		}
 		status.setText(state.status);
+	}
+
+	/**
+	 * Purpose: writes boxes moved on the canvas back into the code as layout comments.
+	 * Requires: EDT; moves maps model names to box top-left at 100% zoom, absolute (layout-comment.md 2).
+	 * Ensures: when tab is the active tab, the code text becomes CanvasMoves.writeAll(previous text, moves)
+	 *          and the caret stays on the same text; otherwise nothing changes.
+	 *          If writing fails the code is unchanged and the status line shows the reason.
+	 * Effects: replaces the code text, which triggers the usual parse and canvas update.
+	 * Contract: docs/contracts/layout-comment.md
+	 */
+	void onBoxesMoved(Component tab, Map<String, Point> moves) {
+		if (closed || activeTab != tab || !states.containsKey(tab)) {
+			return;
+		}
+		String before = codeArea.getText();
+		String after;
+		try {
+			after = CanvasMoves.writeAll(before, moves);
+		} catch (RuntimeException e) {
+			states.get(tab).status = "옮긴 위치를 코드에 적지 못했다: " + e.getMessage();
+			status.setText(states.get(tab).status);
+			return;
+		}
+		if (after.equals(before)) {
+			return;
+		}
+		int caret = codeArea.getCaretPosition();
+		codeArea.setText(after);
+		codeArea.setCaretPosition(caretAfterEdit(before, after, caret));
+	}
+
+	/**
+	 * Requires: 0 <= caret <= before.length() (문자 위치, 0부터)
+	 * Ensures: caret이 처음 달라진 위치보다 앞이면 result == caret,
+	 *          아니면 result == caret + (after.length() - before.length())를 [0, after.length()]로 자른 값
+	 * Effects: 없음
+	 */
+	static int caretAfterEdit(String before, String after, int caret) {
+		int same = 0;
+		int limit = Math.min(before.length(), after.length());
+		while (same < limit && before.charAt(same) == after.charAt(same)) {
+			same++;
+		}
+		int result = caret < same ? caret : caret + after.length() - before.length();
+		return Math.max(0, Math.min(after.length(), result));
 	}
 
 	/**
