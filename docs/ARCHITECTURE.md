@@ -42,6 +42,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
   - `NodeMermaidParser`: 진짜 파서. `node mermaid-bridge/src/main.mjs`를 띄워 한 줄 JSON으로 해석(`docs/parser/bridge-protocol.md`). 첫 `parse` 때 시작, 시간 제한 시작 15초·요청 3초. 시작 실패·시간 초과·종료는 `ok == false` 결과, 다음 `parse` 때 다시 띄움. 다 쓰면 `close()`
   - `NodeMermaidParser` 실행 조건: Node v22.22.2 이상 v23 미만, 또는 v24.15.0 이상, `mermaid-bridge`에서 `npm ci`와 `npm run build:grammar` 1회. 시스템 속성 `easyuml.node`, `easyuml.bridge.dir`로 경로 변경 가능
   - `ParseService`: 코드창용 호출 도우미. 작업 스레드(`easyuml-parse`) 하나에서 해석, 마지막 `submit` 뒤 300ms 조용하면 해석, 가장 최신 글의 결과만 `callbackExecutor`로 `Listener`에 넘김. `warmUp`·`close` 포함. 사용법은 `docs/contracts/parser-invocation.md`
+  - `ErrorText`: `ParseError`와 해당 원문에서 코드창 상태 줄에 표시할 한국어 안내를 만듦
   - `BridgeResponse`(패키지 전용): 브리지 응답 한 줄. `ModelJson.helloRequest`·`parseRequest`·`parseResponse`가 요청·응답 글 처리
   - `model/`: 약속 형식의 Java 클래스 16개(`ParseResult`, `ClassModel`, `SequenceModel`, `SourceRange` 등). `SourceRange.textOf(원문)`로 원문 글 추출
   - 통합 테스트: `umlet-standalone/src/test/java/com/easyuml/parser/integration/`(글 → 진짜 파서 → 변환). 확인 항목과 요구사항 대응표는 `docs/parser/integration-tests.md`

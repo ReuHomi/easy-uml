@@ -45,6 +45,7 @@ app은 `com.easyuml.parser.ParseService` 하나만 쓴다. `NodeMermaidParser`�
 - 내용: `result.getErrors()`의 첫 항목만 보인다.
   - `range`가 있으면: `<줄>번째 줄: <message>` (`<줄>`은 `range.start.line`, 1부터)
   - `range`가 `null`이면: `<message>`
+  - 문법 오류(message가 Parse error로 시작)의 화면 문구는 `<줄>번째 줄 <칸>칸: …` 형식이다(ErrorText 규칙 1).
 - 성공하면 상태 줄을 비운다.
 - 코드창 안의 해당 구간 강조(`range.start.offset`~`range.end.offset`)는 선택 사항이다. 1차 범위에 넣지 않는다.
 
@@ -58,7 +59,7 @@ app은 `com.easyuml.parser.ParseService` 하나만 쓴다. `NodeMermaidParser`�
 | 파서 멈춤·시간 초과 | `파서가 멈췄다. 다음 해석 때 다시 시작한다` | 다음 `submit` 때 자동으로 다시 시작한다. app은 할 일이 없다 |
 | 내부 오류 | `파서 내부 오류: …` | 파서 쪽 결함. parser에 알린다 |
 
-- 문법 오류 문구를 한국어 안내로 바꾸는 일은 parser가 뒤에 한다. 그때 `message`만 바뀌고 이 문서의 형식은 바뀌지 않는다.
+- 화면 문구는 `ErrorText.forUser(error, 원문)`으로 만든다.
 
 ## 5. 실행 조건
 
