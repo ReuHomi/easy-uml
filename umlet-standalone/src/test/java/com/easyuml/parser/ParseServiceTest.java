@@ -132,6 +132,52 @@ public class ParseServiceTest {
 	}
 
 	@Test
+	public void requestListenerReceivesItsResult() throws Exception {
+		RecordingListener constructorListener = new RecordingListener(1);
+		RecordingListener requestListener = new RecordingListener(1);
+		try (ParseService service = new ParseService(new FakeParser(), QUIET_MS, DIRECT, constructorListener)) {
+			service.submit("a", requestListener);
+			requestListener.awaitAll(WAIT_S);
+			assertFalse(constructorListener.latch.await(NOT_HAPPEN_MS, TimeUnit.MILLISECONDS));
+			assertEquals(Collections.singletonList("a"), requestListener.textSnapshot());
+			assertEquals(FakeParser.resultFor("a"), requestListener.results.get(0));
+		}
+	}
+
+	@Test
+	public void newerRequestSupersedesOlderListener() throws Exception {
+		RecordingListener constructorListener = new RecordingListener(1);
+		RecordingListener older = new RecordingListener(1);
+		RecordingListener latest = new RecordingListener(1);
+		try (ParseService service = new ParseService(new FakeParser(), ParseService.DEFAULT_QUIET_MS, DIRECT, constructorListener)) {
+			service.submit("a", older);
+			service.submit("b", latest);
+			latest.awaitAll(WAIT_S);
+			assertFalse(older.latch.await(NOT_HAPPEN_MS, TimeUnit.MILLISECONDS));
+			assertTrue(constructorListener.textSnapshot().isEmpty());
+			assertEquals(Collections.singletonList("b"), latest.textSnapshot());
+			assertEquals(FakeParser.resultFor("b"), latest.results.get(0));
+		}
+	}
+
+	@Test
+	public void oldSubmitStillUsesConstructorListener() throws Exception {
+		RecordingListener constructorListener = new RecordingListener(1);
+		try (ParseService service = new ParseService(new FakeParser(), QUIET_MS, DIRECT, constructorListener)) {
+			service.submit("a");
+			constructorListener.awaitAll(WAIT_S);
+			assertEquals(Collections.singletonList("a"), constructorListener.textSnapshot());
+		}
+	}
+
+	@Test(expected = NullPointerException.class)
+	public void nullRequestListenerIsRejected() {
+		try (ParseService service = new ParseService(new FakeParser(), QUIET_MS, DIRECT, new RecordingListener(1))) {
+			service.submit("a", null);
+		}
+	}
+
+	@Test
 	public void rapidSubmitsParseOnlyLatest() throws Exception {
 		FakeParser parser = new FakeParser();
 		RecordingListener listener = new RecordingListener(1);
