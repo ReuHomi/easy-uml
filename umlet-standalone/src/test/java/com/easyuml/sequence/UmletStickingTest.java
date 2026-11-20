@@ -11,8 +11,10 @@ import java.util.Map;
 
 import org.junit.Test;
 
+import com.baselet.control.basics.geom.Rectangle;
 import com.baselet.control.enums.ElementId;
 import com.baselet.element.NewGridElement;
+import com.baselet.element.elementnew.ElementFactory;
 import com.baselet.element.elementnew.uml.Generic;
 import com.baselet.element.interfaces.DrawHandlerInterface;
 import com.baselet.element.relation.Relation;
@@ -85,6 +87,48 @@ public class UmletStickingTest {
 					toBody.setRectangleDifference(-100, 0, 0, 0, true, StickableMap.EMPTY_MAP, false);
 				}
 			}
+		}
+	}
+
+	@Test
+	public void example07MessagesStayOnBodiesWithNewElementsPresent() {
+		SequenceModel model = Examples.model("07-seq-blocks");
+		SequenceLayout layout = SequenceDiagramConverter.convert(model, null, null, Examples.FAKE);
+		Map<String, NewGridElement> elements = new HashMap<String, NewGridElement>();
+		List<Relation> relations = new ArrayList<Relation>();
+		for (ElementSpec spec : layout.specs) {
+			NewGridElement element = HeadlessFactory.build(spec);
+			elements.put(spec.getKey(), element);
+			if (element instanceof Relation) {
+				relations.add((Relation) element);
+			}
+		}
+
+		for (int i = 0; i < model.getStatements().size(); i++) {
+			SeqStatement s = model.getStatements().get(i);
+			if ("message".equals(s.getType())) {
+				Relation relation = (Relation) elements.get("message:" + i);
+				assertAttached(elements.get("lifeline:" + s.getFrom()), relation, relations, 0);
+				assertAttached(elements.get("lifeline:" + s.getTo()), relation, relations, 1);
+			}
+		}
+	}
+
+	private static void assertAttached(NewGridElement body, Relation relation, List<Relation> relations, int pointIndex) {
+		StickableMap attached = Stickables.getStickingPointsWhichAreConnectedToStickingPolygon(body.generateStickingBorder(), relations);
+		assertTrue(attached.getStickables().contains(relation));
+		assertTrue(attached.getStickablePoints(relation).stream().anyMatch(point -> point.getIndex() == pointIndex));
+		Rectangle bounds = body.getRealRectangle();
+		double x = endX(relation, pointIndex);
+		assertTrue(x == bounds.getX() || x == bounds.getX2());
+	}
+
+	private static final class HeadlessFactory extends ElementFactory {
+		private static NewGridElement build(ElementSpec spec) {
+			NewGridElement element = createAssociatedGridElement(spec.getId());
+			element.init(spec.getBounds(), spec.getPanelAttributes(), spec.getAdditionalAttributes(), new HeadlessComponent(), HANDLER);
+			element.updateModelFromText();
+			return element;
 		}
 	}
 
