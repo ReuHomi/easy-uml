@@ -100,7 +100,9 @@ public class MenuFactory {
 					main.doOpenFromFileChooser();
 				}
 				else if (menuItem.equals(CLOSE)) {
-					diagramHandler.doCloseAndAddNewIfNoLeft();
+					if (gui.confirmCloseDiagram(diagramHandler)) { // easy-uml: 저장하지 않은 Mermaid 코드 확인
+						diagramHandler.doCloseAndAddNewIfNoLeft();
+					}
 				}
 				else if (menuItem.equals(RECENT_FILES)) {
 					main.doOpen(param);

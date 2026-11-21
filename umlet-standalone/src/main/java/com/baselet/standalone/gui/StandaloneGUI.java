@@ -32,6 +32,7 @@ import com.baselet.gui.BaseGUI;
 import com.baselet.gui.pane.OwnSyntaxPane;
 import com.baselet.util.logging.Logger;
 import com.baselet.util.logging.LoggerFactory;
+import com.easyuml.app.MermaidFileController;
 
 public class StandaloneGUI extends BaseGUI {
 
@@ -67,7 +68,26 @@ public class StandaloneGUI extends BaseGUI {
 			change_string = " *";
 		}
 
-		updateDiagramName(diagram, diagram.getName() + change_string);
+		MermaidFileController mermaidFiles = guiBuilder.getMermaidFiles();
+		String name = mermaidFiles == null ? diagram.getName() : mermaidFiles.displayName(diagram.getDrawPanel().getScrollPane(), diagram.getName());
+		updateDiagramName(diagram, name + change_string);
+	}
+
+	/**
+	 * Purpose: easy-uml — Mermaid 코드를 다룬 탭은 .uxf 대신 .mmd 저장과 캔버스 편집 확인을 묻는다.
+	 * Ensures: result == MermaidFileController.confirmClose(그 탭); 컨트롤러가 아직 없으면 true.
+	 */
+	@Override
+	public boolean confirmCloseDiagram(DiagramHandler diagram) {
+		MermaidFileController mermaidFiles = guiBuilder.getMermaidFiles();
+		return mermaidFiles == null || mermaidFiles.confirmClose(diagram.getDrawPanel().getScrollPane());
+	}
+
+	/** Ensures: 그림 없이 Mermaid 코드만 있는 탭이면 false(UMLet이 바꿔 쓰지 않게), 그 밖에는 true. */
+	@Override
+	public boolean canReuseEmptyDiagram(DiagramHandler diagram) {
+		MermaidFileController mermaidFiles = guiBuilder.getMermaidFiles();
+		return mermaidFiles == null || mermaidFiles.canReuseTab(diagram.getDrawPanel().getScrollPane());
 	}
 
 	@Override
@@ -78,7 +98,8 @@ public class StandaloneGUI extends BaseGUI {
 	@Override
 	public void closeWindow() {
 		guiBuilder.getMailPanel().closePanel(); // We must close the mailpanel to save the input date
-		if (askSaveForAllDirtyDiagrams()) {
+		MermaidFileController mermaidFiles = guiBuilder.getMermaidFiles();
+		if ((mermaidFiles == null || mermaidFiles.confirmCloseAll()) && askSaveForAllDirtyDiagrams()) {
 			guiBuilder.getCodeEditorPanel().close();
 			Path.safeDeleteFile(runningFile, true);
 			main.closeProgram();

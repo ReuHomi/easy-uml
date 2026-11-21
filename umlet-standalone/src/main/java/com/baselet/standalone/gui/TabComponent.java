@@ -17,6 +17,8 @@ import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 
 import com.baselet.diagram.DiagramHandler;
+import com.baselet.gui.BaseGUI;
+import com.baselet.gui.CurrentGui;
 
 @SuppressWarnings("serial")
 public class TabComponent extends JPanel {
@@ -121,7 +123,10 @@ public class TabComponent extends JPanel {
 
 		@Override
 		public void mousePressed(MouseEvent arg0) {
-			handler.doCloseAndAddNewIfNoLeft();
+			BaseGUI gui = CurrentGui.getInstance().getGui();
+			if (gui == null || gui.confirmCloseDiagram(handler)) { // easy-uml: 저장하지 않은 Mermaid 코드 확인
+				handler.doCloseAndAddNewIfNoLeft();
+			}
 		}
 
 		@Override

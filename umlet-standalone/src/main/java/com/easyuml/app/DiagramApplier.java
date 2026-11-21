@@ -4,6 +4,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +19,8 @@ import com.baselet.diagram.DiagramHandler;
 import com.baselet.diagram.DrawPanel;
 import com.baselet.element.ElementFactorySwing;
 import com.baselet.element.interfaces.GridElement;
+import com.baselet.gui.BaseGUI;
+import com.baselet.gui.CurrentGui;
 import com.easyuml.classdiagram.ClassDiagramConverter;
 import com.easyuml.classdiagram.ClassLayout;
 import com.easyuml.classdiagram.ElementSpec;
@@ -41,6 +44,10 @@ final class DiagramApplier {
 	private final Consumer<Map<String, Point>> onBoxesMoved;
 	private final MoveListener moveListener = new MoveListener();
 	private Map<String, Point> shownPositions = new LinkedHashMap<String, Point>();
+	/** What each generated element looked like when drawn: panel text, extra attributes and size at 100%. */
+	private final Map<GridElement, String> drawnLooks = new IdentityHashMap<GridElement, String>();
+	/** Where each generated element was drawn (100%, absolute); boxes are tracked by shownPositions instead. */
+	private final Map<GridElement, Point> drawnPositions = new IdentityHashMap<GridElement, Point>();
 
 	DiagramApplier(DiagramHandler handler) {
 		this(handler, null);
@@ -67,8 +74,10 @@ final class DiagramApplier {
 	/**
 	 * Requires: EDT && result != null && result.isOk() && result.kind is class or sequence
 	 * Ensures: the diagram contains exactly the converted Mermaid elements plus its unrelated elements;
-	 *          subsequent updates preserve the displayed positions of existing class/participant boxes.
-	 * Effects: creates, replaces and repaints UMLet elements in handler on EDT; marks the diagram changed.
+	 *          subsequent updates preserve the displayed positions of existing class/participant boxes;
+	 *          !handler.getController().isUndoable() (earlier commands point at replaced elements).
+	 * Effects: creates, replaces and repaints UMLet elements in handler on EDT; clears the undo history;
+	 *          marks the diagram changed.
 	 * Contract: docs/contracts/parser-invocation.md
 	 */
 	void apply(ParseResult result) {
@@ -125,14 +134,113 @@ final class DiagramApplier {
 		}
 		generated.clear();
 		generated.putAll(next);
+		drawnLooks.clear();
+		drawnPositions.clear();
+		for (GridElement element : elements) {
+			drawnLooks.put(element, look(element));
+			drawnPositions.put(element, position(element));
+		}
 		shownPositions = shownBoxPositions();
 		previousComments = comments;
 		previousClass = nextClass;
 		previousSequence = nextSequence;
+		clearHistory();
 		panel.updatePanelAndScrollbars();
 		panel.revalidate();
 		panel.repaint();
 		handler.setChanged(true);
+	}
+
+	/**
+	 * Purpose: 코드창을 비우면 캔버스도 비운다. 저장한 빈 코드를 다시 열었을 때와 같은 그림이 되게 한다.
+	 * Requires: EDT
+	 * Ensures: 이 applier가 만든 요소가 캔버스에 없다 && 손으로 넣은 요소는 그대로다
+	 *          && !handler.getController().isUndoable().
+	 *          이전 배치(previousClass·previousSequence·previousComments)는 남겨, 코드를 되살리면 같은 자리에 그린다.
+	 * Effects: 캔버스 요소를 지우고 다시 그린다. 되돌리기 기록을 비우고 다이어그램을 바뀜으로 표시한다.
+	 */
+	void clear() {
+		if (!SwingUtilities.isEventDispatchThread()) {
+			throw new IllegalStateException("캔버스 변경은 EDT에서만 가능하다");
+		}
+		DrawPanel panel = handler.getDrawPanel();
+		panel.getSelector().deselectAll();
+		for (GridElement old : generated.values()) {
+			if (panel.getGridElements().contains(old)) {
+				panel.removeElement(old);
+			}
+		}
+		generated.clear();
+		drawnLooks.clear();
+		drawnPositions.clear();
+		shownPositions = new LinkedHashMap<String, Point>();
+		clearHistory();
+		panel.updatePanelAndScrollbars();
+		panel.revalidate();
+		panel.repaint();
+		handler.setChanged(true);
+	}
+
+	/**
+	 * Purpose:  .mmd에 들어가지 않는 캔버스 편집이 있는지 본다. 닫을 때 말없이 버리지 않기 위해 쓴다.
+	 *           클래스·참여자 상자를 마우스로 옮긴 것은 B가 코드의 %% @layout으로 옮기므로(reportMoves) 세지 않는다.
+	 * Requires: EDT
+	 * Ensures:  result == (캔버스에 이 applier가 만들지 않은 요소가 있음)
+	 *           || (만든 요소 중 캔버스에서 지워진 것이 있음)
+	 *           || (만든 요소 중 패널 글·추가 속성(선 꺾임)·크기가 그릴 때와 다름)
+	 *           || (클래스·참여자 상자 위치가 마지막으로 코드에 알린 위치와 다름, 예: 방향키 이동)
+	 *           || (그 밖의 만든 요소(선·메시지 등)의 위치가 그릴 때와 다름)
+	 *           크기·위치는 확대 100%, 캔버스 원점 보정한 절대 좌표로 비교한다.
+	 * Effects:  캔버스 요소를 읽기만 한다.
+	 */
+	boolean hasCanvasOnlyEdits() {
+		List<GridElement> now = handler.getDrawPanel().getGridElements();
+		for (GridElement element : now) {
+			String drawn = drawnLooks.get(element);
+			if (drawn == null || !drawn.equals(look(element))) {
+				return true;
+			}
+		}
+		for (GridElement element : drawnLooks.keySet()) {
+			if (!now.contains(element)) {
+				return true;
+			}
+		}
+		if (!shownBoxPositions().equals(shownPositions)) {
+			return true;
+		}
+		for (Map.Entry<String, GridElement> entry : generated.entrySet()) {
+			if (CanvasMoves.layoutName(entry.getKey()) == null && !position(entry.getValue()).equals(drawnPositions.get(entry.getValue()))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private String look(GridElement element) {
+		Rectangle bounds = element.getRectangle();
+		int gridSize = handler.getGridSize();
+		return element.getPanelAttributes() + "\u0000" + element.getAdditionalAttributes() + "\u0000"
+				+ bounds.getWidth() * Constants.DEFAULTGRIDSIZE / gridSize + "x" + bounds.getHeight() * Constants.DEFAULTGRIDSIZE / gridSize;
+	}
+
+	/** Ensures: top-left of element at 100% zoom, absolute (origin compensated), like CanvasMoves.toLayoutPoint. */
+	private Point position(GridElement element) {
+		java.awt.Point origin = handler.getDrawPanel().getOriginAtDefaultZoom();
+		Rectangle bounds = element.getRectangle();
+		return CanvasMoves.toLayoutPoint(bounds.x, bounds.y, handler.getGridSize(), origin.x, origin.y);
+	}
+
+	/**
+	 * Purpose: 요소를 명령 기록 없이 바꾸므로, 이전 명령을 되돌리면 이미 지운 요소가 다시 나타난다(PR #33 리뷰 4번).
+	 * Effects: handler의 되돌리기·다시 하기 기록을 비우고, GUI가 있으면 편집 메뉴의 회색 표시를 갱신한다.
+	 */
+	private void clearHistory() {
+		handler.getController().clear();
+		BaseGUI gui = CurrentGui.getInstance().getGui();
+		if (gui != null) {
+			gui.updateGrayedOutMenuItems(handler);
+		}
 	}
 
 	/**

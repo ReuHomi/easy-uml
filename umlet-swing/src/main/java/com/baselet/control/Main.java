@@ -155,12 +155,15 @@ public class Main implements CanCloseProgram, CanOpenDiagram {
 	}
 
 	/**
-	 * If the last diagram tab and it's undo history (=controller) is empty return true, else return false
+	 * If the last diagram tab and it's undo history (=controller) is empty return true, else return false.
+	 * easy-uml: also asks the GUI, so a tab that holds only Mermaid code (no drawing yet) is not replaced.
 	 */
 	private boolean lastTabIsEmpty() {
 		if (!diagrams.isEmpty()) {
 			DiagramHandler lastDiagram = diagrams.get(diagrams.size() - 1);
-			if (lastDiagram.getController().isEmpty() && lastDiagram.getDrawPanel().getGridElements().isEmpty()) {
+			BaseGUI gui = CurrentGui.getInstance().getGui();
+			if (lastDiagram.getController().isEmpty() && lastDiagram.getDrawPanel().getGridElements().isEmpty()
+					&& (gui == null || gui.canReuseEmptyDiagram(lastDiagram))) {
 				return true;
 			}
 		}

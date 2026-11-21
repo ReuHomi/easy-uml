@@ -185,6 +185,25 @@ public abstract class BaseGUI {
 		/* do nothing */
 	}
 
+	/**
+	 * Purpose:  easy-uml — 다이어그램 탭을 닫기 전에 저장하지 않은 Mermaid 코드를 지킬 기회를 준다.
+	 * Ensures:  result == 닫아도 됨. 기본 구현은 늘 true(UMLet 원래 동작).
+	 * Effects:  재정의한 GUI는 질문 창을 띄우거나 파일을 쓸 수 있다.
+	 */
+	public boolean confirmCloseDiagram(@SuppressWarnings("unused") DiagramHandler diagram) {
+		return true;
+	}
+
+	/**
+	 * Purpose:  easy-uml — UMLet은 요소와 되돌리기 기록이 없는 마지막 탭을 "빈 탭"으로 보고 새 다이어그램이나 .uxf로 바꿔 쓴다.
+	 *           그림 없이 Mermaid 코드만 있는 탭은 비어 있지 않으므로 GUI가 막을 수 있게 한다.
+	 * Ensures:  result == 그 탭을 바꿔 써도 됨. 기본 구현은 늘 true(UMLet 원래 동작).
+	 * Effects:  없음
+	 */
+	public boolean canReuseEmptyDiagram(@SuppressWarnings("unused") DiagramHandler diagram) {
+		return true;
+	}
+
 	public abstract void setCursor(Cursor cursor);
 
 	public abstract void requestFocus();
