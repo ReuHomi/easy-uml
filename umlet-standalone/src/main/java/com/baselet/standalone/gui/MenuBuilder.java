@@ -47,11 +47,12 @@ public class MenuBuilder {
 		JMenu fileMenu = new JMenu(MenuConstants.FILE);
 		fileMenu.setMnemonic(KeyEvent.VK_F);
 		fileMenu.add(menuFactory.createNew());
-		// easy-uml: Mermaid 코드(.mmd)가 저장 형식이다. 자주 쓰는 단축키(Ctrl+O, S, Shift+S, E)를 이 항목에 준다.
-		fileMenu.add(mermaidItem("Mermaid 열기...", KeyEvent.VK_O, false, mermaidFiles::open));
-		fileMenu.add(mermaidItem("Mermaid 저장", KeyEvent.VK_S, false, mermaidFiles::save));
-		fileMenu.add(mermaidItem("Mermaid 다른 이름으로 저장...", KeyEvent.VK_S, true, mermaidFiles::saveAs));
-		fileMenu.add(mermaidItem("PNG·JPG로 내보내기...", KeyEvent.VK_E, false, mermaidFiles::exportImage));
+		// easy-uml: Mermaid 코드(.mmd)가 저장 형식이라 일반 프로그램처럼 '열기·저장'으로 부르고 Ctrl+O, S, Shift+S, E를 준다.
+		// 아래 UMLet 항목(Open·Save·Export, .uxf)은 영어 이름 그대로 단축키 없이 남긴다.
+		fileMenu.add(mermaidItem("열기...", "Mermaid 코드 파일(.mmd)을 엽니다", KeyEvent.VK_O, false, mermaidFiles::open));
+		fileMenu.add(mermaidItem("저장", "Mermaid 코드를 .mmd 파일로 저장합니다", KeyEvent.VK_S, false, mermaidFiles::save));
+		fileMenu.add(mermaidItem("다른 이름으로 저장...", "Mermaid 코드를 새 .mmd 파일로 저장합니다", KeyEvent.VK_S, true, mermaidFiles::saveAs));
+		fileMenu.add(mermaidItem("PNG·JPG로 내보내기...", "캔버스 그림 전체를 PNG나 JPG 파일로 저장합니다", KeyEvent.VK_E, false, mermaidFiles::exportImage));
 		fileMenu.addSeparator();
 		fileMenu.add(withoutShortcut(menuFactory.createOpen()));
 		fileMenu.add(menuFactory.createClose());
@@ -127,9 +128,10 @@ public class MenuBuilder {
 		return menu;
 	}
 
-	/** Ensures: a menu item that runs action on the EDT, with Ctrl(+Shift)+key (Cmd on macOS) as shortcut. */
-	private static JMenuItem mermaidItem(String text, int key, boolean shift, Runnable action) {
+	/** Ensures: a menu item that runs action on the EDT, with Ctrl(+Shift)+key (Cmd on macOS) as shortcut and a tooltip. */
+	private static JMenuItem mermaidItem(String text, String tooltip, int key, boolean shift, Runnable action) {
 		JMenuItem item = new JMenuItem(text);
+		item.setToolTipText(tooltip);
 		int mask = SystemInfo.META_KEY.getMaskDown() | (shift ? InputEvent.SHIFT_DOWN_MASK : 0);
 		item.setAccelerator(KeyStroke.getKeyStroke(key, mask));
 		item.addActionListener(e -> action.run());

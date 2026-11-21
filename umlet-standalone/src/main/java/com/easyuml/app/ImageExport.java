@@ -67,7 +67,7 @@ public final class ImageExport {
 			throw new IllegalArgumentException("PNG·JPG만 내보낼 수 있다: " + format);
 		}
 		if (handler.getDrawPanel().getGridElements().isEmpty()) {
-			throw new IOException("내보낼 그림이 없다");
+			throw new IOException("내보낼 그림이 없습니다.");
 		}
 		Selector selector = handler.getDrawPanel().getSelector();
 		List<GridElement> selected = new ArrayList<GridElement>(selector.getSelectedElements());
@@ -76,7 +76,7 @@ public final class ImageExport {
 			MermaidFiles.replace(file.toPath(), temp -> {
 				OutputHandler.createAndOutputToFile(format, temp.toFile(), handler);
 				if (Files.size(temp) == 0) {
-					throw new IOException("그림을 만들지 못했다");
+					throw new IOException("그림 파일을 만들지 못했습니다.");
 				}
 			});
 		} finally {

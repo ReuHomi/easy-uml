@@ -103,7 +103,7 @@ public class ImageExportTest {
 				ImageExport.write(DiagramHandler.forExport(null), ImageExport.PNG, png);
 				fail("빈 캔버스는 내보내지 않는다");
 			} catch (IOException e) {
-				assertEquals("내보낼 그림이 없다", e.getMessage());
+				assertEquals("내보낼 그림이 없습니다.", e.getMessage());
 			}
 			return null;
 		});

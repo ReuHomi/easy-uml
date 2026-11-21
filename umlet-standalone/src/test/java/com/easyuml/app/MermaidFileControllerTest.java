@@ -261,7 +261,7 @@ public class MermaidFileControllerTest {
 		onEdt(() -> {
 			assertFalse(controller.open(file));
 			assertEquals(1, dialogs.errors.size());
-			assertTrue(dialogs.errors.get(0).startsWith("파일을 열지 못했다: bad.mmd"));
+			assertTrue(dialogs.errors.get(0).startsWith("파일을 열 수 없습니다: bad.mmd"));
 			assertEquals("", editor.getCodeText());
 			assertNull(editor.getFile(first));
 			assertEquals(1, pane.getTabCount());
@@ -344,7 +344,7 @@ public class MermaidFileControllerTest {
 			dialogs.files.add(new File(new File(folder.getRoot(), "missing"), "a.mmd"));
 			assertFalse(controller.save());
 			assertEquals(1, dialogs.errors.size());
-			assertTrue(dialogs.errors.get(0).contains("저장할 폴더가 없다"));
+			assertTrue(dialogs.errors.get(0).contains("저장할 폴더가 없습니다"));
 			assertTrue(editor.isModified(first));
 			assertNull(editor.getFile(first));
 			return null;

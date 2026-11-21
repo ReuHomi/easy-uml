@@ -70,25 +70,27 @@ public final class SwingDialogs implements MermaidFileController.Dialogs {
 
 	@Override
 	public boolean confirmDiscardCanvasEdits(String name) {
-		Object[] options = { "닫기", "취소" };
+		Object[] options = { "저장하지 않고 닫기", "취소" };
 		int answer = JOptionPane.showOptionDialog(parent,
-				name + "에 캔버스에서 직접 바꾼 내용(요소 추가·삭제, 색·크기, 선 꺾임, 코드에 안 적힌 이동)이 있다.\n"
-						+ "이 내용은 Mermaid 코드(.mmd)에 저장되지 않아 닫으면 사라진다.\n"
-						+ "남기려면 취소한 뒤 File > Save(.uxf)로 따로 저장해 달라.",
+				name + " 탭에 캔버스에서 직접 바꾼 내용이 있습니다.\n\n"
+						+ "상자의 색·크기, 직접 추가하거나 지운 요소, 선 모양처럼\n"
+						+ "캔버스에서 바꾼 내용은 .mmd 파일에 저장되지 않습니다.\n"
+						+ "이대로 닫으면 이 내용은 사라집니다.\n\n"
+						+ "보관하려면 [취소]를 누른 뒤 File > Save로 .uxf 파일을 저장하세요.",
 				TITLE, JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[1]);
 		return answer == 0;
 	}
 
 	@Override
 	public boolean confirmOverwrite(File file) {
-		return JOptionPane.showConfirmDialog(parent, file.getName() + " 파일이 이미 있다. 덮어쓸까?", TITLE,
+		return JOptionPane.showConfirmDialog(parent, file.getName() + "이(가) 이미 있습니다.\n바꾸시겠습니까?", TITLE,
 				JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
 	}
 
 	@Override
 	public MermaidFileController.SaveChoice askSaveChanges(String name) {
 		Object[] options = { "저장", "저장 안 함", "취소" };
-		int answer = JOptionPane.showOptionDialog(parent, name + "의 Mermaid 코드가 바뀌었다. 저장할까?", TITLE,
+		int answer = JOptionPane.showOptionDialog(parent, "변경 내용을 " + name + "에 저장하시겠습니까?", TITLE,
 				JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[0]);
 		if (answer == 0) {
 			return MermaidFileController.SaveChoice.SAVE;

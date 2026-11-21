@@ -49,10 +49,10 @@ public final class MermaidFiles {
 	 */
 	public static String read(Path file) throws IOException {
 		if (!Files.isRegularFile(file)) {
-			throw new IOException("파일이 없다");
+			throw new IOException("파일이 없습니다.");
 		}
 		if (Files.size(file) > MAX_BYTES) {
-			throw new IOException("파일이 너무 크다(5MB 초과)");
+			throw new IOException("파일이 너무 큽니다(5MB 초과).");
 		}
 		byte[] bytes = Files.readAllBytes(file);
 		try {
@@ -63,7 +63,7 @@ public final class MermaidFiles {
 					.toString();
 			return normalize(text);
 		} catch (CharacterCodingException e) {
-			throw new IOException("UTF-8로 저장된 파일이 아니다. 메모장 등에서 UTF-8로 다시 저장해 달라", e);
+			throw new IOException("UTF-8로 저장된 파일이 아닙니다. 메모장 등에서 UTF-8로 다시 저장한 뒤 열어 주세요.", e);
 		}
 	}
 
@@ -95,7 +95,7 @@ public final class MermaidFiles {
 		Path target = file.toAbsolutePath();
 		Path dir = target.getParent();
 		if (dir == null || !Files.isDirectory(dir)) {
-			throw new IOException("저장할 폴더가 없다");
+			throw new IOException("저장할 폴더가 없습니다.");
 		}
 		Path temp = dir.resolve("." + target.getFileName() + "." + System.nanoTime() + ".tmp");
 		try {

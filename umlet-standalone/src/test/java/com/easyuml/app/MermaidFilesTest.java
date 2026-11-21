@@ -93,7 +93,7 @@ public class MermaidFilesTest {
 			MermaidFiles.read(folder.getRoot().toPath().resolve("none.mmd"));
 			fail("없는 파일");
 		} catch (IOException e) {
-			assertEquals("파일이 없다", e.getMessage());
+			assertEquals("파일이 없습니다.", e.getMessage());
 		}
 		Path big = folder.getRoot().toPath().resolve("big.mmd");
 		Files.write(big, new byte[(int) MermaidFiles.MAX_BYTES + 1]);
@@ -101,7 +101,7 @@ public class MermaidFilesTest {
 			MermaidFiles.read(big);
 			fail("너무 큰 파일");
 		} catch (IOException e) {
-			assertTrue(e.getMessage().contains("너무 크다"));
+			assertTrue(e.getMessage().contains("너무 큽니다"));
 		}
 	}
 
@@ -111,7 +111,7 @@ public class MermaidFilesTest {
 			MermaidFiles.write(folder.getRoot().toPath().resolve("missing").resolve("a.mmd"), CODE);
 			fail("폴더가 없으면 실패해야 한다");
 		} catch (IOException e) {
-			assertEquals("저장할 폴더가 없다", e.getMessage());
+			assertEquals("저장할 폴더가 없습니다.", e.getMessage());
 		}
 	}
 

@@ -113,7 +113,7 @@ public final class MermaidFileController {
 		try {
 			text = MermaidFiles.read(file.toPath());
 		} catch (IOException e) {
-			dialogs.showError("파일을 열지 못했다: " + file.getName() + "\n" + reason(e));
+			dialogs.showError("파일을 열 수 없습니다: " + file.getName() + "\n" + reason(e));
 			return false;
 		}
 		Component target = tabs.selected();
@@ -122,7 +122,7 @@ public final class MermaidFileController {
 		}
 		tabs.select(target);
 		editor.load(target, text, file.getAbsoluteFile());
-		dialogs.showInfo(file.getAbsolutePath() + " 열기 완료");
+		dialogs.showInfo("열었습니다: " + file.getAbsolutePath());
 		return true;
 	}
 
@@ -175,11 +175,11 @@ public final class MermaidFileController {
 		try {
 			MermaidFiles.write(file.toPath(), text);
 		} catch (IOException e) {
-			dialogs.showError("저장하지 못했다: " + file.getName() + "\n" + reason(e));
+			dialogs.showError("파일을 저장할 수 없습니다: " + file.getName() + "\n" + reason(e));
 			return false;
 		}
 		editor.markSaved(tab, file, text);
-		dialogs.showInfo(file.getAbsolutePath() + " 저장 완료");
+		dialogs.showInfo("저장했습니다: " + file.getAbsolutePath());
 		return true;
 	}
 
@@ -194,7 +194,7 @@ public final class MermaidFileController {
 		requireEdt();
 		Component tab = tabs.selected();
 		if (tab == null || tabs.canvasIsEmpty(tab)) {
-			dialogs.showError("내보낼 그림이 없다. 먼저 코드로 그림을 그려 달라");
+			dialogs.showError("내보낼 그림이 없습니다. 먼저 코드를 입력해 그림을 그려 주세요.");
 			return false;
 		}
 		File source = editor.getFile(tab);
@@ -212,10 +212,10 @@ public final class MermaidFileController {
 		try {
 			tabs.exportImage(tab, ImageExport.formatOf(target), target);
 		} catch (IOException | RuntimeException e) {
-			dialogs.showError("그림을 내보내지 못했다: " + target.getName() + "\n" + reason(e));
+			dialogs.showError("그림을 내보낼 수 없습니다: " + target.getName() + "\n" + reason(e));
 			return false;
 		}
-		dialogs.showInfo(target.getAbsolutePath() + " 내보내기 완료");
+		dialogs.showInfo("내보냈습니다: " + target.getAbsolutePath());
 		return true;
 	}
 
