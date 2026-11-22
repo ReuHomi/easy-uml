@@ -9,13 +9,13 @@
 - 닫기 확인: 바뀐 코드는 .mmd 저장을 묻고, `.mmd`에 없는 캔버스 편집(추가·삭제·글·크기·꺾임·코드에 안 적힌 이동)은 `DiagramApplier.hasCanvasOnlyEdits`로 찾아 버릴지 물음
 - `BaseGUI` 훅 2개(`confirmCloseDiagram`, `canReuseEmptyDiagram`), `Main.lastTabIsEmpty`가 훅을 물음
 - 리뷰 4번: `DiagramApplier.apply` 뒤 되돌리기 기록 비움. 리뷰 7번: 코드가 공백뿐이면 생성 요소 지움(`DiagramApplier.clear`)
-- 저장 직전에 화면의 모든 클래스·참여자 상자 위치를 `%% @layout`으로 적음(`CodeEditorPanel.pinBoxPositions`). 다시 열면 저장할 때 화면과 같은 그림
+- 저장 직전에 화면의 모든 클래스·참여자 상자 위치를 `%% @layout`으로 적음(`CodeEditorPanel.pinBoxPositions`). 다시 열면 저장할 때 화면과 같은 그림. 위치만 적고 캔버스는 다시 그리지 않음(`DiagramApplier.rememberPinned`)
 - 메뉴 이름 열기·저장·다른 이름으로 저장, 안내 문구 합니다체로 통일
 - 화면만 움직인 경우(빈 곳 끌기, Ctrl+휠 확대·축소)는 캔버스 편집으로 보지 않음. UMLet이 이때 모든 요소를 같은 만큼 옮기므로, 생성 요소가 모두 같은 만큼 움직였으면 편집 아님. 탭 제목 `*`도 같은 기준(`MermaidFileController.needsSaving`)
 - 저장한 적 없는 탭의 확인창은 "새 다이어그램"으로 부름. 캔버스 경고는 .uxf 저장 대신 PNG·JPG 내보내기를 안내
 - 내보내기 창에서 파일 형식을 바꾸면 이름의 확장자도 따라 바뀜(`ImageExport.nameForFormat`). "모든 파일" 필터를 고르면 이름을 그대로 둠
 - 저장 때 상자 위치를 코드에 적지 못하면(`CanvasMoves.writeAll` 예외) 로그를 남기고 코드만 저장
-- 테스트 5개 파일 44건
+- 테스트 5개 파일 45건
 
 ## 남은 일
 - CI의 SpotBugs·animal-sniffer 결과 확인(작업 환경은 Maven 저장소 접근 불가, javac·JUnit·Xvfb 실행만 확인)
@@ -37,3 +37,4 @@
 - 화면을 끌거나 Ctrl+휠로 확대·축소만 해도 "캔버스 편집 있음" 경고와 `*` → UMLet이 모든 요소를 같은 만큼 옮김(확대 후 되돌려도 -40,-40 남음) → 위치 비교를 "모두 같은 만큼 이동이면 편집 아님"으로 바꿈
 - 내보내기 창에서 JPG를 골라도 이름이 diagram.png로 남아 PNG로 저장됨 → 형식 바뀜 이벤트에서 이름 확장자 교체
 - 저장 → 다시 열기에서 옮기지 않은 상자가 다시 자동 배치되어 자리가 바뀜(시퀀스는 참여자 하나만 옮겨도 나머지·메시지·묶음이 밀림) → 저장할 때 모든 상자 위치를 주석으로 적음
+- 위 수정 뒤 처음 Ctrl+S 하면 캔버스에서 칠한 색이 사라짐: 위치를 적으며 코드가 바뀌어 그림을 처음부터 다시 그림 → 위치만 적고 다시 그리지 않음. 저장 뒤 방향키로 옮긴 상자가 다음 코드 수정 때 저장 자리로 돌아가지 않게 적은 위치를 applier에 기억(테스트 `theFirstSaveKeepsCanvasOnlyEditsAndLaterMoves`). 상자를 마우스로 옮길 때(B의 @layout 쓰기) 꾸밈이 사라지는 것은 sync 쪽 동작이라 남음

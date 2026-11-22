@@ -272,6 +272,20 @@ final class DiagramApplier {
 	}
 
 	/**
+	 * Purpose:  저장할 때 화면 위치를 코드의 @layout 줄로 적고도 다시 그리지 않으므로, 적은 위치를 여기서 기억한다.
+	 *           기억하지 않으면 다음 apply가 이 줄을 "사람이 코드에서 고친 위치"로 보고, 그 사이 방향키로 옮긴 상자를 되돌린다.
+	 * Requires: EDT && positions는 boxPositions()의 결과(확대 100%, 원점 보정한 절대 좌표)이고 그대로 코드에 적었음
+	 * Ensures:  이후 apply에서 positions의 이름은 "직전에 코드에 있던 위치"로 다뤄진다(fixedPositions 규칙)
+	 * Effects:  previousComments에 positions를 더한다. 캔버스는 바꾸지 않는다.
+	 * Contract: docs/contracts/layout-comment.md
+	 */
+	void rememberPinned(Map<String, Point> positions) {
+		Map<String, Point> merged = new LinkedHashMap<String, Point>(previousComments);
+		merged.putAll(positions);
+		previousComments = merged;
+	}
+
+	/**
 	 * Requires: EDT
 	 * Ensures:  result == 화면에 있는 클래스·참여자 상자 이름 → 위치(확대 100%, 원점 보정한 절대 좌표, CanvasMoves.toLayoutPoint와 같음)
 	 * Effects:  캔버스 요소를 읽기만 한다.

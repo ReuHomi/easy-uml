@@ -298,6 +298,7 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 	 *           getText(tab) == CanvasMoves.writeAll(이전 글, 모든 상자의 화면 위치). 이미 같으면 글을 바꾸지 않는다.
 	 *           그림이 없거나, 코드에 오류가 있거나, 해석이 아직 끝나지 않았으면 아무것도 바꾸지 않는다.
 	 * Effects:  코드 글을 바꾸고(선택된 탭이면 코드창, 커서 위치 유지) 상태 듣는 쪽을 부른다.
+	 *           캔버스는 다시 그리지 않는다(캔버스에서만 바꾼 꾸밈이 남는다).
 	 * Contract: docs/contracts/layout-comment.md
 	 */
 	public void pinBoxPositions(Component tab) {
@@ -321,17 +322,22 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		if (after.equals(before)) {
 			return;
 		}
+		// 화면 위치를 그대로 적을 뿐이므로 다시 그리지 않는다. 다시 그리면 캔버스에서만 바꾼 색·크기·선 꺾임이 지워진다.
+		state.applier.rememberPinned(positions);
 		if (tab == activeTab) {
 			int caret = codeArea.getCaretPosition();
-			codeArea.setText(after); // onTextChanged가 글을 저장하고 다시 해석한다(위치가 모두 고정이라 그림은 같다)
+			loadingTab = true; // onTextChanged(다시 해석·다시 그림)를 건너뛴다
+			try {
+				codeArea.setText(after);
+			} finally {
+				loadingTab = false;
+			}
 			codeArea.setCaretPosition(caretAfterEdit(before, after, caret));
 		}
-		else {
-			state.text = after;
-			state.lastParsedText = null; // 이 탭을 고르면 다시 해석한다
-			state.requestVersion++;
-			tabStateListener.accept(tab);
-		}
+		state.text = after;
+		state.lastParsedText = after;
+		state.requestVersion++; // 아직 오지 않은 이전 해석 결과는 버린다
+		tabStateListener.accept(tab);
 	}
 
 	/**
