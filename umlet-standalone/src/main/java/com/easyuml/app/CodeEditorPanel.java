@@ -25,6 +25,8 @@ import javax.swing.event.DocumentListener;
 
 import com.baselet.control.basics.geom.Point;
 import com.baselet.diagram.DrawPanel;
+import com.baselet.util.logging.Logger;
+import com.baselet.util.logging.LoggerFactory;
 import com.easyuml.parser.ErrorText;
 import com.easyuml.parser.MermaidParser;
 import com.easyuml.parser.ParseService;
@@ -33,6 +35,7 @@ import com.easyuml.parser.model.ParseResult;
 import com.easyuml.sync.CanvasMoves;
 
 public final class CodeEditorPanel extends JPanel implements AutoCloseable {
+	private static final Logger log = LoggerFactory.getLogger(CodeEditorPanel.class);
 
 	private final JTextArea codeArea = new JTextArea();
 	private final JLabel status = new JLabel(" ");
@@ -312,6 +315,7 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		try {
 			after = CanvasMoves.writeAll(before, positions);
 		} catch (RuntimeException e) {
+			log.warn("상자 위치를 코드에 적지 못해 코드만 저장합니다", e);
 			return;
 		}
 		if (after.equals(before)) {

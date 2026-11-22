@@ -62,8 +62,15 @@ public final class SwingDialogs implements MermaidFileController.Dialogs {
 		}
 		suggest(chooser, suggested);
 		// 파일 유형을 바꾸면 이름의 확장자도 따라 바꾼다(diagram.png → diagram.jpg)
-		chooser.addPropertyChangeListener(JFileChooser.FILE_FILTER_CHANGED_PROPERTY,
-				e -> followFormat(chooser, e.getNewValue() == jpgFilter ? ImageExport.JPG : ImageExport.PNG));
+		// "모든 파일"처럼 PNG·JPG가 아닌 필터를 고르면 이름을 그대로 둔다
+		chooser.addPropertyChangeListener(JFileChooser.FILE_FILTER_CHANGED_PROPERTY, e -> {
+			if (e.getNewValue() == jpgFilter) {
+				followFormat(chooser, ImageExport.JPG);
+			}
+			else if (e.getNewValue() == pngFilter) {
+				followFormat(chooser, ImageExport.PNG);
+			}
+		});
 		if (chooser.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) {
 			return null;
 		}
