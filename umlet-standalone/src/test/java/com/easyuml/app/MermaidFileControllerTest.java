@@ -419,7 +419,7 @@ public class MermaidFileControllerTest {
 			editor.getCodeArea().setText(CODE);
 			dialogs.saveChoices.add(MermaidFileController.SaveChoice.SAVE);
 			assertFalse(controller.confirmClose(first));
-			assertEquals("ask:제목 없음", dialogs.asked.get(0));
+			assertEquals("새 다이어그램은 파일 이름 없이 묻는다", "ask:null", dialogs.asked.get(0));
 			assertEquals("save", dialogs.asked.get(1));
 			assertTrue(editor.isModified(first));
 			return null;

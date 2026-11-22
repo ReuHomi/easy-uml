@@ -163,6 +163,27 @@ public class ApplierHistoryAndEmptyCodeTest {
 		});
 	}
 
+	/** PR #43 리뷰 3번: 빈 곳을 끌어 화면을 옮기거나 Ctrl+휠로 확대하면 UMLet이 모든 요소를 같은 만큼 옮긴다. */
+	@Test
+	public void movingTheWholeDiagramTogetherIsNotAnEdit() throws Exception {
+		final ParseResult result = example("02-class-relations");
+		onEdt(() -> {
+			DiagramHandler handler = DiagramHandler.forExport(null);
+			DrawPanel panel = handler.getDrawPanel();
+			DiagramApplier applier = new DiagramApplier(handler);
+			applier.apply(result);
+			for (GridElement element : panel.getGridElements()) {
+				element.setLocation(element.getRectangle().x - 40, element.getRectangle().y - 40);
+			}
+			assertFalse("전체가 같이 움직인 것은 화면 이동이다", applier.hasCanvasOnlyEdits());
+
+			GridElement one = panel.getGridElements().get(0);
+			one.setLocation(one.getRectangle().x + 10, one.getRectangle().y);
+			assertTrue("그중 하나만 더 움직이면 배치가 바뀐 것이다", applier.hasCanvasOnlyEdits());
+			return null;
+		});
+	}
+
 	@Test
 	public void deletedGeneratedElementsAreNoticed() throws Exception {
 		final ParseResult result = example("01-class-basic");

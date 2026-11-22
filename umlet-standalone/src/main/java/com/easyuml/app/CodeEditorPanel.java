@@ -288,6 +288,49 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 	}
 
 	/**
+	 * Purpose:  저장 직전에 화면의 모든 클래스·참여자 상자 위치를 코드의 %% @layout 줄로 적는다.
+	 *           옮기지 않은 상자는 위치가 코드에 없어 다시 열 때 처음부터 자동 배치되므로, 저장한 그림과 달라질 수 있다.
+	 * Requires: EDT && connectTabs 이후 && tab은 연결된 탭 묶음의 탭
+	 * Ensures:  캔버스가 지금 코드로 그려진 상태(마지막 해석 성공 글 == 지금 글)이면
+	 *           getText(tab) == CanvasMoves.writeAll(이전 글, 모든 상자의 화면 위치). 이미 같으면 글을 바꾸지 않는다.
+	 *           그림이 없거나, 코드에 오류가 있거나, 해석이 아직 끝나지 않았으면 아무것도 바꾸지 않는다.
+	 * Effects:  코드 글을 바꾸고(선택된 탭이면 코드창, 커서 위치 유지) 상태 듣는 쪽을 부른다.
+	 * Contract: docs/contracts/layout-comment.md
+	 */
+	public void pinBoxPositions(Component tab) {
+		requireConnectedTab(tab);
+		TabState state = states.get(tab);
+		if (closed || state == null || state.applier == null || !state.text.equals(state.lastParsedText)) {
+			return;
+		}
+		Map<String, Point> positions = state.applier.boxPositions();
+		if (positions.isEmpty()) {
+			return;
+		}
+		String before = state.text;
+		String after;
+		try {
+			after = CanvasMoves.writeAll(before, positions);
+		} catch (RuntimeException e) {
+			return;
+		}
+		if (after.equals(before)) {
+			return;
+		}
+		if (tab == activeTab) {
+			int caret = codeArea.getCaretPosition();
+			codeArea.setText(after); // onTextChanged가 글을 저장하고 다시 해석한다(위치가 모두 고정이라 그림은 같다)
+			codeArea.setCaretPosition(caretAfterEdit(before, after, caret));
+		}
+		else {
+			state.text = after;
+			state.lastParsedText = null; // 이 탭을 고르면 다시 해석한다
+			state.requestVersion++;
+			tabStateListener.accept(tab);
+		}
+	}
+
+	/**
 	 * Requires: 0 <= caret <= before.length() (문자 위치, 0부터)
 	 * Ensures: caret이 처음 달라진 위치보다 앞이면 result == caret,
 	 *          아니면 result == caret + (after.length() - before.length())를 [0, after.length()]로 자른 값

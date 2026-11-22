@@ -63,12 +63,14 @@ public class StandaloneGUI extends BaseGUI {
 
 	@Override
 	public void setDiagramChanged(DiagramHandler diagram, boolean changed) {
+		MermaidFileController mermaidFiles = guiBuilder.getMermaidFiles();
+		// easy-uml: 코드를 다룬 탭은 확대·화면 이동만으로 `*`가 붙지 않게, 코드·캔버스 편집 기준으로 표시한다
+		boolean shown = mermaidFiles == null ? changed : mermaidFiles.needsSaving(diagram.getDrawPanel().getScrollPane(), changed);
 		String change_string = "";
-		if (changed) {
+		if (shown) {
 			change_string = " *";
 		}
 
-		MermaidFileController mermaidFiles = guiBuilder.getMermaidFiles();
 		String name = mermaidFiles == null ? diagram.getName() : mermaidFiles.displayName(diagram.getDrawPanel().getScrollPane(), diagram.getName());
 		updateDiagramName(diagram, name + change_string);
 	}

@@ -7,6 +7,7 @@ import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
 import javax.swing.filechooser.FileFilter;
 import javax.swing.filechooser.FileNameExtensionFilter;
+import javax.swing.plaf.basic.BasicFileChooserUI;
 
 import com.baselet.control.config.Config;
 import com.baselet.diagram.Notifier;
@@ -60,6 +61,9 @@ public final class SwingDialogs implements MermaidFileController.Dialogs {
 			chooser.setFileFilter(jpgFilter);
 		}
 		suggest(chooser, suggested);
+		// 파일 유형을 바꾸면 이름의 확장자도 따라 바꾼다(diagram.png → diagram.jpg)
+		chooser.addPropertyChangeListener(JFileChooser.FILE_FILTER_CHANGED_PROPERTY,
+				e -> followFormat(chooser, e.getNewValue() == jpgFilter ? ImageExport.JPG : ImageExport.PNG));
 		if (chooser.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) {
 			return null;
 		}
@@ -71,12 +75,13 @@ public final class SwingDialogs implements MermaidFileController.Dialogs {
 	@Override
 	public boolean confirmDiscardCanvasEdits(String name) {
 		Object[] options = { "저장하지 않고 닫기", "취소" };
+		String where = name == null ? "이 새 다이어그램" : name;
 		int answer = JOptionPane.showOptionDialog(parent,
-				name + " 탭에 캔버스에서 직접 바꾼 내용이 있습니다.\n\n"
-						+ "상자의 색·크기, 직접 추가하거나 지운 요소, 선 모양처럼\n"
-						+ "캔버스에서 바꾼 내용은 .mmd 파일에 저장되지 않습니다.\n"
-						+ "이대로 닫으면 이 내용은 사라집니다.\n\n"
-						+ "보관하려면 [취소]를 누른 뒤 File > Save로 .uxf 파일을 저장하세요.",
+				where + "에 캔버스에서 직접 바꾼 내용이 있습니다.\n"
+						+ "(상자의 색·크기, 직접 추가하거나 지운 요소, 선 모양 등)\n\n"
+						+ ".mmd 파일에는 Mermaid 코드만 저장되므로 이 내용은 닫으면 사라집니다.\n\n"
+						+ "지금 보이는 그림이 필요하면 [취소]를 누른 뒤\n"
+						+ "File > PNG·JPG로 내보내기(Ctrl+E)로 그림 파일을 저장하세요.",
 				TITLE, JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[1]);
 		return answer == 0;
 	}
@@ -90,7 +95,7 @@ public final class SwingDialogs implements MermaidFileController.Dialogs {
 	@Override
 	public MermaidFileController.SaveChoice askSaveChanges(String name) {
 		Object[] options = { "저장", "저장 안 함", "취소" };
-		int answer = JOptionPane.showOptionDialog(parent, "변경 내용을 " + name + "에 저장하시겠습니까?", TITLE,
+		int answer = JOptionPane.showOptionDialog(parent, name == null ? "아직 파일로 저장하지 않은 새 다이어그램입니다.\n변경 내용을 저장하시겠습니까?" : "변경 내용을 " + name + "에 저장하시겠습니까?", TITLE,
 				JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[0]);
 		if (answer == 0) {
 			return MermaidFileController.SaveChoice.SAVE;
@@ -109,6 +114,20 @@ public final class SwingDialogs implements MermaidFileController.Dialogs {
 	@Override
 	public void showInfo(String message) {
 		Notifier.getInstance().showInfo(message);
+	}
+
+	private static void followFormat(JFileChooser chooser, String format) {
+		if (chooser.getUI() instanceof BasicFileChooserUI) {
+			BasicFileChooserUI ui = (BasicFileChooserUI) chooser.getUI();
+			String name = ui.getFileName();
+			if (name != null) {
+				ui.setFileName(ImageExport.nameForFormat(name, format));
+			}
+		}
+		else if (chooser.getSelectedFile() != null) {
+			File file = chooser.getSelectedFile();
+			chooser.setSelectedFile(new File(file.getParentFile(), ImageExport.nameForFormat(file.getName(), format)));
+		}
 	}
 
 	private JFileChooser chooser(FileNameExtensionFilter filter) {

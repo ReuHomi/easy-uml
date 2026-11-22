@@ -69,6 +69,11 @@ public class ImageExportTest {
 		assertEquals(new File("dir/a.png"), ImageExport.withImageExtension(new File("dir/a"), ImageExport.PNG));
 		assertEquals(new File("dir/a.gif.jpg"), ImageExport.withImageExtension(new File("dir/a.gif"), ImageExport.JPG));
 		assertEquals(new File("dir/a.jpeg"), ImageExport.withImageExtension(new File("dir/a.jpeg"), ImageExport.PNG));
+		assertEquals("diagram.jpg", ImageExport.nameForFormat("diagram.png", ImageExport.JPG));
+		assertEquals("diagram.png", ImageExport.nameForFormat("diagram.JPEG", ImageExport.PNG));
+		assertEquals("동물.jpg", ImageExport.nameForFormat("동물.jpg", ImageExport.JPG));
+		assertEquals("diagram", ImageExport.nameForFormat("diagram", ImageExport.JPG));
+		assertEquals("notes.txt", ImageExport.nameForFormat("notes.txt", ImageExport.JPG));
 	}
 
 	@Test

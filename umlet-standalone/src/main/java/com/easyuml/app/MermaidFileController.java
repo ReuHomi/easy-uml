@@ -34,9 +34,10 @@ public final class MermaidFileController {
 
 		boolean confirmOverwrite(File file);
 
+		/** name: the .mmd file name, or null for a diagram that was never saved. */
 		SaveChoice askSaveChanges(String name);
 
-		/** Ensures: result == the person agreed to close and lose canvas edits that the .mmd file cannot hold. */
+		/** name: as in askSaveChanges. Ensures: result == the person agreed to close and lose canvas edits that the .mmd file cannot hold. */
 		boolean confirmDiscardCanvasEdits(String name);
 
 		void showError(String message);
@@ -171,6 +172,7 @@ public final class MermaidFileController {
 	}
 
 	private boolean write(Component tab, File file) {
+		editor.pinBoxPositions(tab); // 다시 열 때 옮기지 않은 상자도 같은 자리에 나오게 한다
 		String text = editor.getText(tab);
 		try {
 			MermaidFiles.write(file.toPath(), text);
@@ -232,7 +234,7 @@ public final class MermaidFileController {
 		requireEdt();
 		if (editor.isModified(tab)) {
 			tabs.select(tab);
-			SaveChoice choice = dialogs.askSaveChanges(displayName(tab, "제목 없음"));
+			SaveChoice choice = dialogs.askSaveChanges(displayName(tab, null));
 			if (choice == SaveChoice.SAVE) {
 				if (!save(tab)) {
 					return false;
@@ -244,7 +246,7 @@ public final class MermaidFileController {
 		}
 		if (editor.hasMermaid(tab) && editor.hasCanvasOnlyEdits(tab)) {
 			tabs.select(tab);
-			if (!dialogs.confirmDiscardCanvasEdits(displayName(tab, "제목 없음"))) {
+			if (!dialogs.confirmDiscardCanvasEdits(displayName(tab, null))) {
 				return false;
 			}
 		}
@@ -287,8 +289,22 @@ public final class MermaidFileController {
 
 	private void refresh(Component tab) {
 		if (editor.hasMermaid(tab) && tabs.all().contains(tab)) {
-			tabs.showModified(tab, editor.isModified(tab) || editor.hasCanvasOnlyEdits(tab));
+			tabs.showModified(tab, needsSaving(tab));
 		}
+	}
+
+	/**
+	 * Purpose:  탭 제목의 `*`를 정한다. UMLet은 확대·화면 이동만 해도 "변경됨"으로 표시하므로, 코드를 다룬 탭은 이 값을 쓴다.
+	 * Ensures:  코드를 다룬 탭이면 result == (코드가 저장본과 다름 || .mmd에 담기지 않는 캔버스 편집이 있음),
+	 *           코드를 다룬 적 없는 탭이면 result == umletChanged(UMLet 원래 표시)
+	 * Effects:  캔버스를 읽기만 한다.
+	 */
+	public boolean needsSaving(Component tab, boolean umletChanged) {
+		return editor.hasMermaid(tab) ? needsSaving(tab) : umletChanged;
+	}
+
+	private boolean needsSaving(Component tab) {
+		return editor.isModified(tab) || editor.hasCanvasOnlyEdits(tab);
 	}
 
 	private Component tabWithFile(File file) {

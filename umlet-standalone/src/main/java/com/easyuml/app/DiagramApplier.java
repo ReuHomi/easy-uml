@@ -188,8 +188,9 @@ final class DiagramApplier {
 	 * Ensures:  result == (캔버스에 이 applier가 만들지 않은 요소가 있음)
 	 *           || (만든 요소 중 캔버스에서 지워진 것이 있음)
 	 *           || (만든 요소 중 패널 글·추가 속성(선 꺾임)·크기가 그릴 때와 다름)
-	 *           || (클래스·참여자 상자 위치가 마지막으로 코드에 알린 위치와 다름, 예: 방향키 이동)
-	 *           || (그 밖의 만든 요소(선·메시지 등)의 위치가 그릴 때와 다름)
+	 *           || (요소끼리의 상대 위치가 달라짐: 클래스·참여자 상자는 마지막으로 코드에 알린 위치, 선·메시지 등은 그릴 때 위치와 비교해
+	 *               모든 요소가 같은 (dx, dy)만큼 움직인 것이 아님. 예: 방향키로 상자 하나 이동)
+	 *           모든 요소가 함께 같은 만큼 움직인 것(빈 곳을 끌어 화면 이동, Ctrl+휠 확대 뒤 UMLet이 전체를 옮김)은 그림이 같으므로 세지 않는다.
 	 *           크기·위치는 확대 100%, 캔버스 원점 보정한 절대 좌표로 비교한다.
 	 * Effects:  캔버스 요소를 읽기만 한다.
 	 */
@@ -206,11 +207,20 @@ final class DiagramApplier {
 				return true;
 			}
 		}
-		if (!shownBoxPositions().equals(shownPositions)) {
-			return true;
-		}
+		Point shift = null; // 모든 요소에 공통인 이동량. 하나라도 다르면 배치가 바뀐 것이다
+		Map<String, Point> boxes = shownBoxPositions();
 		for (Map.Entry<String, GridElement> entry : generated.entrySet()) {
-			if (CanvasMoves.layoutName(entry.getKey()) == null && !position(entry.getValue()).equals(drawnPositions.get(entry.getValue()))) {
+			String box = CanvasMoves.layoutName(entry.getKey());
+			Point before = box != null ? shownPositions.get(box) : drawnPositions.get(entry.getValue());
+			Point after = box != null ? boxes.get(box) : position(entry.getValue());
+			if (before == null || after == null) {
+				return true;
+			}
+			Point moved = new Point(after.x - before.x, after.y - before.y);
+			if (shift == null) {
+				shift = moved;
+			}
+			else if (!shift.equals(moved)) {
 				return true;
 			}
 		}
@@ -267,6 +277,15 @@ final class DiagramApplier {
 	 * Effects: reads live element positions and the panel origin.
 	 * Contract: docs/contracts/layout-comment.md
 	 */
+	/**
+	 * Requires: EDT
+	 * Ensures:  result == 화면에 있는 클래스·참여자 상자 이름 → 위치(확대 100%, 원점 보정한 절대 좌표, CanvasMoves.toLayoutPoint와 같음)
+	 * Effects:  캔버스 요소를 읽기만 한다.
+	 */
+	Map<String, Point> boxPositions() {
+		return shownBoxPositions();
+	}
+
 	private Map<String, Point> shownBoxPositions() {
 		Map<String, Point> result = new LinkedHashMap<String, Point>();
 		DrawPanel panel = handler.getDrawPanel();

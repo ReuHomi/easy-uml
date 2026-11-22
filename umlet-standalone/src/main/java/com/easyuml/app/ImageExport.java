@@ -42,6 +42,22 @@ public final class ImageExport {
 	}
 
 	/**
+	 * Purpose:  내보내기 창에서 파일 유형을 바꾸면 이름의 확장자를 따라 바꾼다.
+	 * Requires: name != null && (format == PNG || format == JPG)
+	 * Ensures:  name이 ".png", ".jpg", ".jpeg"로 끝나면(대소문자 무시) 그 확장자를 "." + format으로 바꾼 이름, 아니면 name 그대로
+	 * Effects:  없음
+	 */
+	public static String nameForFormat(String name, String format) {
+		String lower = name.toLowerCase(Locale.ROOT);
+		for (String ext : new String[] { ".png", ".jpg", ".jpeg" }) {
+			if (lower.endsWith(ext)) {
+				return name.substring(0, name.length() - ext.length()) + "." + format;
+			}
+		}
+		return name;
+	}
+
+	/**
 	 * Requires: file != null && (defaultFormat == PNG || defaultFormat == JPG)
 	 * Ensures:  formatOf(file) != null이면 result == file, 아니면 result == 같은 폴더의 (이름 + "." + defaultFormat)
 	 *           따라서 formatOf(result) != null
