@@ -35,6 +35,9 @@ import com.baselet.gui.filedrop.FileDropListener;
 import com.baselet.gui.listener.GUIListener;
 import com.baselet.gui.listener.UmletWindowFocusListener;
 import com.easyuml.app.CodeEditorPanel;
+import com.easyuml.app.MermaidFileController;
+import com.easyuml.app.SwingDialogs;
+import com.easyuml.app.UmletTabs;
 
 public class StandaloneGUIBuilder extends BaseGUIBuilder {
 
@@ -45,9 +48,15 @@ public class StandaloneGUIBuilder extends BaseGUIBuilder {
 	private JTabbedPane diagramtabs;
 	private JToggleButton mailButton;
 	private CodeEditorPanel codeEditorPanel;
+	private MermaidFileController mermaidFiles;
 
 	public CodeEditorPanel getCodeEditorPanel() {
 		return codeEditorPanel;
+	}
+
+	/** Ensures: the .mmd save/open/export controller, or null before initSwingGui. */
+	public MermaidFileController getMermaidFiles() {
+		return mermaidFiles;
 	}
 
 	public JTabbedPane getDiagramtabs() {
@@ -85,14 +94,16 @@ public class StandaloneGUIBuilder extends BaseGUIBuilder {
 			mainFrame.setVisible(true);
 		}
 
-		mainFrame.setJMenuBar(menuBuilder.createMenu(createSearchPanel(), createZoomPanel(), createMailButton()));
-
 		JPanel diagramTabPanel = createDiagramTabPanel();
+		codeEditorPanel = new CodeEditorPanel();
+		// easy-uml: .mmd 저장·열기·PNG/JPG 내보내기. 메뉴가 이 컨트롤러를 쓰므로 메뉴보다 먼저 만든다.
+		mermaidFiles = new MermaidFileController(codeEditorPanel, new UmletTabs(diagramtabs), new SwingDialogs(mainFrame));
+		mainFrame.setJMenuBar(menuBuilder.createMenu(createSearchPanel(), createZoomPanel(), createMailButton(), mermaidFiles));
+
 		final int codePaneWidth = 300;
 		int mainDividerLoc = Math.min(mainFrame.getSize().width - codePaneWidth - 220, Config.getInstance().getMain_split_position());
 		mainDividerLoc = Math.max(Constants.MIN_MAIN_SPLITPANEL_SIZE, mainDividerLoc);
 		JSplitPane baseSplitPane = initBase(diagramTabPanel, mainDividerLoc);
-		codeEditorPanel = new CodeEditorPanel();
 		SwingUtilities.invokeLater(() -> codeEditorPanel.connectTabs(diagramtabs));
 		mainFrame.add(CodeEditorPanel.besideCanvas(codeEditorPanel, baseSplitPane, codePaneWidth));
 

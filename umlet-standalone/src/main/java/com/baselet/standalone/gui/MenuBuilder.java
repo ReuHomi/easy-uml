@@ -1,5 +1,6 @@
 package com.baselet.standalone.gui;
 
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.util.Collection;
 
@@ -8,14 +9,17 @@ import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
+import javax.swing.KeyStroke;
 
 import com.baselet.control.constants.MenuConstants;
+import com.baselet.control.constants.SystemInfo;
 import com.baselet.diagram.CustomPreviewHandler;
 import com.baselet.diagram.DiagramHandler;
 import com.baselet.diagram.PaletteHandler;
 import com.baselet.element.facet.common.GroupFacet;
 import com.baselet.element.interfaces.GridElement;
 import com.baselet.gui.menu.MenuFactorySwing;
+import com.easyuml.app.MermaidFileController;
 
 public class MenuBuilder {
 
@@ -35,7 +39,7 @@ public class MenuBuilder {
 	private JMenuItem customEdit;
 	private JToggleButton mailButton;
 
-	public JMenuBar createMenu(JPanel searchPanel, JPanel zoomPanel, JToggleButton mailButton) {
+	public JMenuBar createMenu(JPanel searchPanel, JPanel zoomPanel, JToggleButton mailButton, MermaidFileController mermaidFiles) {
 		/*********** CREATE MENU *****************/
 		JMenuBar menu = new JMenuBar();
 		menuFactory = MenuFactorySwing.getInstance();
@@ -43,16 +47,23 @@ public class MenuBuilder {
 		JMenu fileMenu = new JMenu(MenuConstants.FILE);
 		fileMenu.setMnemonic(KeyEvent.VK_F);
 		fileMenu.add(menuFactory.createNew());
-		fileMenu.add(menuFactory.createOpen());
+		// easy-uml: Mermaid 코드(.mmd)가 저장 형식이라 일반 프로그램처럼 '열기·저장'으로 부르고 Ctrl+O, S, Shift+S, E를 준다.
+		// 아래 UMLet 항목(Open·Save·Export, .uxf)은 영어 이름 그대로 단축키 없이 남긴다.
+		fileMenu.add(mermaidItem("열기...", "Mermaid 코드 파일(.mmd)을 엽니다", KeyEvent.VK_O, false, mermaidFiles::open));
+		fileMenu.add(mermaidItem("저장", "Mermaid 코드를 .mmd 파일로 저장합니다", KeyEvent.VK_S, false, mermaidFiles::save));
+		fileMenu.add(mermaidItem("다른 이름으로 저장...", "Mermaid 코드를 새 .mmd 파일로 저장합니다", KeyEvent.VK_S, true, mermaidFiles::saveAs));
+		fileMenu.add(mermaidItem("PNG·JPG로 내보내기...", "캔버스 그림 전체를 PNG나 JPG 파일로 저장합니다", KeyEvent.VK_E, false, mermaidFiles::exportImage));
+		fileMenu.addSeparator();
+		fileMenu.add(withoutShortcut(menuFactory.createOpen()));
 		fileMenu.add(menuFactory.createClose());
 		fileMenu.add(menuFactory.createRecentFiles());
 		fileMenu.addSeparator();
 		fileMenu.add(menuFactory.createGenerate());
 		fileMenu.add(menuFactory.createGenerateOptions());
 		fileMenu.addSeparator();
-		fileMenu.add(menuFactory.createSave());
+		fileMenu.add(withoutShortcut(menuFactory.createSave()));
 		fileMenu.add(menuFactory.createSaveAs());
-		fileMenu.add(menuFactory.createExport());
+		fileMenu.add(withoutShortcut(menuFactory.createExport()));
 		fileMenu.add(menuFactory.createExportAs());
 		fileMenu.add(menuFactory.createMailTo());
 		fileMenu.addSeparator();
@@ -115,6 +126,22 @@ public class MenuBuilder {
 		menu.add(mailButton);
 
 		return menu;
+	}
+
+	/** Ensures: a menu item that runs action on the EDT, with Ctrl(+Shift)+key (Cmd on macOS) as shortcut and a tooltip. */
+	private static JMenuItem mermaidItem(String text, String tooltip, int key, boolean shift, Runnable action) {
+		JMenuItem item = new JMenuItem(text);
+		item.setToolTipText(tooltip);
+		int mask = SystemInfo.META_KEY.getMaskDown() | (shift ? InputEvent.SHIFT_DOWN_MASK : 0);
+		item.setAccelerator(KeyStroke.getKeyStroke(key, mask));
+		item.addActionListener(e -> action.run());
+		return item;
+	}
+
+	/** Purpose: UMLet .uxf 항목의 단축키를 Mermaid 항목에 넘긴다. 메뉴로는 계속 쓸 수 있다. */
+	private static JMenuItem withoutShortcut(JMenuItem item) {
+		item.setAccelerator(null);
+		return item;
 	}
 
 	public void elementsSelected(Collection<GridElement> selectedElements) {

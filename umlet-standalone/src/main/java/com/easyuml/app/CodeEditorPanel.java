@@ -4,10 +4,12 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.io.File;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import javax.swing.JLabel;
@@ -23,6 +25,8 @@ import javax.swing.event.DocumentListener;
 
 import com.baselet.control.basics.geom.Point;
 import com.baselet.diagram.DrawPanel;
+import com.baselet.util.logging.Logger;
+import com.baselet.util.logging.LoggerFactory;
 import com.easyuml.parser.ErrorText;
 import com.easyuml.parser.MermaidParser;
 import com.easyuml.parser.ParseService;
@@ -31,6 +35,7 @@ import com.easyuml.parser.model.ParseResult;
 import com.easyuml.sync.CanvasMoves;
 
 public final class CodeEditorPanel extends JPanel implements AutoCloseable {
+	private static final Logger log = LoggerFactory.getLogger(CodeEditorPanel.class);
 
 	private final JTextArea codeArea = new JTextArea();
 	private final JLabel status = new JLabel(" ");
@@ -44,6 +49,7 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 	private String parseServiceError;
 	private boolean loadingTab;
 	private boolean closed;
+	private Consumer<Component> tabStateListener = tab -> {};
 
 	private static final class TabState {
 		String text = "";
@@ -51,6 +57,10 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		String lastParsedText;
 		long requestVersion;
 		DiagramApplier applier;
+		/** The .mmd file this tab was opened from or saved to; null for a new, never saved tab. */
+		File file;
+		/** Text as last opened or saved; the tab is modified while text differs from it. */
+		String savedText = "";
 	}
 
 	public CodeEditorPanel() {
@@ -175,19 +185,42 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		if (loadingTab || closed || activeTab == null) {
 			return;
 		}
-		TabState state = stateFor(activeTab);
+		Component tab = activeTab;
+		TabState state = stateFor(tab);
 		state.text = codeArea.getText();
 		state.requestVersion++;
 		if (parseService == null) {
 			state.status = parseServiceError == null ? "파서를 사용할 수 없다" : parseServiceError;
 			status.setText(state.status);
+		}
+		else {
+			state.status = " ";
+			status.setText(state.status);
+			if (!state.text.trim().isEmpty()) {
+				submitParse(tab, state);
+			}
+			else if (state.applier != null) {
+				// 전체 선택 후 붙여 넣기는 "지우기 → 쓰기" 두 번의 변경으로 온다. 같은 EDT 작업이 끝난 뒤에도 비어 있을 때만 비운다.
+				long version = state.requestVersion;
+				SwingUtilities.invokeLater(() -> clearIfStillEmpty(tab, state, version));
+			}
+		}
+		tabStateListener.accept(tab);
+	}
+
+	/**
+	 * Purpose: 코드창을 비우면 캔버스의 생성 요소도 비운다(PR #33 리뷰 7번). 손으로 넣은 요소는 남는다.
+	 * Requires: EDT
+	 * Ensures: 그 사이 탭의 글이 바뀌지 않았고(requestVersion == version) 여전히 공백뿐이면 state.applier.clear()를 부른다.
+	 * Effects: 캔버스를 바꾸고 상태 듣는 쪽을 부른다.
+	 */
+	private void clearIfStillEmpty(Component tab, TabState state, long version) {
+		if (closed || state.requestVersion != version || !state.text.trim().isEmpty() || state.applier == null) {
 			return;
 		}
-		state.status = " ";
-		status.setText(state.status);
-		if (!state.text.trim().isEmpty()) {
-			submitParse(activeTab, state);
-		}
+		state.applier.clear();
+		state.lastParsedText = state.text;
+		tabStateListener.accept(tab);
 	}
 
 	private void submitParse(Component tab, TabState state) {
@@ -214,6 +247,7 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 				state.applier.apply(result);
 				state.status = " ";
 				state.lastParsedText = text;
+				tabStateListener.accept(tab);
 			} catch (RuntimeException e) {
 				state.status = "캔버스 반영 실패: " + e.getMessage();
 			}
@@ -257,6 +291,56 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 	}
 
 	/**
+	 * Purpose:  저장 직전에 화면의 모든 클래스·참여자 상자 위치를 코드의 %% @layout 줄로 적는다.
+	 *           옮기지 않은 상자는 위치가 코드에 없어 다시 열 때 처음부터 자동 배치되므로, 저장한 그림과 달라질 수 있다.
+	 * Requires: EDT && connectTabs 이후 && tab은 연결된 탭 묶음의 탭
+	 * Ensures:  캔버스가 지금 코드로 그려진 상태(마지막 해석 성공 글 == 지금 글)이면
+	 *           getText(tab) == CanvasMoves.writeAll(이전 글, 모든 상자의 화면 위치). 이미 같으면 글을 바꾸지 않는다.
+	 *           그림이 없거나, 코드에 오류가 있거나, 해석이 아직 끝나지 않았으면 아무것도 바꾸지 않는다.
+	 * Effects:  코드 글을 바꾸고(선택된 탭이면 코드창, 커서 위치 유지) 상태 듣는 쪽을 부른다.
+	 *           캔버스는 다시 그리지 않는다(캔버스에서만 바꾼 꾸밈이 남는다).
+	 * Contract: docs/contracts/layout-comment.md
+	 */
+	public void pinBoxPositions(Component tab) {
+		requireConnectedTab(tab);
+		TabState state = states.get(tab);
+		if (closed || state == null || state.applier == null || !state.text.equals(state.lastParsedText)) {
+			return;
+		}
+		Map<String, Point> positions = state.applier.boxPositions();
+		if (positions.isEmpty()) {
+			return;
+		}
+		String before = state.text;
+		String after;
+		try {
+			after = CanvasMoves.writeAll(before, positions);
+		} catch (RuntimeException e) {
+			log.warn("상자 위치를 코드에 적지 못해 코드만 저장합니다", e);
+			return;
+		}
+		if (after.equals(before)) {
+			return;
+		}
+		// 화면 위치를 그대로 적을 뿐이므로 다시 그리지 않는다. 다시 그리면 캔버스에서만 바꾼 색·크기·선 꺾임이 지워진다.
+		state.applier.rememberPinned(positions);
+		if (tab == activeTab) {
+			int caret = codeArea.getCaretPosition();
+			loadingTab = true; // onTextChanged(다시 해석·다시 그림)를 건너뛴다
+			try {
+				codeArea.setText(after);
+			} finally {
+				loadingTab = false;
+			}
+			codeArea.setCaretPosition(caretAfterEdit(before, after, caret));
+		}
+		state.text = after;
+		state.lastParsedText = after;
+		state.requestVersion++; // 아직 오지 않은 이전 해석 결과는 버린다
+		tabStateListener.accept(tab);
+	}
+
+	/**
 	 * Requires: 0 <= caret <= before.length() (문자 위치, 0부터)
 	 * Ensures: caret이 처음 달라진 위치보다 앞이면 result == caret,
 	 *          아니면 result == caret + (after.length() - before.length())를 [0, after.length()]로 자른 값
@@ -270,6 +354,126 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		}
 		int result = caret < same ? caret : caret + after.length() - before.length();
 		return Math.max(0, Math.min(after.length(), result));
+	}
+
+	/**
+	 * Purpose: lets the file controller keep tab titles and UMLet's "changed" mark in step with the code.
+	 * Requires: EDT && listener != null
+	 * Ensures: listener is called with the tab after its code text, file or saved state changes,
+	 *          and after its canvas is redrawn from the code.
+	 * Effects: replaces the previous listener.
+	 */
+	public void setTabStateListener(Consumer<Component> listener) {
+		if (listener == null) {
+			throw new IllegalArgumentException("listener가 필요하다");
+		}
+		tabStateListener = listener;
+	}
+
+	/**
+	 * Requires: EDT && connectTabs 이후 && tab은 연결된 탭 묶음의 탭 && text != null && text에 '\r'가 없음
+	 * Ensures:  getText(tab) == text && getFile(tab) == file && !isModified(tab)
+	 *           tab이 지금 선택된 탭이면 코드창 글 == text, 커서는 맨 앞이고, text가 공백만이 아니면 해석을 요청한다.
+	 *           선택된 탭이 아니면 그 탭이 선택될 때 해석한다(onTabChanged).
+	 * Effects:  탭 상태를 바꾸고 상태 듣는 쪽을 부른다. 이전 해석 결과는 버린다.
+	 * Contract: docs/contracts/parser-invocation.md
+	 */
+	public void load(Component tab, String text, File file) {
+		requireConnectedTab(tab);
+		if (text == null || text.indexOf('\r') >= 0) {
+			throw new IllegalArgumentException("줄바꿈이 \\n만 있는 글이 필요하다");
+		}
+		TabState state = stateFor(tab);
+		state.text = text;
+		state.savedText = text;
+		state.file = file;
+		state.lastParsedText = null;
+		state.requestVersion++;
+		state.status = parseServiceError == null ? " " : parseServiceError;
+		if (tab == activeTab) {
+			loadingTab = true;
+			try {
+				codeArea.setText(text);
+				codeArea.setCaretPosition(0);
+				status.setText(state.status);
+			} finally {
+				loadingTab = false;
+			}
+			if (parseService != null && !text.trim().isEmpty()) {
+				submitParse(tab, state);
+			}
+		}
+		tabStateListener.accept(tab);
+	}
+
+	/**
+	 * Requires: EDT && connectTabs 이후 && tab은 연결된 탭 묶음의 탭 && file != null && savedText != null
+	 * Ensures:  getFile(tab) == file && isModified(tab) == !getText(tab).equals(savedText)
+	 * Effects:  탭 상태를 바꾸고 상태 듣는 쪽을 부른다.
+	 */
+	public void markSaved(Component tab, File file, String savedText) {
+		requireConnectedTab(tab);
+		if (file == null || savedText == null) {
+			throw new IllegalArgumentException("저장한 파일과 글이 필요하다");
+		}
+		TabState state = stateFor(tab);
+		state.file = file;
+		state.savedText = savedText;
+		tabStateListener.accept(tab);
+	}
+
+	/** Ensures: the .mmd file of tab, or null when the tab was never opened from or saved to a file. */
+	public File getFile(Component tab) {
+		TabState state = states.get(tab);
+		return state == null ? null : state.file;
+	}
+
+	/** Ensures: the code text of tab ("" for a tab this panel has not seen yet). */
+	public String getText(Component tab) {
+		TabState state = states.get(tab);
+		return state == null ? "" : state.text;
+	}
+
+	/** Ensures: result == the code of tab differs from what was last opened or saved (a new tab counts as saved ""). */
+	public boolean isModified(Component tab) {
+		TabState state = states.get(tab);
+		return state != null && !state.text.equals(state.savedText);
+	}
+
+	/** Ensures: result == tab has or had Mermaid code: a file, code text, or a canvas drawn from code. */
+	public boolean hasMermaid(Component tab) {
+		TabState state = states.get(tab);
+		return state != null && (state.file != null || !state.text.isEmpty() || !state.savedText.isEmpty() || state.applier != null);
+	}
+
+	/**
+	 * Purpose: 닫기 전에 .mmd에 저장되지 않는 캔버스 편집(직접 넣은 요소, 색·크기·선 꺾임 변경)이 있는지 본다.
+	 * Requires: EDT
+	 * Ensures: 코드로 그린 적이 있는 탭이면 result == 그 applier의 hasCanvasOnlyEdits().
+	 *          아직 코드로 그리지 않은 탭이면 result == 캔버스(DrawPanel)에 요소가 있음. 캔버스가 없는 탭이면 false.
+	 * Effects: 캔버스를 읽기만 한다.
+	 */
+	public boolean hasCanvasOnlyEdits(Component tab) {
+		TabState state = states.get(tab);
+		if (state != null && state.applier != null) {
+			return state.applier.hasCanvasOnlyEdits();
+		}
+		if (tab instanceof JScrollPane && ((JScrollPane) tab).getViewport().getView() instanceof DrawPanel) {
+			return !((DrawPanel) ((JScrollPane) tab).getViewport().getView()).getGridElements().isEmpty();
+		}
+		return false;
+	}
+
+	/** Ensures: result == tab has no file and no code text, so a file can be opened into it. */
+	public boolean isBlank(Component tab) {
+		TabState state = states.get(tab);
+		return state == null || state.file == null && state.text.isEmpty();
+	}
+
+	private void requireConnectedTab(Component tab) {
+		if (!SwingUtilities.isEventDispatchThread() || diagramTabs == null || tab == null || diagramTabs.indexOfComponent(tab) < 0) {
+			throw new IllegalStateException("연결된 탭에서 EDT로만 부를 수 있다");
+		}
 	}
 
 	/**
