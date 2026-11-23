@@ -12,6 +12,7 @@ import com.baselet.control.basics.geom.Point;
 import com.baselet.control.basics.geom.Rectangle;
 import com.baselet.control.enums.ElementId;
 import com.easyuml.classdiagram.ElementSpec;
+import com.easyuml.classdiagram.ScaledTextMeasurer;
 import com.easyuml.classdiagram.TextMeasurer;
 import com.easyuml.parser.model.Participant;
 import com.easyuml.parser.model.SeqStatement;
@@ -51,7 +52,28 @@ public final class SequenceDiagramConverter {
 	 * Contract: docs/contracts/model-json.md
 	 */
 	public static SequenceLayout convert(SequenceModel model, Map<String, Point> fixed, SequenceLayout previous, TextMeasurer measurer) {
+		return convert(model, fixed, null, null, previous, measurer);
+	}
+
+	/**
+	 * Purpose:  convert에 손으로 정한 머리 상자 크기(`%% @size`)와 글자 크기(`%% @font`)를 더한다.
+	 * Requires: convert(model, fixed, previous, measurer)의 Requires
+	 *           && sizes: 참여자 이름 → {너비, 높이}(확대 100% 기준 px, 1 이상). 없으면 null 또는 빈 맵
+	 *           && fonts: 참여자 이름 → UMLet 글자 크기(1 이상). 없으면 null 또는 빈 맵
+	 * Ensures:  sizes와 fonts가 비면 result == convert(model, fixed, previous, measurer)
+	 *           && fonts[n]이 있으면 머리 상자 n의 패널 글 == PanelText.withParticipantGroup(headerText + "\nfontsize=" + fonts[n], n)
+	 *              이고 필요 크기는 ScaledTextMeasurer.of(measurer, fonts[n])로 잰 headerSize
+	 *           && sizes[n]이 있으면 머리 상자 n의 너비 == max(올림20(sizes[n][0]), 필요 너비),
+	 *              높이 후보 == max(올림10(sizes[n][1]), 필요 높이). 모든 머리 상자 높이 == 후보의 최댓값(SequenceLayouter.place)
+	 *           && 그 밖은 convert(model, fixed, previous, measurer)의 Ensures와 같다
+	 * Effects:  measurer로 글 너비와 줄 높이를 읽는다.
+	 * Contract: docs/contracts/layout-comment.md
+	 */
+	public static SequenceLayout convert(SequenceModel model, Map<String, Point> fixed, Map<String, int[]> sizes, Map<String, Integer> fonts,
+			SequenceLayout previous, TextMeasurer measurer) {
 		Map<String, Point> safeFixed = fixed == null ? Collections.<String, Point> emptyMap() : fixed;
+		Map<String, int[]> manualSizes = sizes == null ? Collections.<String, int[]> emptyMap() : sizes;
+		Map<String, Integer> manualFonts = fonts == null ? Collections.<String, Integer> emptyMap() : fonts;
 		List<Participant> participants = model.getParticipants();
 		List<SeqStatement> statements = model.getStatements();
 
@@ -64,9 +86,14 @@ public final class SequenceDiagramConverter {
 		for (int k = 0; k < n; k++) {
 			Participant p = participants.get(k);
 			List<String> lines = ParticipantTextBuilder.headerLines(p);
-			int[] size = ParticipantTextBuilder.headerSize(lines, measurer);
+			Integer font = manualFonts.get(p.getName());
+			int[] size = ParticipantTextBuilder.headerSize(lines, ScaledTextMeasurer.of(measurer, font));
+			int[] manual = manualSizes.get(p.getName());
+			if (manual != null) {
+				size = new int[] { Math.max(Grid.up(manual[0], 20), size[0]), Math.max(Grid.up10(manual[1]), size[1]) };
+			}
 			names.add(p.getName());
-			headerTexts.add(ParticipantTextBuilder.headerText(p));
+			headerTexts.add(ParticipantTextBuilder.headerText(p) + (font == null ? "" : "\nfontsize=" + font));
 			widths[k] = size[0];
 			heights[k] = size[1];
 

@@ -1,6 +1,8 @@
 package com.baselet.gui.command;
 
+import java.util.List;
 import java.util.Vector;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import com.baselet.diagram.CurrentDiagram;
 import com.baselet.diagram.DiagramHandler;
@@ -10,6 +12,8 @@ public class Controller {
 	private Vector<Command> commands;
 	private final DiagramHandler handler;
 	private int _cursor;
+	/** easy-uml: 명령이 실행·되돌리기·다시 하기된 뒤 부를 함수들(캔버스 편집을 코드에 적기 위함). */
+	private final List<Runnable> commandListeners = new CopyOnWriteArrayList<Runnable>();
 
 	public Controller(DiagramHandler handler) {
 		commands = new Vector<Command>();
@@ -42,6 +46,7 @@ public class Controller {
 		if (newCommand.isChangingDiagram()) {
 			handler.setChanged(true);
 		}
+		notifyCommandListeners();
 
 		CurrentGui.getInstance().getGui().updateGrayedOutMenuItems(handler);
 	}
@@ -54,6 +59,7 @@ public class Controller {
 			if (c.isChangingDiagram()) {
 				handler.setChanged(true);
 			}
+			notifyCommandListeners();
 		}
 		CurrentGui.getInstance().getGui().updateGrayedOutMenuItems(CurrentDiagram.getInstance().getDiagramHandler());
 	}
@@ -66,6 +72,7 @@ public class Controller {
 			if (c.isChangingDiagram()) {
 				handler.setChanged(true);
 			}
+			notifyCommandListeners();
 		}
 		CurrentGui.getInstance().getGui().updateGrayedOutMenuItems(CurrentDiagram.getInstance().getDiagramHandler());
 	}
@@ -87,4 +94,26 @@ public class Controller {
 		_cursor = -1;
 	}
 
+	/**
+	 * easy-uml: 명령을 실행·되돌리기·다시 하기한 뒤 listener를 부른다(같은 스레드, 명령 실행 직후).
+	 * Requires: listener != null
+	 * Effects: listener를 목록에 더한다.
+	 */
+	public void addCommandListener(Runnable listener) {
+		if (listener == null) {
+			throw new IllegalArgumentException("listener가 필요하다");
+		}
+		commandListeners.add(listener);
+	}
+
+	/** easy-uml: addCommandListener로 더한 listener를 뺀다. */
+	public void removeCommandListener(Runnable listener) {
+		commandListeners.remove(listener);
+	}
+
+	private void notifyCommandListeners() {
+		for (Runnable listener : commandListeners) {
+			listener.run();
+		}
+	}
 }

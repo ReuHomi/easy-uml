@@ -8,6 +8,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import javax.swing.SwingUtilities;
@@ -26,10 +27,16 @@ import com.easyuml.classdiagram.ClassLayout;
 import com.easyuml.classdiagram.ElementSpec;
 import com.easyuml.classdiagram.FontTextMeasurer;
 import com.easyuml.classdiagram.TextMeasurer;
+import com.easyuml.parser.model.ClassModel;
 import com.easyuml.parser.model.ParseResult;
+import com.easyuml.parser.model.SequenceModel;
+import com.easyuml.parser.model.StyleRule;
 import com.easyuml.sequence.SequenceDiagramConverter;
 import com.easyuml.sequence.SequenceLayout;
+import com.easyuml.sync.BoxComments;
+import com.easyuml.sync.BoxLook;
 import com.easyuml.sync.CanvasMoves;
+import com.easyuml.sync.CanvasStyles;
 import com.easyuml.sync.LayoutComments;
 
 /** Applies Mermaid conversion output to one UMLet diagram, preserving unrelated elements. */
@@ -48,6 +55,24 @@ final class DiagramApplier {
 	private final Map<GridElement, String> drawnLooks = new IdentityHashMap<GridElement, String>();
 	/** Where each generated element was drawn (100%, absolute); boxes are tracked by shownPositions instead. */
 	private final Map<GridElement, Point> drawnPositions = new IdentityHashMap<GridElement, Point>();
+	/** 클래스·참여자 상자 이름 → 코드에 적힌 꾸밈(크기·색·글자 크기). 그릴 때 화면 값이고, 코드에 적으면 갱신한다. */
+	private Map<String, BoxLook> codeLooks = new LinkedHashMap<String, BoxLook>();
+	/** 클래스 상자 이름 → 저장한 코드를 다시 열었을 때의 크기(이전 배치 없이 변환한 크기, 확대 100%). */
+	private Map<String, int[]> reopenSizes = new LinkedHashMap<String, int[]>();
+	/** 마지막으로 그린 코드의 색 문장. style 줄을 고칠 때 위치를 찾는 데 쓴다. */
+	private List<StyleRule> drawnStyles = Collections.emptyList();
+	private final StyleSink onBoxesRestyled;
+	/** 생성 요소 위에서 마우스 단추를 누르고 있음. 끄는 중의 크기 변경 명령은 놓을 때 한 번에 적는다. */
+	private boolean pressed;
+
+	/** 캔버스에서 바꾼 꾸밈을 코드에 적는 쪽(app 호출부). */
+	interface StyleSink {
+		/**
+		 * Requires: EDT && edits가 비어 있지 않음 && styles는 마지막으로 그린 코드의 색 문장
+		 * Ensures:  result == 코드에 적지 못한 (이름 → 꾸밈). 모두 적었으면 빈 맵
+		 */
+		Map<String, Set<BoxLook.Aspect>> write(CanvasStyles.Edits edits, List<StyleRule> styles);
+	}
 
 	DiagramApplier(DiagramHandler handler) {
 		this(handler, null);
@@ -58,16 +83,41 @@ final class DiagramApplier {
 	 * Effects: none until apply is called.
 	 */
 	DiagramApplier(DiagramHandler handler, Consumer<Map<String, Point>> onBoxesMoved) {
+		this(handler, onBoxesMoved, null);
+	}
+
+	/**
+	 * Requires: handler != null. onBoxesMoved, onBoxesRestyled may be null (changes are then only tracked).
+	 * Effects: handler의 명령 실행·되돌리기 뒤 reportStyles를 부르도록 등록한다(마우스를 누르고 있지 않을 때, EDT 다음 차례).
+	 */
+	DiagramApplier(DiagramHandler handler, Consumer<Map<String, Point>> onBoxesMoved, StyleSink onBoxesRestyled) {
 		this.handler = handler;
 		this.onBoxesMoved = onBoxesMoved;
+		this.onBoxesRestyled = onBoxesRestyled;
+		handler.getController().addCommandListener(() -> {
+			if (!pressed) {
+				// 색·글자 크기 메뉴, 되돌리기 등. 명령이 끝난 뒤 화면 값을 읽는다
+				SwingUtilities.invokeLater(this::reportStyles);
+			}
+		});
 	}
 
 	/** Marks the listener this applier adds to generated element components. */
 	final class MoveListener extends MouseAdapter {
 		@Override
+		public void mousePressed(MouseEvent e) {
+			pressed = true;
+		}
+
+		@Override
 		public void mouseReleased(MouseEvent e) {
+			pressed = false;
 			// UMLet's own listener finishes the drag (MoveEnd) in the same event; read positions after it.
-			SwingUtilities.invokeLater(DiagramApplier.this::reportMoves);
+			// 크기·색을 먼저 적는다: style 줄 위치는 마지막으로 해석한 글 기준이라 @layout 줄을 더하기 전이어야 한다.
+			SwingUtilities.invokeLater(() -> {
+				reportStyles();
+				reportMoves();
+			});
 		}
 	}
 
@@ -92,14 +142,28 @@ final class DiagramApplier {
 		ClassLayout nextClass = null;
 		SequenceLayout nextSequence = null;
 		Map<String, Point> comments;
+		Map<String, int[]> nextReopenSizes = new LinkedHashMap<String, int[]>();
+		List<StyleRule> styles = Collections.emptyList();
 		if ("class".equals(result.getKind())) {
-			comments = LayoutComments.readComments(result.getClassModel().getComments());
-			nextClass = ClassDiagramConverter.convert(result.getClassModel(), fixedPositions("class:", comments), previousClass, measurer);
+			ClassModel model = result.getClassModel();
+			comments = LayoutComments.readComments(model.getComments());
+			Map<String, int[]> sizes = BoxComments.readSizes(model.getComments());
+			Map<String, Integer> fonts = BoxComments.readFonts(model.getComments());
+			nextClass = ClassDiagramConverter.convert(model, fixedPositions("class:", comments), sizes, fonts, previousClass, measurer);
 			specs = nextClass.getElements();
+			for (ElementSpec spec : ClassDiagramConverter.convert(model, null, sizes, fonts, null, measurer).getElements()) {
+				String name = CanvasMoves.layoutName(spec.getKey());
+				if (name != null) {
+					nextReopenSizes.put(name, new int[] { spec.getBounds().getWidth(), spec.getBounds().getHeight() });
+				}
+			}
+			styles = model.getStyles();
 		}
 		else if ("sequence".equals(result.getKind())) {
-			comments = LayoutComments.readComments(result.getSequenceModel().getComments());
-			nextSequence = SequenceDiagramConverter.convert(result.getSequenceModel(), fixedPositions("participant:", comments), previousSequence, measurer);
+			SequenceModel model = result.getSequenceModel();
+			comments = LayoutComments.readComments(model.getComments());
+			nextSequence = SequenceDiagramConverter.convert(model, fixedPositions("participant:", comments),
+					BoxComments.readSizes(model.getComments()), BoxComments.readFonts(model.getComments()), previousSequence, measurer);
 			specs = nextSequence.specs;
 		}
 		else {
@@ -136,11 +200,14 @@ final class DiagramApplier {
 		generated.putAll(next);
 		drawnLooks.clear();
 		drawnPositions.clear();
-		for (GridElement element : elements) {
-			drawnLooks.put(element, look(element));
-			drawnPositions.put(element, position(element));
+		for (Map.Entry<String, GridElement> entry : generated.entrySet()) {
+			drawnLooks.put(entry.getValue(), look(entry.getKey(), entry.getValue()));
+			drawnPositions.put(entry.getValue(), position(entry.getValue()));
 		}
 		shownPositions = shownBoxPositions();
+		codeLooks = shownBoxLooks();
+		reopenSizes = nextReopenSizes;
+		drawnStyles = styles;
 		previousComments = comments;
 		previousClass = nextClass;
 		previousSequence = nextSequence;
@@ -174,6 +241,9 @@ final class DiagramApplier {
 		drawnLooks.clear();
 		drawnPositions.clear();
 		shownPositions = new LinkedHashMap<String, Point>();
+		codeLooks = new LinkedHashMap<String, BoxLook>();
+		reopenSizes = new LinkedHashMap<String, int[]>();
+		drawnStyles = Collections.emptyList();
 		clearHistory();
 		panel.updatePanelAndScrollbars();
 		panel.revalidate();
@@ -187,7 +257,8 @@ final class DiagramApplier {
 	 * Requires: EDT
 	 * Ensures:  result == (캔버스에 이 applier가 만들지 않은 요소가 있음)
 	 *           || (만든 요소 중 캔버스에서 지워진 것이 있음)
-	 *           || (만든 요소 중 패널 글·추가 속성(선 꺾임)·크기가 그릴 때와 다름)
+	 *           || (만든 요소 중 패널 글·추가 속성(선 꺾임)·크기가 그릴 때와 다름. 단 클래스 상자의 크기·bg·fg·fontsize와
+	 *               참여자 머리 상자의 크기·fontsize는 여기서 빼고, 코드에 적힌 꾸밈(codeLooks)과 다를 때만 센다)
 	 *           || (요소끼리의 상대 위치가 달라짐: 클래스·참여자 상자는 마지막으로 코드에 알린 위치, 선·메시지 등은 그릴 때 위치와 비교해
 	 *               모든 요소가 같은 (dx, dy)만큼 움직인 것이 아님. 예: 방향키로 상자 하나 이동)
 	 *           모든 요소가 함께 같은 만큼 움직인 것(빈 곳을 끌어 화면 이동, Ctrl+휠 확대 뒤 UMLet이 전체를 옮김)은 그림이 같으므로 세지 않는다.
@@ -197,11 +268,18 @@ final class DiagramApplier {
 	 */
 	boolean hasCanvasOnlyEdits() {
 		List<GridElement> now = handler.getDrawPanel().getGridElements();
+		Map<GridElement, String> keys = new IdentityHashMap<GridElement, String>();
+		for (Map.Entry<String, GridElement> entry : generated.entrySet()) {
+			keys.put(entry.getValue(), entry.getKey());
+		}
 		for (GridElement element : now) {
 			String drawn = drawnLooks.get(element);
-			if (drawn == null || !drawn.equals(look(element))) {
+			if (drawn == null || !drawn.equals(look(keys.get(element), element))) {
 				return true;
 			}
+		}
+		if (!codeLooks.equals(shownBoxLooks())) {
+			return true;
 		}
 		for (GridElement element : drawnLooks.keySet()) {
 			if (!now.contains(element)) {
@@ -228,11 +306,130 @@ final class DiagramApplier {
 		return false;
 	}
 
-	private String look(GridElement element) {
-		Rectangle bounds = element.getRectangle();
+	/**
+	 * Ensures: 요소의 패널 글·추가 속성·크기(확대 100%)를 이은 글. 다만 코드에 적는 꾸밈은 뺀다:
+	 *          클래스 상자는 크기와 bg=·fg=·fontsize= 줄, 참여자 머리 상자는 크기와 fontsize= 줄(이것들은 codeLooks로 비교한다).
+	 */
+	private String look(String key, GridElement element) {
+		String kind = boxKind(key);
+		if (kind == null) {
+			Rectangle bounds = element.getRectangle();
+			int gridSize = handler.getGridSize();
+			return element.getPanelAttributes() + "\u0000" + element.getAdditionalAttributes() + "\u0000"
+					+ bounds.getWidth() * Constants.DEFAULTGRIDSIZE / gridSize + "x" + bounds.getHeight() * Constants.DEFAULTGRIDSIZE / gridSize;
+		}
+		StringBuilder panel = new StringBuilder();
+		for (String line : element.getPanelAttributes().split("\n", -1)) {
+			boolean styled = line.startsWith("fontsize=") || "class:".equals(kind) && (line.startsWith("bg=") || line.startsWith("fg="));
+			if (!styled) {
+				panel.append(line).append('\n');
+			}
+		}
+		return panel + "\u0000" + element.getAdditionalAttributes();
+	}
+
+	/** Ensures: "class:<n>"이면 "class:", "participant:<n>"이면 "participant:", 그 밖은 null (CanvasMoves.layoutName과 같은 대상) */
+	private static String boxKind(String key) {
+		if (CanvasMoves.layoutName(key) == null) {
+			return null;
+		}
+		return key.startsWith("class:") ? "class:" : "participant:";
+	}
+
+	/**
+	 * Requires: EDT
+	 * Ensures:  result == 화면에 있는 이 applier의 클래스·참여자 상자 이름 → 꾸밈.
+	 *           크기는 확대 100% 기준 px(반올림), 클래스는 bg·fg·fontsize, 참여자는 fontsize만 읽고 색은 null
+	 *           (참여자 색은 코드에 적을 형식이 없다)
+	 * Effects:  캔버스 요소를 읽기만 한다.
+	 */
+	private Map<String, BoxLook> shownBoxLooks() {
+		Map<String, BoxLook> result = new LinkedHashMap<String, BoxLook>();
+		DrawPanel panel = handler.getDrawPanel();
 		int gridSize = handler.getGridSize();
-		return element.getPanelAttributes() + "\u0000" + element.getAdditionalAttributes() + "\u0000"
-				+ bounds.getWidth() * Constants.DEFAULTGRIDSIZE / gridSize + "x" + bounds.getHeight() * Constants.DEFAULTGRIDSIZE / gridSize;
+		for (Map.Entry<String, GridElement> entry : generated.entrySet()) {
+			String name = CanvasMoves.layoutName(entry.getKey());
+			GridElement element = entry.getValue();
+			if (name == null || !panel.getGridElements().contains(element)) {
+				continue;
+			}
+			Rectangle bounds = element.getRectangle();
+			int width = (int) Math.round((double) bounds.getWidth() * Constants.DEFAULTGRIDSIZE / gridSize);
+			int height = (int) Math.round((double) bounds.getHeight() * Constants.DEFAULTGRIDSIZE / gridSize);
+			boolean isClass = entry.getKey().startsWith("class:");
+			result.put(name, new BoxLook(width, height,
+					isClass ? element.getSetting("bg") : null,
+					isClass ? element.getSetting("fg") : null,
+					element.getSetting("fontsize")));
+		}
+		return result;
+	}
+
+	/**
+	 * Purpose:  캔버스에서 바꾼 상자 크기·색·글자 크기를 찾아 onBoxesRestyled에 넘긴다(크기 끌기, 색·글자 크기 메뉴, 되돌리기 뒤).
+	 * Requires: EDT
+	 * Ensures:  edits == CanvasStyles.changes(codeLooks, 지금 화면)가 비어 있지 않고 onBoxesRestyled != null이면 한 번 넘기고,
+	 *           codeLooks == CanvasStyles.synced(codeLooks, 지금 화면, 적지 못한 것). 그 밖에는 바꾸지 않는다
+	 * Effects:  캔버스를 읽고 onBoxesRestyled를 부른다(그 쪽이 코드를 고친다).
+	 * Contract: docs/contracts/layout-comment.md
+	 */
+	void reportStyles() {
+		if (onBoxesRestyled == null || generated.isEmpty()) {
+			return;
+		}
+		Map<String, BoxLook> now = shownBoxLooks();
+		CanvasStyles.Edits edits = CanvasStyles.changes(codeLooks, now);
+		if (edits.isEmpty()) {
+			return;
+		}
+		Map<String, Set<BoxLook.Aspect>> missed = onBoxesRestyled.write(edits, drawnStyles);
+		codeLooks = CanvasStyles.synced(codeLooks, now, missed);
+	}
+
+	/**
+	 * Purpose:  저장할 때 코드에 함께 적을 꾸밈. 아직 코드에 적지 않은 캔버스 편집과,
+	 *           코드만으로 다시 그리면 크기가 달라질 클래스 상자(예: 멤버를 지워도 이전 너비를 지킨 상자)의 크기다.
+	 * Requires: EDT
+	 * Ensures:  result ⊇ CanvasStyles.changes(codeLooks, 지금 화면)
+	 *           && 지금 너비·높이가 다시 열 때의 크기(reopenSizes)와 다른 클래스 상자마다 size(이름, 지금 크기)
+	 * Effects:  캔버스를 읽기만 한다.
+	 */
+	CanvasStyles.Edits stylesToPin() {
+		Map<String, BoxLook> now = shownBoxLooks();
+		CanvasStyles.Edits edits = CanvasStyles.changes(codeLooks, now);
+		for (Map.Entry<String, BoxLook> entry : now.entrySet()) {
+			int[] reopen = reopenSizes.get(entry.getKey());
+			BoxLook look = entry.getValue();
+			if (reopen != null && (reopen[0] != look.getWidth() || reopen[1] != look.getHeight())) {
+				edits.size(entry.getKey(), look.getWidth(), look.getHeight());
+			}
+		}
+		return edits;
+	}
+
+	/**
+	 * Purpose:  저장할 때 stylesToPin()을 코드에 적고도 다시 그리지 않으므로, 코드에 적힌 꾸밈을 여기서 갱신한다.
+	 * Requires: EDT && stylesToPin()을 구한 뒤 캔버스가 바뀌지 않음 && missed는 CanvasStyles.write의 결과
+	 * Ensures:  codeLooks == CanvasStyles.synced(codeLooks, 지금 화면, missed)
+	 *           && 크기를 적은 클래스 상자는 다시 열 때 크기 == 지금 크기
+	 * Effects:  codeLooks, reopenSizes를 바꾼다. 캔버스는 바꾸지 않는다.
+	 */
+	void rememberStyled(CanvasStyles.Edits written, Map<String, Set<BoxLook.Aspect>> missed) {
+		Map<String, BoxLook> now = shownBoxLooks();
+		codeLooks = CanvasStyles.synced(codeLooks, now, missed);
+		for (Map.Entry<String, Set<BoxLook.Aspect>> entry : written.aspects().entrySet()) {
+			BoxLook look = now.get(entry.getKey());
+			Set<BoxLook.Aspect> notWritten = missed.get(entry.getKey());
+			if (look != null && entry.getValue().contains(BoxLook.Aspect.SIZE) && reopenSizes.containsKey(entry.getKey())
+					&& (notWritten == null || !notWritten.contains(BoxLook.Aspect.SIZE))) {
+				reopenSizes.put(entry.getKey(), new int[] { look.getWidth(), look.getHeight() });
+			}
+		}
+	}
+
+	/** Ensures: 마지막으로 그린 코드의 색 문장(없으면 빈 목록) */
+	List<StyleRule> drawnStyles() {
+		return drawnStyles;
 	}
 
 	/** Ensures: top-left of element at 100% zoom, absolute (origin compensated), like CanvasMoves.toLayoutPoint. */

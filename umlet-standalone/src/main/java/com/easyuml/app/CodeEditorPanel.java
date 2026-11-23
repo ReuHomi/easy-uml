@@ -8,6 +8,7 @@ import java.awt.event.KeyEvent;
 import java.io.File;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -38,7 +39,10 @@ import com.easyuml.parser.MermaidParser;
 import com.easyuml.parser.ParseService;
 import com.easyuml.parser.model.ParseError;
 import com.easyuml.parser.model.ParseResult;
+import com.easyuml.parser.model.StyleRule;
+import com.easyuml.sync.BoxLook;
 import com.easyuml.sync.CanvasMoves;
+import com.easyuml.sync.CanvasStyles;
 
 public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 	private static final Logger log = LoggerFactory.getLogger(CodeEditorPanel.class);
@@ -265,7 +269,8 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 				if (state.applier == null) {
 					JScrollPane scroll = (JScrollPane) tab;
 					DrawPanel panel = (DrawPanel) scroll.getViewport().getView();
-					state.applier = new DiagramApplier(panel.getHandler(), moves -> onBoxesMoved(tab, moves));
+					state.applier = new DiagramApplier(panel.getHandler(), moves -> onBoxesMoved(tab, moves),
+							(edits, styles) -> onBoxesRestyled(tab, edits, styles));
 				}
 				state.applier.apply(result);
 				state.status = " ";
@@ -314,11 +319,44 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 	}
 
 	/**
+	 * Purpose: 캔버스에서 바꾼 상자 크기·클래스 색·글자 크기를 코드에 적는다(%% @size, style, %% @font).
+	 * Requires: EDT; edits는 DiagramApplier.reportStyles가 고른 바뀐 꾸밈, styles는 마지막으로 그린 코드의 색 문장.
+	 * Ensures: tab이 지금 탭이면 코드 글 == CanvasStyles.write(이전 글, styles, edits).getSource(), 커서는 같은 글 위.
+	 *          result == 코드에 적지 못한 꾸밈. tab이 지금 탭이 아니거나 쓰다 실패하면 모든 꾸밈(실패하면 상태 줄에 이유).
+	 * Effects: 코드 글을 바꾼다. 그 뒤 보통의 해석·다시 그리기가 일어난다(onBoxesMoved와 같다).
+	 * Contract: docs/contracts/layout-comment.md
+	 */
+	Map<String, Set<BoxLook.Aspect>> onBoxesRestyled(Component tab, CanvasStyles.Edits edits, List<StyleRule> styles) {
+		if (closed || activeTab != tab || !states.containsKey(tab)) {
+			return edits.aspects();
+		}
+		String before = codeArea.getText();
+		CanvasStyles.Result written;
+		try {
+			written = CanvasStyles.write(before, styles, edits);
+		} catch (RuntimeException e) {
+			states.get(tab).status = "바꾼 크기·색·글자 크기를 코드에 적지 못했다: " + e.getMessage();
+			status.setText(states.get(tab).status);
+			return edits.aspects();
+		}
+		String after = written.getSource();
+		if (!after.equals(before)) {
+			int caret = codeArea.getCaretPosition();
+			codeArea.setText(after);
+			codeArea.setCaretPosition(caretAfterEdit(before, after, caret));
+		}
+		return written.getMissed();
+	}
+
+	/**
 	 * Purpose:  저장 직전에 화면의 모든 클래스·참여자 상자 위치를 코드의 %% @layout 줄로 적는다.
 	 *           옮기지 않은 상자는 위치가 코드에 없어 다시 열 때 처음부터 자동 배치되므로, 저장한 그림과 달라질 수 있다.
+	 *           아직 코드에 적지 않은 크기·색·글자 크기와, 코드만으로 다시 그리면 달라질 클래스 상자 크기도 함께 적는다
+	 *           (DiagramApplier.stylesToPin).
 	 * Requires: EDT && connectTabs 이후 && tab은 연결된 탭 묶음의 탭
 	 * Ensures:  캔버스가 지금 코드로 그려진 상태(마지막 해석 성공 글 == 지금 글)이면
-	 *           getText(tab) == CanvasMoves.writeAll(이전 글, 모든 상자의 화면 위치). 이미 같으면 글을 바꾸지 않는다.
+	 *           getText(tab) == CanvasMoves.writeAll(CanvasStyles.write(이전 글, 그린 색 문장, 꾸밈).getSource(), 모든 상자의 화면 위치).
+	 *           이미 같으면 글을 바꾸지 않는다.
 	 *           그림이 없거나, 코드에 오류가 있거나, 해석이 아직 끝나지 않았으면 아무것도 바꾸지 않는다.
 	 * Effects:  코드 글을 바꾸고(선택된 탭이면 코드창, 커서 위치 유지) 상태 듣는 쪽을 부른다.
 	 *           캔버스는 다시 그리지 않는다(캔버스에서만 바꾼 꾸밈이 남는다).
@@ -335,18 +373,22 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 			return;
 		}
 		String before = state.text;
+		CanvasStyles.Edits looks = state.applier.stylesToPin();
+		CanvasStyles.Result styled;
 		String after;
 		try {
-			after = CanvasMoves.writeAll(before, positions);
+			styled = CanvasStyles.write(before, state.applier.drawnStyles(), looks);
+			after = CanvasMoves.writeAll(styled.getSource(), positions);
 		} catch (RuntimeException e) {
-			log.warn("상자 위치를 코드에 적지 못해 코드만 저장합니다", e);
+			log.warn("상자 위치·꾸밈을 코드에 적지 못해 코드만 저장합니다", e);
 			return;
 		}
 		if (after.equals(before)) {
 			return;
 		}
-		// 화면 위치를 그대로 적을 뿐이므로 다시 그리지 않는다. 다시 그리면 캔버스에서만 바꾼 색·크기·선 꺾임이 지워진다.
+		// 화면 값을 그대로 적을 뿐이므로 다시 그리지 않는다. 다시 그리면 캔버스에서만 바꾼 글·선 꺾임이 지워진다.
 		state.applier.rememberPinned(positions);
+		state.applier.rememberStyled(looks, styled.getMissed());
 		if (tab == activeTab) {
 			int caret = codeArea.getCaretPosition();
 			loadingTab = true; // onTextChanged(다시 해석·다시 그림)를 건너뛴다
@@ -470,7 +512,7 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 	}
 
 	/**
-	 * Purpose: 닫기 전에 .mmd에 저장되지 않는 캔버스 편집(직접 넣은 요소, 색·크기·선 꺾임 변경)이 있는지 본다.
+	 * Purpose: 닫기 전에 .mmd에 저장되지 않는 캔버스 편집(직접 넣은 요소, 글·선 꺾임 변경, 코드에 적지 못한 색 등)이 있는지 본다.
 	 * Requires: EDT
 	 * Ensures: 코드로 그린 적이 있는 탭이면 result == 그 applier의 hasCanvasOnlyEdits().
 	 *          아직 코드로 그리지 않은 탭이면 result == 캔버스(DrawPanel)에 요소가 있음. 캔버스가 없는 탭이면 false.

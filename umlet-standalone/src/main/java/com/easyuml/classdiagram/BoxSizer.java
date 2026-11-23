@@ -22,7 +22,7 @@ public final class BoxSizer {
 	 * Purpose:  UMLet 클래스 상자(valign=top)가 글을 다 보이고 줄을 접지 않는 크기.
 	 *           세로는 UMLet TextPrintFacet·SeparatorLineFacet의 줄 위치 계산을 따른다.
 	 * Requires: panelText는 ClassTextBuilder.panelText의 결과 && measurer != null
-	 * Ensures:  n = 글 줄 수("--"·"bg="·"fg=" 줄 제외), s = "--" 줄 수, wMax = 글 줄 너비의 최댓값일 때
+	 * Ensures:  n = 글 줄 수("--"·"bg="·"fg="·"fontsize=" 줄 제외), s = "--" 줄 수, wMax = 글 줄 너비의 최댓값일 때
 	 *           result[0] == max(80, ceil10(wMax + 2·5 + 10)),
 	 *           result[1] == max(30, ceil10(5 + n·(lineHeight + 3) + 5·s - 3 + 5))
 	 *           (result[0]: 너비, result[1]: 높이, 확대 100% 기준 px, 10의 배수)
@@ -47,7 +47,7 @@ public final class BoxSizer {
 	}
 
 	private static boolean isSetting(String line) {
-		return line.startsWith("bg=") || line.startsWith("fg=");
+		return line.startsWith("bg=") || line.startsWith("fg=") || line.startsWith("fontsize=");
 	}
 
 	static int ceil10(double value) {

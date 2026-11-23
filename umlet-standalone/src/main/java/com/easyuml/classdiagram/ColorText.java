@@ -9,6 +9,15 @@ import java.util.List;
  */
 public final class ColorText {
 
+	private static final java.util.Map<String, String> UMLET_GRAYS = new java.util.HashMap<String, String>();
+	static {
+		UMLET_GRAYS.put("darkgray", "dark_gray");
+		UMLET_GRAYS.put("darkgrey", "dark_gray");
+		UMLET_GRAYS.put("lightgray", "light_gray");
+		UMLET_GRAYS.put("lightgrey", "light_gray");
+		UMLET_GRAYS.put("grey", "gray");
+	}
+
 	private ColorText() {}
 
 	/**
@@ -17,10 +26,16 @@ public final class ColorText {
 	 * Requires: color != null
 	 * Ensures:  color가 `#` + 16진 3자리이면 result == `#` + 각 자리를 두 번 쓴 6자리(소문자),
 	 *           `#` + 16진 6자리이면 result == color의 소문자,
+	 *           CSS 회색 이름(darkgray·darkgrey·lightgray·lightgrey·grey, 대소문자 무시)이면
+	 *           UMLet 색 이름(dark_gray·light_gray·gray). UMLet은 `_` 없는 이름을 색으로 읽지 못한다(Theme.forString),
 	 *           그 밖(색 이름 등)이면 result == color
 	 * Effects:  없음
 	 */
 	public static String toUmletColor(String color) {
+		String gray = UMLET_GRAYS.get(color.toLowerCase(java.util.Locale.ROOT));
+		if (gray != null) {
+			return gray;
+		}
 		if (isHex(color, 3)) {
 			StringBuilder sb = new StringBuilder("#");
 			for (int i = 1; i < 4; i++) {
