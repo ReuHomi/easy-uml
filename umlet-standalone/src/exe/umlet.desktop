@@ -1,9 +1,9 @@
 [Desktop Entry]
 Encoding=UTF-8
 Type=Application
-Name=UMLet
-GenericName=UMLet
-Comment=Free UML Tool for Fast UML Diagrams
+Name=easy-uml
+GenericName=UML Diagram Editor
+Comment=Edit UML diagrams with Mermaid
 Exec=java -Dsun.java2d.xrender=f -jar umlet.jar
 Icon=img/umlet_logo.png
 Terminal=false

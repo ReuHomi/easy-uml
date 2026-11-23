@@ -18,6 +18,7 @@ import com.baselet.diagram.DiagramHandler;
 import com.baselet.diagram.PaletteHandler;
 import com.baselet.element.facet.common.GroupFacet;
 import com.baselet.element.interfaces.GridElement;
+import com.baselet.gui.BrowserLauncher;
 import com.baselet.gui.menu.MenuFactorySwing;
 import com.easyuml.app.MermaidFileController;
 
@@ -34,9 +35,6 @@ public class MenuBuilder {
 	private JMenuItem editCut;
 	private JMenuItem editCopy;
 	private JMenuItem editPaste;
-	private JMenuItem customNew;
-	private JMenu customNewFromTemplate;
-	private JMenuItem customEdit;
 	private JToggleButton mailButton;
 
 	public JMenuBar createMenu(JPanel searchPanel, JPanel zoomPanel, JToggleButton mailButton, MermaidFileController mermaidFiles) {
@@ -67,8 +65,6 @@ public class MenuBuilder {
 		fileMenu.add(menuFactory.createExportAs());
 		fileMenu.add(menuFactory.createMailTo());
 		fileMenu.addSeparator();
-		fileMenu.add(menuFactory.createEditCurrentPalette());
-		fileMenu.addSeparator();
 		fileMenu.add(menuFactory.createOptions());
 		fileMenu.addSeparator();
 		fileMenu.add(menuFactory.createPrint());
@@ -96,28 +92,14 @@ public class MenuBuilder {
 		editPaste.setEnabled(false);
 		editUngroup.setEnabled(false);
 
-		// Custom Element Menu
-		JMenu menu_custom = new JMenu(MenuConstants.CUSTOM_ELEMENTS);
-		menu_custom.setMnemonic(KeyEvent.VK_C);
-		menu_custom.add(customNew = menuFactory.createNewCustomElement());
-		menu_custom.add(customNewFromTemplate = menuFactory.createNewCustomElementFromTemplate());
-		menu_custom.add(customEdit = menuFactory.createEditSelected());
-		menu_custom.addSeparator();
-		menu_custom.add(menuFactory.createCustomElementTutorial());
-		menu.add(menu_custom);
-		customEdit.setEnabled(false);
-
-		// Help Menu
 		JMenu helpMenu = new JMenu(MenuConstants.HELP);
 		helpMenu.setMnemonic(KeyEvent.VK_H);
-		helpMenu.add(menuFactory.createOnlineHelp());
-		helpMenu.add(menuFactory.createOnlineSampleDiagrams());
-		helpMenu.add(menuFactory.createVideoTutorials());
-		helpMenu.addSeparator();
-		helpMenu.add(menuFactory.createProgramHomepage());
-		helpMenu.add(menuFactory.createRateProgram());
-		helpMenu.addSeparator();
-		helpMenu.add(menuFactory.createAboutProgram());
+		JMenuItem repository = new JMenuItem("easy-uml 저장소");
+		repository.addActionListener(e -> BrowserLauncher.openURL("https://github.com/ReuHomi/easy-uml"));
+		helpMenu.add(repository);
+		JMenuItem about = menuFactory.createAboutProgram();
+		about.setText("About " + StandaloneGUI.APPLICATION_NAME);
+		helpMenu.add(about);
 		menu.add(helpMenu);
 
 		menu.add(searchPanel);
@@ -168,17 +150,6 @@ public class MenuBuilder {
 
 	public void enablePasteMenuEntry() {
 		editPaste.setEnabled(true);
-	}
-
-	public void setNewCustomElementMenuItemsEnabled(boolean enable) {
-		customNew.setEnabled(enable);
-		customNewFromTemplate.setEnabled(enable);
-	}
-
-	public void setEditCustomElementMenuItemEnabled(boolean enabled) {
-		if (customEdit != null) {
-			customEdit.setEnabled(enabled);
-		}
 	}
 
 	public void setCustomElementEditMenuEnabled(boolean enabled) {

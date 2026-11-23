@@ -16,6 +16,7 @@ import com.baselet.control.CanCloseProgram;
 import com.baselet.control.HandlerElementMap;
 import com.baselet.control.Main;
 import com.baselet.control.config.Config;
+import com.baselet.control.enums.Program;
 import com.baselet.diagram.CustomPreviewHandler;
 import com.baselet.diagram.DiagramHandler;
 import com.baselet.diagram.DrawPanel;
@@ -57,6 +58,14 @@ public abstract class BaseGUI {
 
 	public abstract void focusPropertyPane();
 
+	public String getDisplayName() {
+		return Program.getInstance().getProgramName();
+	}
+
+	protected boolean canEditCustomElements() {
+		return true;
+	}
+
 	public JPopupMenu getContextMenu(GridElement e) {
 		MenuFactorySwing menuFactory = MenuFactorySwing.getInstance();
 
@@ -65,7 +74,7 @@ public abstract class BaseGUI {
 		if ((editedGridElement != null) && (editedGridElement.getSetting(LinkFacet.LINK) != null)) {
 			contextMenu.add(menuFactory.createOpenLinkMenu());
 		}
-		if (e instanceof CustomElement) {
+		if (e instanceof CustomElement && canEditCustomElements()) {
 			contextMenu.add(menuFactory.createEditSelected());
 		}
 

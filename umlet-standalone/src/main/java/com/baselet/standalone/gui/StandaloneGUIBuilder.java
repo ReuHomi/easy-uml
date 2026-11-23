@@ -5,6 +5,8 @@ import java.awt.Frame;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
@@ -29,6 +31,8 @@ import javax.swing.WindowConstants;
 import com.baselet.control.config.Config;
 import com.baselet.control.constants.Constants;
 import com.baselet.control.enums.Program;
+import com.baselet.diagram.CurrentDiagram;
+import com.baselet.diagram.DiagramHandler;
 import com.baselet.gui.BaseGUIBuilder;
 import com.baselet.gui.filedrop.FileDrop;
 import com.baselet.gui.filedrop.FileDropListener;
@@ -83,7 +87,7 @@ public class StandaloneGUIBuilder extends BaseGUIBuilder {
 		mainFrame.addWindowListener(new SwingWindowListener());
 		mainFrame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE); // closing is handled in the StandaloneGUI.closeWindow() callback (fix for issue #250)
 		mainFrame.setBounds(Config.getInstance().getProgram_location().x, Config.getInstance().getProgram_location().y, Config.getInstance().getProgram_size().width, Config.getInstance().getProgram_size().height);
-		mainFrame.setTitle(Program.getInstance().getProgramName() + " - Free UML Tool for Fast UML Diagrams");
+		mainFrame.setTitle(StandaloneGUI.APPLICATION_NAME);
 
 		setImage(mainFrame);
 
@@ -104,6 +108,17 @@ public class StandaloneGUIBuilder extends BaseGUIBuilder {
 		int mainDividerLoc = Math.min(mainFrame.getSize().width - codePaneWidth - 220, Config.getInstance().getMain_split_position());
 		mainDividerLoc = Math.max(Constants.MIN_MAIN_SPLITPANEL_SIZE, mainDividerLoc);
 		JSplitPane baseSplitPane = initBase(diagramTabPanel, mainDividerLoc);
+		// 기존 코드가 참조하는 패널은 만들되 캔버스만 창에 붙인다.
+		baseSplitPane.setBottomComponent(diagramTabPanel);
+		diagramTabPanel.addComponentListener(new ComponentAdapter() {
+			@Override
+			public void componentResized(ComponentEvent event) {
+				DiagramHandler handler = CurrentDiagram.getInstance().getDiagramHandler();
+				if (handler != null) {
+					handler.getDrawPanel().updatePanelAndScrollbars();
+				}
+			}
+		});
 		SwingUtilities.invokeLater(() -> codeEditorPanel.connectTabs(diagramtabs));
 		mainFrame.add(CodeEditorPanel.besideCanvas(codeEditorPanel, baseSplitPane, codePaneWidth));
 

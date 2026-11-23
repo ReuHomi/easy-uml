@@ -90,7 +90,9 @@ public class DrawPanel extends JLayeredPane implements Printable {
 		p.setBorder(null);
 		setScrollPanel(p);
 
-		if (Program.getInstance().getRuntimeType() != RuntimeType.BATCH) {
+		// 데스크톱에서 화면에 붙지 않는 팔레트와 사용자 정의 미리보기는 유효해지기를 기다리지 않는다.
+		RuntimeType runtime = Program.getInstance().getRuntimeType();
+		if (runtime != RuntimeType.BATCH && (initStartupTextAndFiledrop || runtime != RuntimeType.STANDALONE)) {
 			// Wait until drawpanel is valid (eg: after loading a diagramm) and then update panel and scrollbars
 			// Otherwise palettes which are larger than the viewable area would sometimes not have visible scrollbars until the first click into the palette
 			new Timer("updatePanelAndScrollbars", true).schedule(new TimerTask() {

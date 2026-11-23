@@ -43,6 +43,7 @@ import com.baselet.control.config.Config;
 import com.baselet.control.config.ConfigMail;
 import com.baselet.control.constants.Constants;
 import com.baselet.control.enums.Program;
+import com.baselet.control.enums.RuntimeType;
 import com.baselet.control.util.Path;
 import com.baselet.diagram.CurrentDiagram;
 import com.baselet.diagram.Notifier;
@@ -174,7 +175,12 @@ public class MailPanel extends JPanel {
 
 	private void initAndFillComponents() {
 
-		ta_text.setText(Constants.getDefaultMailtext());
+		String mailText = Constants.getDefaultMailtext();
+		if (Program.getInstance().getRuntimeType() == RuntimeType.STANDALONE) {
+			mailText = mailText.replace(Program.getInstance().getProgramName() + " (" + Program.getInstance().getWebsite() + ")",
+					CurrentGui.getInstance().getGui().getDisplayName() + " (https://github.com/ReuHomi/easy-uml)");
+		}
+		ta_text.setText(mailText);
 
 		cb_pwSave.setText("save in config");
 		cb_attachXml.setText("attach " + Program.getInstance().getExtension().toUpperCase());

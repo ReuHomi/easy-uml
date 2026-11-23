@@ -26,7 +26,7 @@ public class OpenFileChooser {
 
 			@Override
 			public String getDescription() {
-				return Program.getInstance().getProgramName() + " diagram format (*." + Program.getInstance().getExtension() + ")";
+				return "UMLet 형식 (." + Program.getInstance().getExtension() + ")";
 			}
 		});
 		fileChooser.setAcceptAllFileFilterUsed(false);
