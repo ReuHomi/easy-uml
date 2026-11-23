@@ -104,7 +104,7 @@ final class StatementLayout {
 				Deque<Activation> opened = active.computeIfAbsent(s.getParticipant(), name -> new ArrayDeque<Activation>());
 				int top = lastMessageY == null ? y + SHORT_OFFSET : lastMessageY;
 				Rectangle bounds = new Rectangle(body.getX() + SHORT_OFFSET * opened.size(), top, BODY_WIDTH, 0);
-				opened.push(new Activation(i, bounds));
+				opened.push(new Activation(i, bounds, s.getParticipant()));
 				includeInBlock(headers.get(s.getParticipant()));
 				includeInBlock(bounds);
 				return true;
@@ -220,21 +220,25 @@ final class StatementLayout {
 	/**
 	 * Requires: activation은 열린 막대. bottom은 확대 100% 기준 절대 y.
 	 * Ensures:  막대의 높이 == max(20, bottom − 위), 폭 == 20.
+	 *           막대의 패널 글 == PanelText.withParticipantGroup("bg=#ffffff\nlayer=1", activation.participant).
 	 * Effects:  막대 높이를 정하고 elements의 activate 문장 위치에 명세를 넣는다.
 	 */
 	private void finishActivation(Activation activation, int bottom) {
 		Rectangle bounds = activation.bounds;
 		bounds.setHeight(Math.max(ACTIVATION_MIN_HEIGHT, bottom - bounds.getY()));
-		elements[activation.index] = new ElementSpec("activation:" + activation.index, ElementId.UMLGeneric, bounds, "bg=#ffffff\nlayer=1", "");
+		String panel = PanelText.withParticipantGroup("bg=#ffffff\nlayer=1", activation.participant);
+		elements[activation.index] = new ElementSpec("activation:" + activation.index, ElementId.UMLGeneric, bounds, panel, "");
 	}
 
 	private static final class Activation {
 		private final int index;
 		private final Rectangle bounds;
+		private final String participant;
 
-		private Activation(int index, Rectangle bounds) {
+		private Activation(int index, Rectangle bounds, String participant) {
 			this.index = index;
 			this.bounds = bounds;
+			this.participant = participant;
 		}
 	}
 

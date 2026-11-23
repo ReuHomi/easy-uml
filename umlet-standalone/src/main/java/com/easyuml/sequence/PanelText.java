@@ -13,6 +13,18 @@ final class PanelText {
 	private PanelText() {}
 
 	/**
+	 * Requires: text != null && name은 모델의 참여자 이름.
+	 * Ensures: name에 공백이 있으면 result == text, 그 밖에는 result == text + "\n" + "group=seq-" + name.
+	 * Effects: 없음
+	 */
+	static String withParticipantGroup(String text, String name) {
+		if (name.chars().anyMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c))) {
+			return text;
+		}
+		return text + "\ngroup=seq-" + name;
+	}
+
+	/**
 	 * Purpose:  UMLet은 `<<`·`>>`에만 `\` 이스케이프를 지원한다. 나머지는 줄 앞뒤 공백으로 규칙에 걸리지 않게 한다.
 	 * Requires: 없음 (null은 빈 글로 본다)
 	 * Ensures:  result의 각 줄은 `키=`, `//`, `--`로 시작하지 않고,

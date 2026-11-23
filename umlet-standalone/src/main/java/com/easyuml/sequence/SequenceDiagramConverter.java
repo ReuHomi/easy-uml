@@ -37,6 +37,8 @@ public final class SequenceDiagramConverter {
 	 *           rect가 아닌 blockStart마다 key {@code frame:<i>} UMLFrame,
 	 *           짝이 있는 rect 아닌 blockDivider마다 key {@code divider:<i>} Relation,
 	 *           배치 위치와 참여자를 찾은 note마다 key {@code note:<i>} UMLNote 하나. i는 문장 목록의 0부터 센 위치.
+	 *           name에 공백이 없으면 그 참여자의 머리 상자·몸통·활성 막대의 패널 글 마지막 줄 == "group=seq-" + name.
+	 *           name에 공백이 있는 참여자 및 메시지·틀·구분선·note에는 그룹 설정 줄을 더하지 않음.
 	 *           머리 상자, 몸통, 문장 요소 순으로 넣고, 문장 요소는 i 순서다.
 	 *           세로 커서는 모든 머리 상자 아래 끝의 최댓값 + 20에서 시작해 설계 7절 규칙으로 진행한다.
 	 *           몸통 아래 끝 == 마지막 커서 + 20.
@@ -94,10 +96,12 @@ public final class SequenceDiagramConverter {
 		List<ElementSpec> specs = new ArrayList<ElementSpec>();
 		for (int k = 0; k < n; k++) {
 			String name = names.get(k);
-			specs.add(new ElementSpec(participantKey(name), ElementId.UMLGeneric, headers.get(name), headerTexts.get(k), ""));
+			String panel = PanelText.withParticipantGroup(headerTexts.get(k), name);
+			specs.add(new ElementSpec(participantKey(name), ElementId.UMLGeneric, headers.get(name), panel, ""));
 		}
 		for (String name : names) {
-			specs.add(new ElementSpec("lifeline:" + name, ElementId.UMLGeneric, drawing.bodies.get(name), BODY_PANEL, ""));
+			String panel = PanelText.withParticipantGroup(BODY_PANEL, name);
+			specs.add(new ElementSpec("lifeline:" + name, ElementId.UMLGeneric, drawing.bodies.get(name), panel, ""));
 		}
 		for (ElementSpec element : drawing.elements) {
 			if (element != null) {

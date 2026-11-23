@@ -5,17 +5,24 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 
 import org.junit.Test;
 
 import com.baselet.control.basics.geom.Rectangle;
 import com.baselet.diagram.draw.DrawHandler;
+import com.baselet.diagram.draw.helper.theme.Theme;
+import com.baselet.diagram.draw.helper.theme.ThemeFactory;
 import com.baselet.element.NewGridElement;
+import com.baselet.element.Selector;
 import com.baselet.element.elementnew.uml.Frame;
 import com.baselet.element.elementnew.uml.Generic;
 import com.baselet.element.elementnew.uml.Note;
 import com.baselet.element.interfaces.DrawHandlerInterface;
+import com.baselet.element.interfaces.GridElement;
 import com.baselet.element.relation.Relation;
 import com.baselet.element.sticking.StickableMap;
 import com.easyuml.classdiagram.ElementSpec;
@@ -95,6 +102,58 @@ public class UmletParseTest {
 		ElementSpec tricky = new ElementSpec("participant:X", com.baselet.control.enums.ElementId.UMLGeneric, new Rectangle(20, 20, 80, 30),
 				ParticipantTextBuilder.headerText(Examples.participant("X", "lt=oops", "actor")), "");
 		assertNull(parse(new RecordingGeneric(), tricky));
+	}
+
+	@Test
+	public void selectingParticipantHeadSelectsBodyAndActivation() {
+		SequenceLayout layout = SequenceDiagramConverter.convert(Examples.model("07-seq-blocks"), null, null, Examples.FAKE);
+		String[] keys = { "participant:A", "lifeline:A", "activation:5", "participant:B", "lifeline:B" };
+		List<GridElement> elements = new ArrayList<GridElement>();
+		for (String key : keys) {
+			RecordingGeneric element = new RecordingGeneric();
+			assertNull(key, parse(element, layout.find(key)));
+			elements.add(element);
+		}
+		Selector selector = new Selector() {
+			private final List<GridElement> selected = new ArrayList<GridElement>();
+
+			@Override
+			public List<GridElement> getSelectedElements() {
+				return selected;
+			}
+
+			@Override
+			public List<GridElement> getAllElements() {
+				return elements;
+			}
+		};
+
+		selector.selectOnly(elements.get(0));
+
+		assertEquals(3, selector.getSelectedElements().size());
+		assertEquals(new HashSet<GridElement>(elements.subList(0, 3)), new HashSet<GridElement>(selector.getSelectedElements()));
+	}
+
+	@Test
+	public void settingLikeNameDoesNotColor() {
+		SequenceLayout layout = SequenceDiagramConverter.convert(Examples.model(
+				Arrays.asList(Examples.participant("A", "bg=red", "participant"), Examples.participant("B", "B", "participant")),
+				Collections.singletonList(Examples.message("A", "B", "solid", "fg=red"))), null, null, Examples.FAKE);
+
+		ElementSpec head = layout.find("participant:A");
+		assertEquals(" bg=red", head.getPanelAttributes().split("\n")[0]);
+		RecordingGeneric participant = new RecordingGeneric();
+		assertNull(parse(participant, head));
+		Theme theme = ThemeFactory.getCurrentTheme();
+		assertEquals(theme.getColor(Theme.ColorStyle.DEFAULT_BACKGROUND),
+				participant.getComponent().getDrawHandler().getBackgroundColor());
+
+		ElementSpec message = layout.find("message:0");
+		assertEquals(" fg=red", message.getPanelAttributes().split("\n")[1]);
+		RecordingRelation relation = new RecordingRelation();
+		assertNull(parse(relation, message));
+		assertEquals(theme.getColor(Theme.ColorStyle.DEFAULT_FOREGROUND),
+				relation.getComponent().getDrawHandler().getForegroundColor());
 	}
 
 	@Test
