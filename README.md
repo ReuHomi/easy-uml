@@ -44,7 +44,7 @@ sequenceDiagram
 | 필요한 것 | 버전 |
 | --- | --- |
 | Java | 11 이상 |
-| Node.js | 22.22.2 이상, 23 미만 (Mermaid 해석에 씀) |
+| Node.js | 22.22.2 이상의 22.x, 또는 24.15.0 이상 (Mermaid 해석에 씀) |
 
 ```
 cd mermaid-bridge && npm ci && npm run build:grammar && cd ..
