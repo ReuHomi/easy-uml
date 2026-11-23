@@ -75,8 +75,8 @@ UMLet 타입: `Rectangle`, `Point`(`com.baselet.control.basics.geom`), `ElementI
 
 | 요소 | key | 모양 |
 | --- | --- | --- |
-| 머리 상자 | `participant:<name>` | 글은 5절. 크기는 2절에서 구한 값 |
-| 몸통 | `lifeline:<name>` | 폭 20, 머리 상자 바로 아래에서 시작, 패널 글 `bg=#e0e0e0` |
+| 머리 상자 | `participant:<name>` | 글은 5절. 크기는 2절에서 구한 값. `name`에 공백이 없으면 패널 글 끝에 `\ngroup=seq-<name>` |
+| 몸통 | `lifeline:<name>` | 폭 20, 머리 상자 바로 아래에서 시작, 패널 글 `bg=#e0e0e0\ngroup=seq-<name>` (`name`에 공백이 있으면 그룹 줄 생략) |
 
 메시지는 `Relation` 하나이고 key는 `message:<statements 목록의 0부터 센 위치>`다. 끝점은 몸통의 왼쪽·오른쪽 변 위에 둔다.
 
@@ -84,7 +84,7 @@ UMLet 타입: `Rectangle`, `Point`(`com.baselet.control.basics.geom`), `ElementI
 
 | 문장 | 요소 | 키 | 패널 글(`\n`은 줄바꿈) | `additionalAttributes` |
 | --- | --- | --- | --- | --- |
-| `activate` | `UMLGeneric` | `activation:<i>` | `bg=#ffffff\nlayer=1` | 빈 문자열 |
+| `activate` | `UMLGeneric` | `activation:<i>` | `bg=#ffffff\nlayer=1\ngroup=seq-<name>` (활성 막대 참여자의 `name`에 공백이 있으면 그룹 줄 생략) | 빈 문자열 |
 | `blockStart`(`rect` 제외) | `UMLFrame` | `frame:<i>` | `<이름표>\nlayer=-1` | 빈 문자열 |
 | 짝 있는 `blockDivider`(`rect` 제외) | `Relation` | `divider:<i>` | `lt=.\n[<text>]` (글이 비면 `lt=.`) | 7절 구분선의 상대점 |
 | 배치할 수 있는 `note` | `UMLNote` | `note:<i>` | `<글 줄들>\nbg=#ffffff\nlayer=1` | 빈 문자열 |
@@ -96,6 +96,8 @@ UMLet 타입: `Rectangle`, `Point`(`com.baselet.control.basics.geom`), `ElementI
 참여자 순서대로 머리 상자를 먼저 넣고 같은 순서로 몸통을 넣는다. 이어서 문장 요소를 `i` 순서대로 넣는다. 막대는 `activate`, 틀은 `blockStart`의 위치를 쓴다.
 
 틀의 위·아래 선은 몸통과 겹치는 폭 20px 구간에서 가려진다. 메시지 끝점은 몸통 변에 붙는다. 캔버스에서 참여자를 옮기면 틀·막대·note는 다음 해석에서 다시 계산된다. 배치 주석에는 참여자 머리 상자 위치를 쓰며 note와 틀의 위치를 기록하지 않는다.
+
+몸통이나 막대를 끌어도 머리 상자와 함께 움직여, app이 머리 상자 위치를 코드에 기록한다.
 
 ## 5. 머리 상자 글
 
@@ -240,6 +242,8 @@ public final class SequenceDiagramConverter {
    *           rect가 아닌 blockStart마다 key {@code frame:<i>} UMLFrame,
    *           짝이 있는 rect 아닌 blockDivider마다 key {@code divider:<i>} Relation,
    *           배치 위치와 참여자를 찾은 note마다 key {@code note:<i>} UMLNote 하나. i는 문장 목록의 0부터 센 위치.
+   *           name에 공백이 없으면 그 참여자의 머리 상자·몸통·활성 막대의 패널 글 마지막 줄 == "group=seq-" + name.
+   *           name에 공백이 있는 참여자 및 메시지·틀·구분선·note에는 그룹 설정 줄을 더하지 않음.
    *           머리 상자, 몸통, 문장 요소 순으로 넣고, 문장 요소는 i 순서다.
    *           세로 커서는 모든 머리 상자 아래 끝의 최댓값 + 20에서 시작해 설계 7절 규칙으로 진행한다.
    *           몸통 아래 끝 == 마지막 커서 + 20.
@@ -277,15 +281,15 @@ public final class SequenceDiagramConverter {
 
 | 키 | 요소 | 좌표와 크기 (x, y, w, h) | 패널 글 | 상대점 |
 | --- | --- | --- | --- | --- |
-| `participant:A` | `UMLGeneric` | 20, 20, 80, 30 | `A` | |
-| `participant:B` | `UMLGeneric` | 180, 20, 80, 30 | `B` | |
-| `lifeline:A` | `UMLGeneric` | 50, 50, 20, 580 | `bg=#e0e0e0` | |
-| `lifeline:B` | `UMLGeneric` | 210, 50, 20, 580 | `bg=#e0e0e0` | |
+| `participant:A` | `UMLGeneric` | 20, 20, 80, 30 | `A\ngroup=seq-A` | |
+| `participant:B` | `UMLGeneric` | 180, 20, 80, 30 | `B\ngroup=seq-B` | |
+| `lifeline:A` | `UMLGeneric` | 50, 50, 20, 580 | `bg=#e0e0e0\ngroup=seq-A` | |
+| `lifeline:B` | `UMLGeneric` | 210, 50, 20, 580 | `bg=#e0e0e0\ngroup=seq-B` | |
 | `frame:0` | `UMLFrame` | 10, 80, 260, 80 | `loop [매 초]\nlayer=-1` | |
 | `message:1` | `Relation` | 60, 110, 160, 30 | `lt=->>>\nping` | `10.0;20.0;150.0;20.0` |
 | `frame:3` | `UMLFrame` | 10, 180, 260, 200 | `alt [성공]\nlayer=-1` | |
 | `message:4` | `Relation` | 60, 210, 160, 30 | `lt=->>>\nok` | `150.0;20.0;10.0;20.0` |
-| `activation:5` | `UMLGeneric` | 50, 230, 20, 40 | `bg=#ffffff\nlayer=1` | |
+| `activation:5` | `UMLGeneric` | 50, 230, 20, 40 | `bg=#ffffff\nlayer=1\ngroup=seq-A` | |
 | `message:6` | `Relation` | 60, 250, 160, 30 | `lt=.>>>\nack` | `10.0;20.0;150.0;20.0` |
 | `divider:8` | `Relation` | 0, 280, 280, 30 | `lt=.\n[실패]` | `10.0;20.0;270.0;20.0` |
 | `message:9` | `Relation` | 60, 330, 160, 30 | `lt=->>>\nerror` | `150.0;20.0;10.0;20.0` |

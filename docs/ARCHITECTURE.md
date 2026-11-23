@@ -68,7 +68,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - 1차는 참여자·메시지만 그림. 활성 막대·블록·note는 건너뛴 목록으로 돌려줌
 - 좌표는 확대 100%(grid 10) 기준 px. 처음 배치는 참여자 가로 순서, 문장 세로 순서(무작위 없음). 다시 맞출 때는 이름이 같은 참여자의 위치 유지
 - 외부 연결: 입력은 parser의 `com.easyuml.parser.model`(`docs/contracts/model-json.md` §5), 고정 위치는 sync `LayoutComments`가 읽은 `Map<String, Point>`, `ElementSpec`·`TextMeasurer`는 class(`com.easyuml.classdiagram`) 것을 씀
-- 현황: 모델 → 시퀀스 요소 — 구현 완료(공개 함수 `SequenceDiagramConverter.convert`의 머리 상자 글·크기, 배치, 메시지 경로, 고정 위치·이전 위치 유지, 새 참여자 겹침 방지, 활성 막대·묶음·note 그리기). 캔버스 반영은 app의 `DiagramApplier`가 맡는다.
+- 현황: 모델 → 시퀀스 요소 — 구현 완료(공개 함수 `SequenceDiagramConverter.convert`의 머리 상자 글·크기, 배치, 메시지 경로, 고정 위치·이전 위치 유지, 새 참여자 겹침 방지, 활성 막대·묶음·note 그리기). 캔버스 반영은 app의 `DiagramApplier`가 맡는다., 참여자 부분 묶음(group)
 
 ### sync
 - 구현: `umlet-standalone`의 `com.easyuml.sync.LayoutComments`. 사용법은 `docs/sync/layout-comments.md`

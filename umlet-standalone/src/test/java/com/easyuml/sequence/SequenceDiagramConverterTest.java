@@ -45,15 +45,15 @@ public class SequenceDiagramConverterTest {
 		SequenceLayout l = convert(Examples.model("07-seq-blocks"));
 
 		int i = 0;
-		assertSpec(l.specs.get(i++), "participant:A", ElementId.UMLGeneric, 20, 20, 80, 30, "A", "");
-		assertSpec(l.specs.get(i++), "participant:B", ElementId.UMLGeneric, 180, 20, 80, 30, "B", "");
-		assertSpec(l.specs.get(i++), "lifeline:A", ElementId.UMLGeneric, 50, 50, 20, 580, "bg=#e0e0e0", "");
-		assertSpec(l.specs.get(i++), "lifeline:B", ElementId.UMLGeneric, 210, 50, 20, 580, "bg=#e0e0e0", "");
+		assertSpec(l.specs.get(i++), "participant:A", ElementId.UMLGeneric, 20, 20, 80, 30, "A\ngroup=seq-A", "");
+		assertSpec(l.specs.get(i++), "participant:B", ElementId.UMLGeneric, 180, 20, 80, 30, "B\ngroup=seq-B", "");
+		assertSpec(l.specs.get(i++), "lifeline:A", ElementId.UMLGeneric, 50, 50, 20, 580, "bg=#e0e0e0\ngroup=seq-A", "");
+		assertSpec(l.specs.get(i++), "lifeline:B", ElementId.UMLGeneric, 210, 50, 20, 580, "bg=#e0e0e0\ngroup=seq-B", "");
 		assertSpec(l.specs.get(i++), "frame:0", ElementId.UMLFrame, 10, 80, 260, 80, "loop [매 초]\nlayer=-1", "");
 		assertSpec(l.specs.get(i++), "message:1", ElementId.Relation, 60, 110, 160, 30, "lt=->>>\nping", "10.0;20.0;150.0;20.0");
 		assertSpec(l.specs.get(i++), "frame:3", ElementId.UMLFrame, 10, 180, 260, 200, "alt [성공]\nlayer=-1", "");
 		assertSpec(l.specs.get(i++), "message:4", ElementId.Relation, 60, 210, 160, 30, "lt=->>>\nok", "150.0;20.0;10.0;20.0");
-		assertSpec(l.specs.get(i++), "activation:5", ElementId.UMLGeneric, 50, 230, 20, 40, "bg=#ffffff\nlayer=1", "");
+		assertSpec(l.specs.get(i++), "activation:5", ElementId.UMLGeneric, 50, 230, 20, 40, "bg=#ffffff\nlayer=1\ngroup=seq-A", "");
 		assertSpec(l.specs.get(i++), "message:6", ElementId.Relation, 60, 250, 160, 30, "lt=.>>>\nack", "10.0;20.0;150.0;20.0");
 		assertSpec(l.specs.get(i++), "divider:8", ElementId.Relation, 0, 280, 280, 30, "lt=.\n[실패]", "10.0;20.0;270.0;20.0");
 		assertSpec(l.specs.get(i++), "message:9", ElementId.Relation, 60, 330, 160, 30, "lt=->>>\nerror", "150.0;20.0;10.0;20.0");
@@ -81,10 +81,41 @@ public class SequenceDiagramConverterTest {
 	@Test
 	public void example06HeaderTextsUseLabelAndActorLine() {
 		SequenceLayout l = convert(Examples.model("06-seq-basic"));
-		assertEquals("앨리스", l.find("participant:A").getPanelAttributes());
-		assertEquals("<<actor>>\nBob", l.find("participant:B").getPanelAttributes());
-		assertEquals("C", l.find("participant:C").getPanelAttributes());
+		assertEquals("앨리스\ngroup=seq-A", l.find("participant:A").getPanelAttributes());
+		assertEquals("<<actor>>\nBob\ngroup=seq-B", l.find("participant:B").getPanelAttributes());
+		assertEquals("C\ngroup=seq-C", l.find("participant:C").getPanelAttributes());
 		assertEquals(ElementId.UMLGeneric, l.find("lifeline:C").getId());
+	}
+
+	@Test
+	public void everyParticipantPartSharesOneGroup() {
+		SequenceLayout layout = convert(Examples.model("07-seq-blocks"));
+		assertLastPanelLine("group=seq-A", layout.find("participant:A"));
+		assertLastPanelLine("group=seq-A", layout.find("lifeline:A"));
+		assertLastPanelLine("group=seq-A", layout.find("activation:5"));
+		assertLastPanelLine("group=seq-B", layout.find("participant:B"));
+		assertLastPanelLine("group=seq-B", layout.find("lifeline:B"));
+		for (ElementSpec spec : layout.specs) {
+			String key = spec.getKey();
+			if (key.startsWith("message:") || key.startsWith("frame:") || key.startsWith("divider:") || key.startsWith("note:")) {
+				assertFalse(key, spec.getPanelAttributes().contains("group="));
+			}
+		}
+	}
+
+	private static void assertLastPanelLine(String expected, ElementSpec spec) {
+		String panel = spec.getPanelAttributes();
+		assertEquals(spec.getKey(), expected, panel.substring(panel.lastIndexOf('\n') + 1));
+	}
+
+	@Test
+	public void participantNameWithWhitespaceHasNoGroup() {
+		String name = "Alice Smith";
+		SequenceLayout layout = convert(Examples.model(Collections.singletonList(Examples.participant(name, "앨리스", "participant")),
+				Arrays.asList(activation("activate", name), activation("deactivate", name))));
+		assertEquals("앨리스", layout.find("participant:" + name).getPanelAttributes());
+		assertEquals("bg=#e0e0e0", layout.find("lifeline:" + name).getPanelAttributes());
+		assertEquals("bg=#ffffff\nlayer=1", layout.find("activation:0").getPanelAttributes());
 	}
 
 	@Test
