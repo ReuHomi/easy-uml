@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.event.KeyEvent;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
@@ -11,10 +12,15 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import javax.swing.InputMap;
+import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
+import javax.swing.JTextArea;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.text.DefaultEditorKit;
 
 import org.junit.Test;
 
@@ -24,6 +30,20 @@ import com.easyuml.parser.model.ParseResult;
 public class CodeEditorPanelTest {
 
 	private static final long WAIT_SECONDS = 5;
+
+	@Test
+	public void cmdShortcutsGoToTheCodeAreaNotTheMenu() {
+		JTextArea area = new JTextArea();
+		int cmd = KeyEvent.META_DOWN_MASK;
+		CodeEditorPanel.bindMenuShortcuts(area, cmd);
+
+		InputMap inputMap = area.getInputMap(JComponent.WHEN_FOCUSED);
+		assertEquals(DefaultEditorKit.copyAction, inputMap.get(KeyStroke.getKeyStroke(KeyEvent.VK_C, cmd)));
+		assertEquals(DefaultEditorKit.pasteAction, inputMap.get(KeyStroke.getKeyStroke(KeyEvent.VK_V, cmd)));
+		assertEquals(DefaultEditorKit.cutAction, inputMap.get(KeyStroke.getKeyStroke(KeyEvent.VK_X, cmd)));
+		assertEquals(DefaultEditorKit.selectAllAction, inputMap.get(KeyStroke.getKeyStroke(KeyEvent.VK_A, cmd)));
+		assertTrue(area.getActionMap().get(DefaultEditorKit.pasteAction) != null);
+	}
 
 	private static final class Fixture {
 		final CodeEditorPanel editor;

@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.event.KeyEvent;
 import java.io.File;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -12,18 +13,23 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+import javax.swing.InputMap;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.text.DefaultEditorKit;
 
 import com.baselet.control.basics.geom.Point;
+import com.baselet.control.constants.SystemInfo;
 import com.baselet.diagram.DrawPanel;
 import com.baselet.util.logging.Logger;
 import com.baselet.util.logging.LoggerFactory;
@@ -83,6 +89,7 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		codeArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
 		codeArea.setTabSize(2);
 		codeArea.getAccessibleContext().setAccessibleName("Mermaid 코드 입력");
+		bindMenuShortcuts(codeArea, SystemInfo.META_KEY.getMaskDown());
 
 		status.setFont(status.getFont().deriveFont(11f));
 		add(title, BorderLayout.NORTH);
@@ -104,6 +111,22 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 				onTextChanged();
 			}
 		});
+	}
+
+	/**
+	 * Purpose:  macOS의 Metal 테마에서 JTextArea 기본 단축키는 Ctrl 조합뿐이라, Cmd+C/V/X/A가
+	 *           코드창을 지나 Edit 메뉴(캔버스 복사·붙여 넣기)로 간다. 코드창이 먼저 처리하도록 묶는다.
+	 * Requires: area != null && shortcutMask는 KeyEvent의 *_DOWN_MASK 값
+	 * Ensures:  area의 WHEN_FOCUSED 입력 맵에서 (C|V|X|A) + shortcutMask가
+	 *           각각 DefaultEditorKit의 copy|paste|cut|selectAll 동작을 가리킨다
+	 * Effects:  area의 WHEN_FOCUSED 입력 맵을 바꾼다
+	 */
+	static void bindMenuShortcuts(JTextArea area, int shortcutMask) {
+		InputMap inputMap = area.getInputMap(JComponent.WHEN_FOCUSED);
+		inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_C, shortcutMask), DefaultEditorKit.copyAction);
+		inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_V, shortcutMask), DefaultEditorKit.pasteAction);
+		inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_X, shortcutMask), DefaultEditorKit.cutAction);
+		inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_A, shortcutMask), DefaultEditorKit.selectAllAction);
 	}
 
 	/**
