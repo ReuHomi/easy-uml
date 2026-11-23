@@ -12,11 +12,12 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Scanner;
 
 import javax.swing.JEditorPane;
@@ -27,6 +28,7 @@ import com.baselet.control.constants.Constants;
 import com.baselet.control.constants.SystemInfo;
 import com.baselet.control.enums.Metakey;
 import com.baselet.control.enums.Program;
+import com.baselet.control.enums.RuntimeType;
 import com.baselet.control.util.Utils;
 import com.baselet.gui.CurrentGui;
 import com.baselet.gui.listener.HyperLinkActiveListener;
@@ -56,7 +58,7 @@ public class StartUpHelpText extends JEditorPane implements ContainerListener, C
 		addMouseListener(new DelegatingMouseListener());
 		updateHtmlBackground();
 		try {
-			if (UpdateCheckTimerTask.getInstance().getFilename() == null) {
+			if (Program.getInstance().getRuntimeType() == RuntimeType.STANDALONE || UpdateCheckTimerTask.getInstance().getFilename() == null) {
 				showHTML(createTempFileWithText(getDefaultTextWithReplacedSystemspecificMetakeys()));
 			}
 			else {
@@ -107,6 +109,7 @@ public class StartUpHelpText extends JEditorPane implements ContainerListener, C
 
 	private void showHTML(String filename) throws MalformedURLException, IOException {
 		updateHtmlBackground();
+		putClientProperty("charset", StandardCharsets.UTF_8.name());
 		this.setPage(new URL("file:///" + filename));
 		addHyperlinkListener(new HyperLinkActiveListener());
 		setEditable(false);
@@ -117,9 +120,7 @@ public class StartUpHelpText extends JEditorPane implements ContainerListener, C
 	static String createTempFileWithText(String textToWriteIntoFile) throws IOException {
 		File tempFile = File.createTempFile(Program.getInstance().getProgramName() + "_startupfile", ".html");
 		tempFile.deleteOnExit();
-		FileWriter w = new FileWriter(tempFile);
-		w.write(textToWriteIntoFile);
-		w.close();
+		Files.write(tempFile.toPath(), textToWriteIntoFile.getBytes(StandardCharsets.UTF_8));
 		return tempFile.getAbsolutePath();
 	}
 
@@ -127,7 +128,7 @@ public class StartUpHelpText extends JEditorPane implements ContainerListener, C
 		StringBuilder sb = new StringBuilder("");
 		Scanner sc = null;
 		try {
-			sc = new Scanner(getStartUpFileName());
+			sc = new Scanner(getStartUpFileName(), StandardCharsets.UTF_8.name());
 			while (sc.hasNextLine()) {
 				String line = sc.nextLine();
 				if (SystemInfo.META_KEY == Metakey.CTRL) {

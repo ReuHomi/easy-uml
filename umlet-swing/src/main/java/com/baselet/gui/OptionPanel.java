@@ -83,20 +83,23 @@ public class OptionPanel extends JPanel implements ActionListener {
 		this.add(show_grid);
 		this.add(new JLabel("Enable Custom Elements"));
 		this.add(enable_custom_elements);
-		this.add(new JLabel("Check for " + Program.getInstance().getProgramName() + " updates"));
-		this.add(checkForUpdates);
-		if (Program.getInstance().getRuntimeType() == RuntimeType.STANDALONE) {
-			this.add(new JLabel(Program.getInstance().getProgramName() + " style"));
+		boolean standalone = Program.getInstance().getRuntimeType() == RuntimeType.STANDALONE;
+		if (standalone) {
+			this.add(new JLabel(CurrentGui.getInstance().getGui().getDisplayName() + " style"));
 			this.add(ui_manager);
+		}
+		else {
+			this.add(new JLabel("Check for " + Program.getInstance().getProgramName() + " updates"));
+			this.add(checkForUpdates);
+			this.add(new JLabel("Properties panel fontsize (requires restart)"));
+			this.add(propertiesPanelFontsize);
+			this.add(new JLabel("Properties panel line wrap (requires restart)"));
+			this.add(propertiesPanelLineWrap);
+			this.add(new JLabel("Properties panel line numbers (requires restart)"));
+			this.add(propertiesPanelLineNumbers);
 		}
 		this.add(new JLabel("Default fontsize"));
 		this.add(default_fontsize);
-		this.add(new JLabel("Properties panel fontsize (requires restart)"));
-		this.add(propertiesPanelFontsize);
-		this.add(new JLabel("Properties panel line wrap (requires restart)"));
-		this.add(propertiesPanelLineWrap);
-		this.add(new JLabel("Properties panel line numbers (requires restart)"));
-		this.add(propertiesPanelLineNumbers);
 		JLabel uiScaleLabel = new JLabel("UI Scale for hi res monitors (requires restart)");
 		String uiScaleToolTip = "Overwrite the default scaling which is determined by your OS (some OS only accept integers)";
 		uiScaleLabel.setToolTipText(uiScaleToolTip);
@@ -142,7 +145,7 @@ public class OptionPanel extends JPanel implements ActionListener {
 		parent.add(button_panel);
 		parent.add(Box.createRigidArea(new Dimension(0, 20)));
 
-		optionframe = new JFrame(Program.getInstance().getProgramName() + " Options");
+		optionframe = new JFrame(CurrentGui.getInstance().getGui().getDisplayName() + " Options");
 		optionframe.setContentPane(parent);
 		optionframe.pack(); // autoresize of the optionframe
 	}

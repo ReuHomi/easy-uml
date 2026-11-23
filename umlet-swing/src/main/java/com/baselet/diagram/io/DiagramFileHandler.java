@@ -58,7 +58,7 @@ public class DiagramFileHandler {
 	private final HashMap<String, FileFilter> filters = new HashMap<String, FileFilter>();
 	private final HashMap<FileFilter, String> fileextensions = new HashMap<FileFilter, String>();
 
-	private final OwnFileFilter filterxml = new OwnFileFilter(Program.getInstance().getExtension(), Program.getInstance().getProgramName() + " diagram format");
+	private final OwnFileFilter filterxml = new OwnFileFilter(Program.getInstance().getExtension(), "UMLet 형식");
 	private final OwnFileFilter filterbmp = new OwnFileFilter("bmp", "BMP");
 	private final OwnFileFilter filtereps = new OwnFileFilter("eps", "EPS");
 	private final OwnFileFilter filtergif = new OwnFileFilter("gif", "GIF");

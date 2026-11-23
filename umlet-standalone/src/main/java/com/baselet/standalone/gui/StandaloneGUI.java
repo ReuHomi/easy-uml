@@ -1,7 +1,6 @@
 package com.baselet.standalone.gui;
 
 import java.awt.Color;
-import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Frame;
 import java.io.File;
@@ -10,6 +9,7 @@ import java.util.Objects;
 
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
+import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
@@ -17,6 +17,7 @@ import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
 
 import com.baselet.control.CanCloseProgram;
+import com.baselet.control.HandlerElementMap;
 import com.baselet.control.Main;
 import com.baselet.control.config.Config;
 import com.baselet.control.constants.Constants;
@@ -32,9 +33,22 @@ import com.baselet.gui.BaseGUI;
 import com.baselet.gui.pane.OwnSyntaxPane;
 import com.baselet.util.logging.Logger;
 import com.baselet.util.logging.LoggerFactory;
+import com.easyuml.app.FontSizeMenu;
 import com.easyuml.app.MermaidFileController;
 
 public class StandaloneGUI extends BaseGUI {
+
+	public static final String APPLICATION_NAME = "easy-uml";
+
+	@Override
+	public String getDisplayName() {
+		return APPLICATION_NAME;
+	}
+
+	@Override
+	protected boolean canEditCustomElements() {
+		return false;
+	}
 
 	private final Logger log = LoggerFactory.getLogger(StandaloneGUI.class);
 
@@ -136,7 +150,7 @@ public class StandaloneGUI extends BaseGUI {
 
 	@Override
 	public String getSelectedPalette() {
-		return guiBuilder.getPaletteList().getSelectedItem().toString();
+		return (String) guiBuilder.getPaletteList().getSelectedItem();
 	}
 
 	@Override
@@ -196,25 +210,7 @@ public class StandaloneGUI extends BaseGUI {
 
 	@Override
 	public void setCustomPanelEnabled(boolean enable) {
-		guiBuilder.setCustomPanelEnabled(enable);
-		menuBuilder.setNewCustomElementMenuItemsEnabled(!enable); // disable "New" menu items if panel is visible
-		setDrawPanelEnabled(!enable);
-	}
-
-	private void setDrawPanelEnabled(boolean enable) {
-		JTabbedPane diagramtabs = guiBuilder.getDiagramtabs();
-		guiBuilder.getPalettePanel().setEnabled(enable);
-		for (Component c : guiBuilder.getPalettePanel().getComponents()) {
-			c.setEnabled(enable);
-		}
-		diagramtabs.setEnabled(enable);
-		for (Component c : diagramtabs.getComponents()) {
-			c.setEnabled(enable);
-		}
-		for (int i = 0; i < diagramtabs.getTabCount(); i++) {
-			diagramtabs.getTabComponentAt(i).setEnabled(enable);
-		}
-		guiBuilder.getSearchField().setEnabled(enable);
+		// 화면에 없는 사용자 정의 편집기가 캔버스를 비활성화하지 않는다.
 	}
 
 	@Override
@@ -229,8 +225,7 @@ public class StandaloneGUI extends BaseGUI {
 
 	@Override
 	public void setCustomElementSelected(boolean selected) {
-		// Custom Element Edit is only enabled if a CE is selected and the panel is not visible
-		menuBuilder.setEditCustomElementMenuItemEnabled(selected && !guiBuilder.getCustomPanel().isVisible());
+		// 선택에 따라 켤 사용자 정의 편집 메뉴가 없다.
 	}
 
 	@Override
@@ -250,12 +245,12 @@ public class StandaloneGUI extends BaseGUI {
 
 	@Override
 	public int getMainSplitPosition() {
-		return guiBuilder.getMainSplit().getDividerLocation();
+		return Config.getInstance().getMain_split_position();
 	}
 
 	@Override
 	public int getRightSplitPosition() {
-		return guiBuilder.getRightSplit().getDividerLocation();
+		return Config.getInstance().getRight_split_position();
 	}
 
 	@Override
@@ -291,7 +286,15 @@ public class StandaloneGUI extends BaseGUI {
 
 	@Override
 	public void focusPropertyPane() {
-		guiBuilder.getPropertyTextPane().getTextComponent().requestFocus();
+		// 분리된 속성 패널로 포커스를 옮기지 않는다.
+	}
+
+	@Override
+	public JPopupMenu getContextMenu(GridElement element) {
+		JPopupMenu menu = super.getContextMenu(element);
+		DiagramHandler handler = HandlerElementMap.getHandlerForElement(element);
+		menu.add(FontSizeMenu.create(handler, handler.getDrawPanel().getSelector().getSelectedElements()));
+		return menu;
 	}
 
 	@Override
