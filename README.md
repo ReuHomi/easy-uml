@@ -83,6 +83,6 @@ mvn -B -pl umlet-standalone -am clean install -P checks
 
 ## 라이선스와 출처
 
-이 프로젝트는 [UMLet](https://github.com/umlet/umlet)(GPL v3)을 바탕으로 만들었고, 같은 GPL v3를 따릅니다(LICENCE.txt). Mermaid 문법 파일은 [Mermaid](https://github.com/mermaid-js/mermaid)(MIT) 12.0.0에서 가져와 고쳤습니다.
+이 프로젝트는 [UMLet](https://github.com/umlet/umlet)(GPL v3)을 바탕으로 만들었고, 같은 GPL v3를 따릅니다(`LICENCE.txt`). Mermaid 문법 파일은 [Mermaid](https://github.com/mermaid-js/mermaid)(MIT) 12.0.0에서 가져와 고쳤습니다.
 
-UMLet 원본 README는 [`docs/umlet-original-README.md`](docs/umlet-original-README.md)에 있습니다.
+UMLet 원본 README는 `docs/umlet-original-README.md`에 있습니다.
