@@ -16,6 +16,9 @@ import com.easyuml.classdiagram.TextMeasurer;
 import com.easyuml.parser.MermaidParser;
 import com.easyuml.parser.model.ClassModel;
 import com.easyuml.parser.model.ParseResult;
+import com.easyuml.parser.model.SequenceModel;
+import com.easyuml.sequence.SequenceDiagramConverter;
+import com.easyuml.sequence.SequenceLayout;
 import com.easyuml.sync.LayoutComments;
 
 /**
@@ -83,6 +86,41 @@ final class PipelineSupport {
 
 	/** 그 key의 bounds. 없으면 AssertionError. */
 	static Rectangle boundsOf(ClassLayout layout, String key) {
+		ElementSpec element = layout.find(key);
+		if (element == null) {
+			throw new AssertionError("key가 없다: " + key + " (있는 key: " + keys(layout) + ")");
+		}
+		return element.getBounds();
+	}
+
+	/**
+	 * Purpose:  글을 해석하고 시퀀스 변환까지 한다. 고정 위치는 sync의 LayoutComments로 읽는다.
+	 * Requires: parser != null && text != null && previous는 같은 화면의 이전 결과 또는 null
+	 * Ensures:  해석 실패 또는 kind != "sequence"이면 errors를 포함한 AssertionError를 던진다.
+	 *           그 외에는 result == SequenceDiagramConverter.convert(model, LayoutComments.readComments(model.getComments()), previous, MEASURER)
+	 * Effects:  parser.parse가 하는 일(진짜 파서면 브리지 프로그램과 통신)
+	 */
+	static SequenceLayout drawSequence(MermaidParser parser, String text, SequenceLayout previous) {
+		ParseResult parsed = parser.parse(text);
+		if (!parsed.isOk() || !"sequence".equals(parsed.getKind())) {
+			throw new AssertionError("시퀀스 글이 아니거나 해석에 실패했다. ok=" + parsed.isOk() + ", kind=" + parsed.getKind()
+					+ ", errors=" + parsed.getErrors());
+		}
+		SequenceModel model = parsed.getSequenceModel();
+		return SequenceDiagramConverter.convert(model, LayoutComments.readComments(model.getComments()), previous, MEASURER);
+	}
+
+	/** 요소의 key를 순서대로. */
+	static List<String> keys(SequenceLayout layout) {
+		List<String> result = new ArrayList<String>();
+		for (ElementSpec element : layout.getElements()) {
+			result.add(element.getKey());
+		}
+		return result;
+	}
+
+	/** 그 key의 bounds(확대 100% 기준 절대 px). 없으면 AssertionError. */
+	static Rectangle boundsOf(SequenceLayout layout, String key) {
 		ElementSpec element = layout.find(key);
 		if (element == null) {
 			throw new AssertionError("key가 없다: " + key + " (있는 key: " + keys(layout) + ")");

@@ -49,7 +49,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - 현황: Mermaid 클래스·시퀀스 해석(Node 브리지) — 구현 완료. 약속 예시 11쌍 일치, 공식 예제 76개 호환
 - 현황: 모델 JSON Java 입구(가짜 파서) — 구현 완료
 - 현황: Java에서 진짜 파서 호출(`NodeMermaidParser`) — 구현 완료. 예시 11쌍이 가짜 파서와 같은 결과. 다른 영역 연결과 Node 없는 PC용 설치 묶음 남음
-- 현황: 통합 테스트 틀 — 구현 중. 클래스 경로 완료. 배치 주석 읽기·쓰기는 sync의 `LayoutComments`를 거침. sequence 변환은 들어오면 더함
+- 현황: 통합 테스트 — 구현 완료. 클래스·시퀀스 경로, 배치 주석 왕복, 저장·다시 열기
 
 ### class
 - 설계 초안: `docs/class/design.md`. 코드는 `umlet-standalone`의 `com.easyuml.classdiagram`
