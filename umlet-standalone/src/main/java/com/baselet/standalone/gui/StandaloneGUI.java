@@ -34,6 +34,7 @@ import com.baselet.gui.pane.OwnSyntaxPane;
 import com.baselet.util.logging.Logger;
 import com.baselet.util.logging.LoggerFactory;
 import com.easyuml.app.FontSizeMenu;
+import com.easyuml.app.RouteMenu;
 import com.easyuml.app.MermaidFileController;
 
 public class StandaloneGUI extends BaseGUI {
@@ -294,6 +295,7 @@ public class StandaloneGUI extends BaseGUI {
 		JPopupMenu menu = super.getContextMenu(element);
 		DiagramHandler handler = HandlerElementMap.getHandlerForElement(element);
 		menu.add(FontSizeMenu.create(handler, handler.getDrawPanel().getSelector().getSelectedElements()));
+		menu.add(RouteMenu.create(handler, handler.getDrawPanel().getSelector().getSelectedElements()));
 		return menu;
 	}
 

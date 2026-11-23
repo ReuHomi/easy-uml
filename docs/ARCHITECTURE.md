@@ -61,6 +61,8 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - 외부 연결: 입력은 parser의 모델 Java 형식(`docs/contracts/model-json.md`), 고정 위치는 sync가 `layout-comment.md`에서 읽어 넘김
 - `convert(model, fixed, sizes, fonts, previous, measurer)`: 손으로 정한 크기(`%% @size`)와 글자 크기(`%% @font`)를 받는다. 상자 크기 == max(올림10(주석 크기), 필요 크기), 글자 크기는 패널 글 `fontsize=` 줄과 `ScaledTextMeasurer`(14pt 기준 비례)로 잰 필요 크기. `ColorText.toUmletColor`는 CSS 회색 이름(`darkgray` 등)을 UMLet 이름(`dark_gray`)으로 바꾼다
 - 현황: 손으로 정한 크기·글자 크기 그리기(#45) — 구현 완료. 단위 테스트 통과, CI 확인 남음
+- `RelationRoute`: 손으로 바꾼 연결선 경로(끝점은 상자 변·거리, 꺾임점은 절대 좌표). `convert(..., routes, previous, measurer)`가 관계 index별 경로를 받아 자동 직선 대신 그린다
+- 현황: 손으로 바꾼 연결선 경로 그리기(#45 2단계) — 구현 완료. 단위 테스트 통과, CI 확인 남음
 - 현황: 모델 → 클래스 상자·연결선 요소 목록 — 구현 완료(공개 함수 `ClassDiagramConverter.convert`: 패널 글, 상자 크기, 계층 배치, 연결선 경로, 고정 위치·이전 위치 유지, 새 클래스를 관계 근처 빈 칸에 두기). 캔버스 반영은 app `DiagramApplier`(#33). 화면에서 모양 확인 남음
 
 ### sequence
@@ -84,6 +86,8 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - 현황: 배치 주석 읽기·쓰기 — 구현 완료. 단위 테스트 통과, parser 통합 테스트 대역 교체와 화면 연결 남음. 범위 밖 좌표 무시, classDiagram-v2 인식
 - `CanvasMoves`는 요소 key → 이름, 화면 px → 확대 100% 기준 좌표, 옮긴 상자 고르기, 여러 상자 기록을 맡는다. 이벤트 감지와 코드창 반영은 app 호출부가 담당한다.
 - 캔버스 꾸밈 → 코드(#45 1단계): `BoxComments`(`%% @size`·`%% @font` 읽기·쓰기), `ClassStyles`(클래스 색을 Mermaid `style` 문장으로 되쓰기, 결과 색을 `ClassColors`로 확인), `CanvasStyles`(바뀐 꾸밈 고르기·한꺼번에 쓰기·적지 못한 꾸밈 돌려주기), `BoxLook`(상자 하나의 크기·bg·fg·fontsize). 사용법은 `docs/sync/canvas-styles.md`, 약속은 `layout-comment.md` 7절
+- 연결선 경로 → 코드(#45 2단계): `RelationIds`(관계 ID, `id-rule.md` 2절), `RouteComments`(`%% @route` 읽기·쓰기). 사용법은 `docs/sync/relation-routes.md`, 약속은 `layout-comment.md` 8절
+- 현황: 캔버스 연결선 꺾임·끝점 → 코드 — 구현 완료. 단위·통합 테스트 통과, CI와 실제 화면 확인 남음. lollipop·시퀀스 메시지는 범위 밖
 - 현황: 캔버스 크기·클래스 색·글자 크기 → 코드 — 구현 완료. 단위·통합 테스트 통과, app 화면 연결 완료, CI 확인 남음. 참여자 색, 관계선·메시지 글자 크기·색, 선 꺾임, 글 내용은 범위 밖
 - 현황: 캔버스 상자 이동 → 코드 반영 — 구현 중. sync 순수 함수 구현 완료, app 이벤트 연결 남음. 구조 편집(추가·삭제·이름 변경)은 범위 밖
 
@@ -92,9 +96,9 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 
 `DiagramApplier`는 class·sequence 변환 결과의 `ElementSpec`을 UMLet 요소로 만들어 캔버스에 반영한다. 이전에 생성한 요소만 교체하고 수동 추가 요소를 보존한다. 기존 클래스·참여자 상자의 이동 위치와 `LayoutComments`의 고정 위치를 다음 배치에 전달한다. 생성한 요소에 마우스 놓기 감지를 달아, 놓은 뒤 위치가 바뀐 클래스·참여자 머리 상자를 `CanvasMoves`로 골라 `CodeEditorPanel`에 넘긴다. `CodeEditorPanel`은 `CanvasMoves.writeAll`로 `%% @layout` 줄을 코드에 적고 커서 위치를 유지한다. `DiagramApplier`는 요소를 명령 기록 없이 바꾸므로, 다시 그릴 때마다 UMLet 되돌리기 기록을 비운다(지운 요소가 되살아나지 않게). 코드창이 공백뿐이 되면 같은 EDT 작업이 끝난 뒤 생성 요소를 지우고 수동 요소는 남긴다(`DiagramApplier.clear`).
 
-캔버스에서 클래스·참여자 상자의 크기를 끌어 바꾸거나(놓을 때), 색·글자 크기 메뉴를 쓰거나, 되돌리면(UMLet `Controller.addCommandListener`) `DiagramApplier.reportStyles`가 바뀐 꾸밈을 골라 `CodeEditorPanel.onBoxesRestyled`가 `CanvasStyles.write`로 코드에 바로 적는다(`%% @size`, `%% @font`, 클래스 `style`). 그 뒤 보통처럼 다시 그리므로 다른 상자를 옮기거나 코드를 고쳐도 꾸밈이 남는다.
+캔버스에서 클래스·참여자 상자의 크기를 끌어 바꾸거나(놓을 때), 색·글자 크기 메뉴를 쓰거나, 되돌리면(UMLet `Controller.addCommandListener`) `DiagramApplier.reportStyles`가 바뀐 꾸밈을 골라 `CodeEditorPanel.onBoxesRestyled`가 `CanvasStyles.write`로 코드에 바로 적는다(`%% @size`, `%% @font`, 클래스 `style`). 그 뒤 보통처럼 다시 그리므로 다른 상자를 옮기거나 코드를 고쳐도 꾸밈이 남는다. 연결선을 꺾거나 끝점을 옮기면 같은 흐름으로 `DiagramApplier.reportRoutes` → `CodeEditorPanel.onRoutesChanged`가 `%% @route` 줄을 적는다. 상자만 옮겨 붙은 끝점이 따라간 것은 적지 않는다. 오른쪽 단추 메뉴 "선 자동 경로로"(`RouteMenu`)는 고른 선의 줄을 지운다.
 
-저장 형식은 코드창 글 그대로의 `.mmd`(UTF-8, BOM 없음)다. 저장 직전에 화면의 모든 클래스·참여자 상자 위치를 `%% @layout` 주석으로 적으므로(`CodeEditorPanel.pinBoxPositions`, 코드가 오류 없이 그려진 상태일 때만) 다시 열면 같은 그림이 된다. 이때 화면 위치를 그대로 적을 뿐이므로 캔버스를 다시 그리지 않는다. 다시 그리면 캔버스에서만 바꾼 꾸밈이 지워지기 때문이다. 이때 아직 적지 않은 꾸밈과, 코드만으로 다시 그리면 크기가 달라질 클래스 상자(이전 너비를 지킨 상자)의 `%% @size`도 함께 적는다(`DiagramApplier.stylesToPin`·`rememberStyled`). 적은 위치는 `DiagramApplier.rememberPinned`로 기억해, 저장 뒤 방향키로 옮긴 상자가 다음 코드 수정 때 되돌아가지 않게 한다. `MermaidFileController`가 열기·저장·다른 이름으로 저장·PNG/JPG 내보내기·닫기 확인을 맡고, 대화창은 `SwingDialogs`, 탭 조작은 `UmletTabs` 인터페이스 구현으로 분리한다. `MermaidFiles`는 읽을 때 BOM을 지우고 줄바꿈을 `\n`으로 바꾸며, 같은 폴더의 임시 파일에 쓴 뒤 교체한다. `ImageExport`는 UMLet `OutputHandler`로 캔버스 전체를 그린다. `CodeEditorPanel`은 탭별 파일과 마지막 저장 글을 보관하고, 바뀜 여부를 UMLet 변경 표시(탭 제목 ` *`)와 맞춘다. 파일 메뉴의 Ctrl+O·S·Shift+S·E는 Mermaid 항목이 쓰고, UMLet `.uxf` 항목은 단축키 없이 남긴다. 탭 X·File>Close·창 닫기는 `BaseGUI.confirmCloseDiagram`을 거쳐 바뀐 코드의 `.mmd` 저장을 묻고, `.mmd`에 담기지 않는 캔버스 편집(직접 넣은 요소, 생성 요소의 삭제, 글·선 꺾임 변경, 코드에 적지 못한 색·크기·글자 크기, 코드에 적히지 않은 이동)이 있으면 버려도 되는지 따로 묻는다(`DiagramApplier.hasCanvasOnlyEdits`). UMLet은 화면 끌기·확대 축소 때 모든 요소를 같은 만큼 옮기므로, 생성 요소가 모두 같은 만큼 움직인 경우는 편집으로 보지 않는다. 탭 제목 ` *`도 같은 기준(`MermaidFileController.needsSaving`)을 쓴다. UMLet이 빈 마지막 탭을 새 다이어그램이나 `.uxf`로 바꿔 쓰기 전에 `BaseGUI.canReuseEmptyDiagram`을 물어, 그림 없이 코드만 있는 탭은 남긴다.
+저장 형식은 코드창 글 그대로의 `.mmd`(UTF-8, BOM 없음)다. 저장 직전에 화면의 모든 클래스·참여자 상자 위치를 `%% @layout` 주석으로 적으므로(`CodeEditorPanel.pinBoxPositions`, 코드가 오류 없이 그려진 상태일 때만) 다시 열면 같은 그림이 된다. 이때 화면 위치를 그대로 적을 뿐이므로 캔버스를 다시 그리지 않는다. 다시 그리면 캔버스에서만 바꾼 꾸밈이 지워지기 때문이다. 이때 아직 적지 않은 꾸밈과, 코드만으로 다시 그리면 크기가 달라질 클래스 상자(이전 너비를 지킨 상자)의 `%% @size`도 함께 적는다(`DiagramApplier.stylesToPin`·`rememberStyled`). 아직 적지 않은 연결선 경로도 함께 적는다(`routesToPin`·`rememberRoutes`). 적은 위치는 `DiagramApplier.rememberPinned`로 기억해, 저장 뒤 방향키로 옮긴 상자가 다음 코드 수정 때 되돌아가지 않게 한다. `MermaidFileController`가 열기·저장·다른 이름으로 저장·PNG/JPG 내보내기·닫기 확인을 맡고, 대화창은 `SwingDialogs`, 탭 조작은 `UmletTabs` 인터페이스 구현으로 분리한다. `MermaidFiles`는 읽을 때 BOM을 지우고 줄바꿈을 `\n`으로 바꾸며, 같은 폴더의 임시 파일에 쓴 뒤 교체한다. `ImageExport`는 UMLet `OutputHandler`로 캔버스 전체를 그린다. `CodeEditorPanel`은 탭별 파일과 마지막 저장 글을 보관하고, 바뀜 여부를 UMLet 변경 표시(탭 제목 ` *`)와 맞춘다. 파일 메뉴의 Ctrl+O·S·Shift+S·E는 Mermaid 항목이 쓰고, UMLet `.uxf` 항목은 단축키 없이 남긴다. 탭 X·File>Close·창 닫기는 `BaseGUI.confirmCloseDiagram`을 거쳐 바뀐 코드의 `.mmd` 저장을 묻고, `.mmd`에 담기지 않는 캔버스 편집(직접 넣은 요소, 생성 요소의 삭제, 글·선 꺾임 변경, 코드에 적지 못한 색·크기·글자 크기, 코드에 적히지 않은 이동)이 있으면 버려도 되는지 따로 묻는다(`DiagramApplier.hasCanvasOnlyEdits`). UMLet은 화면 끌기·확대 축소 때 모든 요소를 같은 만큼 옮기므로, 생성 요소가 모두 같은 만큼 움직인 경우는 편집으로 보지 않는다. 탭 제목 ` *`도 같은 기준(`MermaidFileController.needsSaving`)을 쓴다. UMLet이 빈 마지막 탭을 새 다이어그램이나 `.uxf`로 바꿔 쓰기 전에 `BaseGUI.canReuseEmptyDiagram`을 물어, 그림 없이 코드만 있는 탭은 남긴다.
 
 루트 `pom.xml`은 `umlet-elements`, `umlet-res`, `umlet-swing`, `umlet-standalone`만 빌드한다. `MainStandalone`은 설정을 읽은 뒤 GUI 테마가 비어 있으면 초기화한다. 웹·VS Code·Eclipse 소스 디렉터리는 아직 보존한다.
 
@@ -106,6 +110,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - 현황: Mermaid 코드 → UMLet 캔버스 — 구현 완료. 탭별 비동기 파싱, 최신 결과만 EDT 반영, 파서 초기화·파싱 오류 표시, 마지막 캔버스·수동 요소·이동 위치 보존, 다시 그릴 때 되돌리기 기록 비움, 코드를 비우면 생성 요소 지움. Java 11 `clean install -P checks` 통과; 실제 화면 배치 수동 검수 남음
 - 현황: Node 브리지 CI 검증 — 구현 및 GitHub Actions 검증 완료. Node 22.22.2, Node 테스트 47건 통과, `NodeMermaidParserTest` 5건(skip·실패·오류 0), Maven 빌드 및 Umlet Standalone 아티팩트 업로드 성공. [GitHub Actions 실행 결과](https://github.com/ReuHomi/easy-uml/actions/runs/43811415470)
 - 현황: 캔버스 상자 이동 → 코드 — 구현 완료. 마우스로 옮긴 클래스·참여자 머리 상자를 `%% @layout`으로 기록, 여러 상자 동시 이동 포함. 되돌리기·방향키 이동은 감지하지 않음; CI와 실제 화면 확인 남음
+- 현황: 캔버스 연결선 꺾임·끝점 즉시 코드 반영과 저장·다시 열기(#45 2단계) — 구현 완료. 진짜 파서 통합 테스트 7건 통과; CI와 실제 화면 검수 남음
 - 현황: 캔버스 크기·클래스 색·글자 크기 즉시 코드 반영과 저장·다시 열기(#45 1단계) — 구현 완료. 진짜 파서 통합 테스트(편집 → 다른 상자 이동 → 유지, 저장 → 새 창 열기 → 같은 그림) 통과; CI와 실제 화면 검수 남음
 - 현황: 저장·불러오기 — 구현 완료. `.mmd` 열기·저장·다른 이름으로 저장, 닫기 확인(코드·캔버스 편집), 코드만 있는 탭 보호. 단위·통합 테스트(이동 → 저장 → 다시 열기 → 같은 그림) 통과; CI와 실제 화면 검수 남음
 - 현황: PNG·JPG 내보내기 — 구현 완료. UMLet `OutputHandler` 재사용, 캔버스 전체, 기본 이름은 `.mmd` 이름; CI와 실제 화면 검수 남음
@@ -116,8 +121,8 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 | 약속 | 파일 | 정하는 영역 | 쓰는 영역 | 상태 |
 | --- | --- | --- | --- | --- |
 | 모델 JSON 형식 | `docs/contracts/model-json.md` | parser | class, sequence, sync | 구현 중. lollipop 이름 규칙 보강 |
-| 요소 짝짓기(ID) 규칙 | `docs/contracts/id-rule.md` | class, sync | class, sequence, sync | 구현 중 |
-| 배치 정보 주석 형식 | `docs/contracts/layout-comment.md` | sync | class, sequence, app | 구현 중. 7절 `@size`·`@font`·클래스 `style` 되쓰기(#45) 추가 |
+| 요소 짝짓기(ID) 규칙 | `docs/contracts/id-rule.md` | class, sync | class, sequence, sync | 구현 중. 관계 ID를 `@route`가 씀 |
+| 배치 정보 주석 형식 | `docs/contracts/layout-comment.md` | sync | class, sequence, app | 구현 중. 7절 `@size`·`@font`·클래스 `style` 되쓰기(#45), 8절 `@route`(#45 2단계) 추가 |
 | 파서 호출 시점·오류 표시 | `docs/contracts/parser-invocation.md` | app, parser | parser, app | 완료. 300ms 지연 호출, 최신 결과만 EDT 반영, 오류 표시·마지막 캔버스 유지 |
 
 ## 5. 의존성

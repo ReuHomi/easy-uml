@@ -70,6 +70,23 @@ public final class ClassDiagramConverter {
 	 */
 	public static ClassLayout convert(ClassModel model, Map<String, Point> fixed, Map<String, int[]> sizes, Map<String, Integer> fonts,
 			ClassLayout previous, TextMeasurer measurer) {
+		return convert(model, fixed, sizes, fonts, null, previous, measurer);
+	}
+
+	/**
+	 * Purpose:  convert에 손으로 바꾼 연결선 경로(`%% @route`)를 더한다.
+	 * Requires: convert(model, fixed, sizes, fonts, previous, measurer)의 Requires
+	 *           && routes: 관계 index(relations[].index) → 경로. 없으면 null 또는 빈 맵
+	 * Ensures:  routes가 비면 result == convert(model, fixed, sizes, fonts, previous, measurer)
+	 *           && routes[r.index]가 있고 r의 어느 끝도 lollipop이 아니며 양 끝 상자가 있으면,
+	 *              "relation:<index>" 요소의 점 == routes[r.index].points(from 상자, to 상자) (절대 px, toRelationGeometry로 바꿈)
+	 *           && 경로가 있는 관계도 같은 두 상자 사이 다른 선의 벌림 계산에는 그대로 센다
+	 * Effects:  없음
+	 * Contract: docs/contracts/layout-comment.md
+	 */
+	public static ClassLayout convert(ClassModel model, Map<String, Point> fixed, Map<String, int[]> sizes, Map<String, Integer> fonts,
+			Map<Integer, RelationRoute> routes, ClassLayout previous, TextMeasurer measurer) {
+		Map<Integer, RelationRoute> manualRoutes = routes == null ? Collections.<Integer, RelationRoute> emptyMap() : routes;
 		Map<String, Point> fixedPositions = fixed == null ? Collections.<String, Point> emptyMap() : fixed;
 		Map<String, int[]> manualSizes = sizes == null ? Collections.<String, int[]> emptyMap() : sizes;
 		Map<String, Integer> manualFonts = fonts == null ? Collections.<String, Integer> emptyMap() : fonts;
@@ -119,7 +136,7 @@ public final class ClassDiagramConverter {
 		for (String name : names) {
 			elements.add(new ElementSpec("class:" + name, ElementId.UMLClass, boxes.get(name), panels.get(name), ""));
 		}
-		elements.addAll(relations(model.getRelations(), boxes));
+		elements.addAll(relations(model.getRelations(), boxes, manualRoutes));
 		return new ClassLayout(elements);
 	}
 
@@ -280,7 +297,7 @@ public final class ClassDiagramConverter {
 		return result;
 	}
 
-	private static List<ElementSpec> relations(List<Relation> relations, Map<String, Rectangle> boxes) {
+	private static List<ElementSpec> relations(List<Relation> relations, Map<String, Rectangle> boxes, Map<Integer, RelationRoute> routes) {
 		Map<String, Integer> pairTotal = new HashMap<String, Integer>();
 		for (Relation r : relations) {
 			if (isStraight(r, boxes)) {
@@ -314,6 +331,10 @@ public final class ClassDiagramConverter {
 				int k = increment(pairSeen, key) - 1;
 				boolean reversed = r.getFrom().compareTo(r.getTo()) > 0;
 				points = RelationRouter.straight(boxes.get(r.getFrom()), boxes.get(r.getTo()), k, pairTotal.get(key), reversed);
+			}
+			RelationRoute route = routes.get(r.getIndex());
+			if (route != null && box == null) {
+				points = route.points(boxes.get(r.getFrom()), boxes.get(r.getTo()));
 			}
 			RelationRouter.Geometry g = RelationRouter.toRelationGeometry(points);
 			result.add(new ElementSpec("relation:" + r.getIndex(), ElementId.Relation, g.bounds, RelationTextBuilder.panelText(r), g.attributes));
