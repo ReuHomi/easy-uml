@@ -44,7 +44,7 @@ flowchart LR
 1. 준비물
    - **JDK 11** (JDK 21은 안 된다. 검사 도구 SpotBugs 4.3.0이 실패한다)
    - Maven 3.9 이상
-   - **Node v22.22.2 이상 v23 미만** (진짜 파서를 쓸 때 필요)
+   - **Node v22.22.2 이상의 v22.x, 또는 v24.15.0 이상** (진짜 파서를 쓸 때 필요)
 2. 빌드와 테스트 (CI와 같은 명령)
    ```
    mvn -B -pl umlet-standalone -am clean install -P checks
