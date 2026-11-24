@@ -138,6 +138,9 @@ function extractApp(extractor, assembly, directory) {
 }
 
 async function main(args) {
+  if (process.platform !== 'win32') {
+    throw new Error('Windows에서 실행하세요 (Java 런타임을 Windows용으로 만듭니다).');
+  }
   if (args.length !== 0 && (args.length !== 2 || args[0] !== '--node-zip' || !args[1])) {
     throw new Error('사용법: node scripts/package-windows.mjs [--node-zip <경로>]');
   }
@@ -184,6 +187,16 @@ async function main(args) {
         copyDirectory(join(assembledApp, name), join(app, name));
       }
       copyFileSync(join(temp, 'node.exe'), join(bundle, 'node', 'node.exe'));
+
+      const java = join(bundle, 'java');
+      const jlink = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin', 'jlink.exe') : 'jlink.exe';
+      run(jlink, [
+        '--add-modules', 'java.desktop,java.compiler,jdk.compiler,java.logging,java.management,java.naming,java.prefs,java.scripting,java.sql,java.xml,java.net.http,jdk.charsets,jdk.crypto.ec,jdk.unsupported',
+        '--strip-debug', '--no-header-files', '--no-man-pages', '--compress=2', '--output', java,
+      ]);
+      if (!isFile(join(java, 'bin', 'javaw.exe')) || !isFile(join(java, 'bin', 'java.exe'))) {
+        throw new Error('Java 런타임에 javaw.exe 또는 java.exe가 없습니다.');
+      }
 
       const npmDirectory = join(stage, 'npm');
       mkdirSync(npmDirectory);

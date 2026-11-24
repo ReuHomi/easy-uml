@@ -1,5 +1,6 @@
 package com.baselet.diagram;
 
+import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
@@ -18,8 +19,9 @@ public class DiagramPopupMenu extends JPopupMenu {
 			add(menuFactory.createOpen());
 			add(menuFactory.createClose());
 			add(menuFactory.createRecentFiles());
-			add(menuFactory.createSave());
-			add(menuFactory.createSaveAs());
+			JMenuItem saveUxf = menuFactory.createSaveAs();
+			saveUxf.setText("UXF로 저장...");
+			add(saveUxf);
 		}
 		add(menuFactory.createExportAs());
 		add(menuFactory.createMailTo());

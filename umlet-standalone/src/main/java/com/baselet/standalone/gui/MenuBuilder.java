@@ -45,11 +45,11 @@ public class MenuBuilder {
 		JMenu fileMenu = new JMenu(MenuConstants.FILE);
 		fileMenu.setMnemonic(KeyEvent.VK_F);
 		fileMenu.add(menuFactory.createNew());
-		// easy-uml: Mermaid 코드(.mmd)가 저장 형식이라 일반 프로그램처럼 '열기·저장'으로 부르고 Ctrl+O, S, Shift+S, E를 준다.
-		// 아래 UMLet 항목(Open·Save·Export, .uxf)은 영어 이름 그대로 단축키 없이 남긴다.
+		// easy-uml: MMD로 저장·MMD로 다른 이름으로 저장은 각각 Ctrl+S, Ctrl+Shift+S를 쓴다.
+		// 아래 UXF로 저장은 단축키 없이 기존 UMLet 저장 대화창을 연다.
 		fileMenu.add(mermaidItem("열기...", "Mermaid 코드 파일(.mmd)을 엽니다", KeyEvent.VK_O, false, mermaidFiles::open));
-		fileMenu.add(mermaidItem("저장", "Mermaid 코드를 .mmd 파일로 저장합니다", KeyEvent.VK_S, false, mermaidFiles::save));
-		fileMenu.add(mermaidItem("다른 이름으로 저장...", "Mermaid 코드를 새 .mmd 파일로 저장합니다", KeyEvent.VK_S, true, mermaidFiles::saveAs));
+		fileMenu.add(mermaidItem("MMD로 저장", "Mermaid 코드를 .mmd 파일로 저장합니다", KeyEvent.VK_S, false, mermaidFiles::save));
+		fileMenu.add(mermaidItem("MMD로 다른 이름으로 저장...", "Mermaid 코드를 새 .mmd 파일로 저장합니다", KeyEvent.VK_S, true, mermaidFiles::saveAs));
 		fileMenu.add(mermaidItem("PNG·JPG로 내보내기...", "캔버스 그림 전체를 PNG나 JPG 파일로 저장합니다", KeyEvent.VK_E, false, mermaidFiles::exportImage));
 		fileMenu.addSeparator();
 		fileMenu.add(withoutShortcut(menuFactory.createOpen()));
@@ -59,8 +59,10 @@ public class MenuBuilder {
 		fileMenu.add(menuFactory.createGenerate());
 		fileMenu.add(menuFactory.createGenerateOptions());
 		fileMenu.addSeparator();
-		fileMenu.add(withoutShortcut(menuFactory.createSave()));
-		fileMenu.add(menuFactory.createSaveAs());
+		JMenuItem saveUxf = menuFactory.createSaveAs();
+		saveUxf.setText("UXF로 저장...");
+		saveUxf.setToolTipText("캔버스를 UMLet 형식(.uxf) 파일로 저장합니다. 기존 파일 이름과 위치를 먼저 보여 줍니다");
+		fileMenu.add(saveUxf);
 		fileMenu.add(withoutShortcut(menuFactory.createExport()));
 		fileMenu.add(menuFactory.createExportAs());
 		fileMenu.add(menuFactory.createMailTo());
