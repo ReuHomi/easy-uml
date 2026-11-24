@@ -275,6 +275,43 @@ public class CodeEditorPanelTest {
 		}
 	}
 
+	@Test
+	public void aNoteStaysWithItsTabUntilCodeIsTyped() throws Exception {
+		final RecordingParser parser = new RecordingParser();
+		final Fixture fixture = onEdt(new Callable<Fixture>() {
+			@Override
+			public Fixture call() {
+				return new Fixture(parser);
+			}
+		});
+		try {
+			onEdt(new Callable<Void>() {
+				@Override
+				public Void call() {
+					fixture.editor.showNote(fixture.second, "note");
+					assertEquals("지금 탭이 아니면 상태 줄은 그대로다", " ", fixture.editor.getStatusText());
+					fixture.tabs.setSelectedComponent(fixture.second);
+					assertEquals("note", fixture.editor.getStatusText());
+					assertEquals("", fixture.editor.getCodeText());
+					assertTrue("알림만으로는 코드 탭이 되지 않는다", fixture.editor.isBlank(fixture.second));
+					assertTrue(!fixture.editor.hasMermaid(fixture.second));
+					assertTrue(!fixture.editor.isModified(fixture.second));
+
+					fixture.tabs.setSelectedComponent(fixture.first);
+					fixture.editor.showNote(fixture.first, "first note");
+					assertEquals("지금 탭이면 바로 보인다", "first note", fixture.editor.getStatusText());
+					fixture.tabs.setSelectedComponent(fixture.second);
+					assertEquals("note", fixture.editor.getStatusText());
+					fixture.editor.getCodeArea().setText("typed");
+					return null;
+				}
+			});
+			awaitStatus(fixture.editor, "parse:typed");
+		} finally {
+			fixture.close();
+		}
+	}
+
 	private static void awaitStatus(final CodeEditorPanel editor, final String expected) throws Exception {
 		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
 		while (System.nanoTime() < deadline) {

@@ -120,11 +120,6 @@ public class CanvasStylesToCodeTest {
 		int canvasQuestions;
 
 		@Override
-		public File chooseFileToOpen() {
-			return next;
-		}
-
-		@Override
 		public File chooseFileToSave(File suggested) {
 			return next;
 		}

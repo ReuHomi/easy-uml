@@ -45,14 +45,14 @@ public class MenuBuilder {
 		JMenu fileMenu = new JMenu(MenuConstants.FILE);
 		fileMenu.setMnemonic(KeyEvent.VK_F);
 		fileMenu.add(menuFactory.createNew());
-		// easy-uml: MMD로 저장·MMD로 다른 이름으로 저장은 각각 Ctrl+S, Ctrl+Shift+S를 쓴다.
+		// easy-uml: 열기 하나로 .mmd와 .uxf를 모두 연다(Ctrl+O). 고른 파일의 확장자로 나눠 연다(StandaloneGUI.opensItself).
+		// MMD로 저장·MMD로 다른 이름으로 저장은 각각 Ctrl+S, Ctrl+Shift+S를 쓴다.
 		// 아래 UXF로 저장은 단축키 없이 기존 UMLet 저장 대화창을 연다.
-		fileMenu.add(mermaidItem("열기...", "Mermaid 코드 파일(.mmd)을 엽니다", KeyEvent.VK_O, false, mermaidFiles::open));
+		fileMenu.add(openItem(menuFactory.createOpen()));
 		fileMenu.add(mermaidItem("MMD로 저장", "Mermaid 코드를 .mmd 파일로 저장합니다", KeyEvent.VK_S, false, mermaidFiles::save));
 		fileMenu.add(mermaidItem("MMD로 다른 이름으로 저장...", "Mermaid 코드를 새 .mmd 파일로 저장합니다", KeyEvent.VK_S, true, mermaidFiles::saveAs));
 		fileMenu.add(mermaidItem("PNG·JPG로 내보내기...", "캔버스 그림 전체를 PNG나 JPG 파일로 저장합니다", KeyEvent.VK_E, false, mermaidFiles::exportImage));
 		fileMenu.addSeparator();
-		fileMenu.add(withoutShortcut(menuFactory.createOpen()));
 		fileMenu.add(menuFactory.createClose());
 		fileMenu.add(menuFactory.createRecentFiles());
 		fileMenu.addSeparator();
@@ -119,6 +119,17 @@ public class MenuBuilder {
 		int mask = SystemInfo.META_KEY.getMaskDown() | (shift ? InputEvent.SHIFT_DOWN_MASK : 0);
 		item.setAccelerator(KeyStroke.getKeyStroke(key, mask));
 		item.addActionListener(e -> action.run());
+		return item;
+	}
+
+	/**
+	 * Purpose: UMLet 열기 항목(Ctrl+O)을 .mmd·.uxf 공용 열기로 쓴다. 누르면 Main.doOpenFromFileChooser가
+	 *          StandaloneGUI.chooseFilesToOpen의 창을 띄우고, 고른 파일마다 Main.doOpen이 확장자로 나눠 연다.
+	 * Ensures: item의 글이 "열기..."이고 단축키는 그대로다.
+	 */
+	static JMenuItem openItem(JMenuItem item) {
+		item.setText("열기...");
+		item.setToolTipText("Mermaid 코드(.mmd)나 UMLet 그림(.uxf)을 엽니다. .uxf는 코드 없이 그림만 열립니다");
 		return item;
 	}
 

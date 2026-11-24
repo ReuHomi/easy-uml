@@ -53,6 +53,7 @@ public class StandaloneGUIBuilder extends BaseGUIBuilder {
 	private JToggleButton mailButton;
 	private CodeEditorPanel codeEditorPanel;
 	private MermaidFileController mermaidFiles;
+	private SwingDialogs dialogs;
 
 	public CodeEditorPanel getCodeEditorPanel() {
 		return codeEditorPanel;
@@ -61,6 +62,11 @@ public class StandaloneGUIBuilder extends BaseGUIBuilder {
 	/** Ensures: the .mmd save/open/export controller, or null before initSwingGui. */
 	public MermaidFileController getMermaidFiles() {
 		return mermaidFiles;
+	}
+
+	/** Ensures: the dialogs of the main window, or null before initGUI. */
+	public SwingDialogs getDialogs() {
+		return dialogs;
 	}
 
 	public JTabbedPane getDiagramtabs() {
@@ -101,7 +107,8 @@ public class StandaloneGUIBuilder extends BaseGUIBuilder {
 		JPanel diagramTabPanel = createDiagramTabPanel();
 		codeEditorPanel = new CodeEditorPanel();
 		// easy-uml: .mmd 저장·열기·PNG/JPG 내보내기. 메뉴가 이 컨트롤러를 쓰므로 메뉴보다 먼저 만든다.
-		mermaidFiles = new MermaidFileController(codeEditorPanel, new UmletTabs(diagramtabs), new SwingDialogs(mainFrame));
+		dialogs = new SwingDialogs(mainFrame);
+		mermaidFiles = new MermaidFileController(codeEditorPanel, new UmletTabs(diagramtabs), dialogs);
 		mainFrame.setJMenuBar(menuBuilder.createMenu(createSearchPanel(), createZoomPanel(), createMailButton(), mermaidFiles));
 
 		final int codePaneWidth = 300;
