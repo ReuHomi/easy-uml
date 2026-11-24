@@ -34,6 +34,7 @@ import com.baselet.control.constants.SystemInfo;
 import com.baselet.diagram.DrawPanel;
 import com.baselet.util.logging.Logger;
 import com.baselet.util.logging.LoggerFactory;
+import com.easyuml.classdiagram.RelationRoute;
 import com.easyuml.parser.ErrorText;
 import com.easyuml.parser.MermaidParser;
 import com.easyuml.parser.ParseService;
@@ -43,6 +44,7 @@ import com.easyuml.parser.model.StyleRule;
 import com.easyuml.sync.BoxLook;
 import com.easyuml.sync.CanvasMoves;
 import com.easyuml.sync.CanvasStyles;
+import com.easyuml.sync.RouteComments;
 
 public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 	private static final Logger log = LoggerFactory.getLogger(CodeEditorPanel.class);
@@ -270,7 +272,7 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 					JScrollPane scroll = (JScrollPane) tab;
 					DrawPanel panel = (DrawPanel) scroll.getViewport().getView();
 					state.applier = new DiagramApplier(panel.getHandler(), moves -> onBoxesMoved(tab, moves),
-							(edits, styles) -> onBoxesRestyled(tab, edits, styles));
+							(edits, styles) -> onBoxesRestyled(tab, edits, styles), routes -> onRoutesChanged(tab, routes));
 				}
 				state.applier.apply(result);
 				state.status = " ";
@@ -349,13 +351,43 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 	}
 
 	/**
+	 * Purpose: 캔버스에서 바꾼 연결선 경로를 코드의 %% @route 줄에 적거나 지운다(#45 2단계).
+	 * Requires: EDT; edits의 키는 RelationIds 형식, 값 null은 자동 경로로 되돌림.
+	 * Ensures: tab이 지금 탭이면 코드 글 == RouteComments.writeAll(이전 글, edits), 커서는 같은 글 위, result == true.
+	 *          tab이 지금 탭이 아니거나 쓰다 실패하면 글을 바꾸지 않고 result == false(실패하면 상태 줄에 이유).
+	 * Effects: 코드 글을 바꾼다. 그 뒤 보통의 해석·다시 그리기가 일어난다.
+	 * Contract: docs/contracts/layout-comment.md
+	 */
+	boolean onRoutesChanged(Component tab, Map<String, RelationRoute> edits) {
+		if (closed || activeTab != tab || !states.containsKey(tab)) {
+			return false;
+		}
+		String before = codeArea.getText();
+		String after;
+		try {
+			after = RouteComments.writeAll(before, edits);
+		} catch (RuntimeException e) {
+			states.get(tab).status = "바꾼 선 경로를 코드에 적지 못했다: " + e.getMessage();
+			status.setText(states.get(tab).status);
+			return false;
+		}
+		if (!after.equals(before)) {
+			int caret = codeArea.getCaretPosition();
+			codeArea.setText(after);
+			codeArea.setCaretPosition(caretAfterEdit(before, after, caret));
+		}
+		return true;
+	}
+
+	/**
 	 * Purpose:  저장 직전에 화면의 모든 클래스·참여자 상자 위치를 코드의 %% @layout 줄로 적는다.
 	 *           옮기지 않은 상자는 위치가 코드에 없어 다시 열 때 처음부터 자동 배치되므로, 저장한 그림과 달라질 수 있다.
 	 *           아직 코드에 적지 않은 크기·색·글자 크기와, 코드만으로 다시 그리면 달라질 클래스 상자 크기도 함께 적는다
-	 *           (DiagramApplier.stylesToPin).
+	 *           (DiagramApplier.stylesToPin), 아직 적지 않은 연결선 경로(DiagramApplier.routesToPin)도 함께 적는다.
 	 * Requires: EDT && connectTabs 이후 && tab은 연결된 탭 묶음의 탭
 	 * Ensures:  캔버스가 지금 코드로 그려진 상태(마지막 해석 성공 글 == 지금 글)이면
-	 *           getText(tab) == CanvasMoves.writeAll(CanvasStyles.write(이전 글, 그린 색 문장, 꾸밈).getSource(), 모든 상자의 화면 위치).
+	 *           getText(tab) == RouteComments.writeAll(CanvasMoves.writeAll(CanvasStyles.write(이전 글, 그린 색 문장, 꾸밈).getSource(),
+	 *           모든 상자의 화면 위치), 경로).
 	 *           이미 같으면 글을 바꾸지 않는다.
 	 *           그림이 없거나, 코드에 오류가 있거나, 해석이 아직 끝나지 않았으면 아무것도 바꾸지 않는다.
 	 * Effects:  코드 글을 바꾸고(선택된 탭이면 코드창, 커서 위치 유지) 상태 듣는 쪽을 부른다.
@@ -374,11 +406,12 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		}
 		String before = state.text;
 		CanvasStyles.Edits looks = state.applier.stylesToPin();
+		Map<String, RelationRoute> routes = state.applier.routesToPin();
 		CanvasStyles.Result styled;
 		String after;
 		try {
 			styled = CanvasStyles.write(before, state.applier.drawnStyles(), looks);
-			after = CanvasMoves.writeAll(styled.getSource(), positions);
+			after = RouteComments.writeAll(CanvasMoves.writeAll(styled.getSource(), positions), routes);
 		} catch (RuntimeException e) {
 			log.warn("상자 위치·꾸밈을 코드에 적지 못해 코드만 저장합니다", e);
 			return;
@@ -389,6 +422,7 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		// 화면 값을 그대로 적을 뿐이므로 다시 그리지 않는다. 다시 그리면 캔버스에서만 바꾼 글·선 꺾임이 지워진다.
 		state.applier.rememberPinned(positions);
 		state.applier.rememberStyled(looks, styled.getMissed());
+		state.applier.rememberRoutes(routes);
 		if (tab == activeTab) {
 			int caret = codeArea.getCaretPosition();
 			loadingTab = true; // onTextChanged(다시 해석·다시 그림)를 건너뛴다

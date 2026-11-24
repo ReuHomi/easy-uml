@@ -3,12 +3,15 @@ package com.easyuml.app;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.function.Consumer;
 
 import javax.swing.SwingUtilities;
@@ -26,9 +29,11 @@ import com.easyuml.classdiagram.ClassDiagramConverter;
 import com.easyuml.classdiagram.ClassLayout;
 import com.easyuml.classdiagram.ElementSpec;
 import com.easyuml.classdiagram.FontTextMeasurer;
+import com.easyuml.classdiagram.RelationRoute;
 import com.easyuml.classdiagram.TextMeasurer;
 import com.easyuml.parser.model.ClassModel;
 import com.easyuml.parser.model.ParseResult;
+import com.easyuml.parser.model.Relation;
 import com.easyuml.parser.model.SequenceModel;
 import com.easyuml.parser.model.StyleRule;
 import com.easyuml.sequence.SequenceDiagramConverter;
@@ -38,6 +43,8 @@ import com.easyuml.sync.BoxLook;
 import com.easyuml.sync.CanvasMoves;
 import com.easyuml.sync.CanvasStyles;
 import com.easyuml.sync.LayoutComments;
+import com.easyuml.sync.RelationIds;
+import com.easyuml.sync.RouteComments;
 
 /** Applies Mermaid conversion output to one UMLet diagram, preserving unrelated elements. */
 final class DiagramApplier {
@@ -64,6 +71,27 @@ final class DiagramApplier {
 	private final StyleSink onBoxesRestyled;
 	/** 생성 요소 위에서 마우스 단추를 누르고 있음. 끄는 중의 크기 변경 명령은 놓을 때 한 번에 적는다. */
 	private boolean pressed;
+	/** 마지막으로 그린 클래스 모델과 글자 크기(자동 경로 계산용). 시퀀스면 null. */
+	private ClassModel drawnModel;
+	private Map<String, Integer> drawnFonts = Collections.emptyMap();
+	/** 관계 index → 관계 ID(RelationIds). lollipop 관계는 없다. */
+	private Map<Integer, String> relationIds = new LinkedHashMap<Integer, String>();
+	/** 코드에 `%% @route` 줄이 있는 관계 ID. */
+	private Set<String> routedIds = new HashSet<String>();
+	/** 관계 index → 코드에 적힌(그릴 때 화면의) 경로. 끝점은 변·거리, 꺾임점은 절대 좌표. */
+	private Map<Integer, RelationRoute> drawnRoutes = new LinkedHashMap<Integer, RelationRoute>();
+	private final RouteSink onRoutesChanged;
+	/** 오른쪽 단추 메뉴(RouteMenu)가 캔버스로 applier를 찾는다. */
+	private static final Map<DiagramHandler, DiagramApplier> APPLIERS = new WeakHashMap<DiagramHandler, DiagramApplier>();
+
+	/** 캔버스에서 바꾼 연결선 경로를 코드에 적는 쪽(app 호출부). */
+	interface RouteSink {
+		/**
+		 * Requires: EDT && edits가 비어 있지 않음 && 키는 RelationIds 형식, 값 null은 자동 경로로 되돌림
+		 * Ensures:  result == 코드에 적었는가(RouteComments.writeAll)
+		 */
+		boolean write(Map<String, RelationRoute> edits);
+	}
 
 	/** 캔버스에서 바꾼 꾸밈을 코드에 적는 쪽(app 호출부). */
 	interface StyleSink {
@@ -91,15 +119,38 @@ final class DiagramApplier {
 	 * Effects: handler의 명령 실행·되돌리기 뒤 reportStyles를 부르도록 등록한다(마우스를 누르고 있지 않을 때, EDT 다음 차례).
 	 */
 	DiagramApplier(DiagramHandler handler, Consumer<Map<String, Point>> onBoxesMoved, StyleSink onBoxesRestyled) {
+		this(handler, onBoxesMoved, onBoxesRestyled, null);
+	}
+
+	/**
+	 * Requires: handler != null. 세 콜백은 null 가능(그러면 바뀐 것을 기억만 한다).
+	 * Effects: handler의 명령 실행·되돌리기 뒤 reportStyles·reportRoutes를 부르도록 등록한다(마우스를 누르고 있지 않을 때, EDT 다음 차례).
+	 *          RouteMenu가 찾을 수 있게 handler → this를 기억한다.
+	 */
+	DiagramApplier(DiagramHandler handler, Consumer<Map<String, Point>> onBoxesMoved, StyleSink onBoxesRestyled, RouteSink onRoutesChanged) {
 		this.handler = handler;
 		this.onBoxesMoved = onBoxesMoved;
 		this.onBoxesRestyled = onBoxesRestyled;
+		this.onRoutesChanged = onRoutesChanged;
 		handler.getController().addCommandListener(() -> {
 			if (!pressed) {
 				// 색·글자 크기 메뉴, 되돌리기 등. 명령이 끝난 뒤 화면 값을 읽는다
-				SwingUtilities.invokeLater(this::reportStyles);
+				SwingUtilities.invokeLater(() -> {
+					reportStyles();
+					reportRoutes(null);
+				});
 			}
 		});
+		synchronized (APPLIERS) {
+			APPLIERS.put(handler, this);
+		}
+	}
+
+	/** Ensures: handler에 마지막으로 만든 applier, 없으면 null */
+	static DiagramApplier of(DiagramHandler handler) {
+		synchronized (APPLIERS) {
+			return APPLIERS.get(handler);
+		}
 	}
 
 	/** Marks the listener this applier adds to generated element components. */
@@ -112,10 +163,12 @@ final class DiagramApplier {
 		@Override
 		public void mouseReleased(MouseEvent e) {
 			pressed = false;
+			Object source = e == null ? null : e.getSource();
 			// UMLet's own listener finishes the drag (MoveEnd) in the same event; read positions after it.
 			// 크기·색을 먼저 적는다: style 줄 위치는 마지막으로 해석한 글 기준이라 @layout 줄을 더하기 전이어야 한다.
 			SwingUtilities.invokeLater(() -> {
 				reportStyles();
+				reportRoutes(source);
 				reportMoves();
 			});
 		}
@@ -144,12 +197,27 @@ final class DiagramApplier {
 		Map<String, Point> comments;
 		Map<String, int[]> nextReopenSizes = new LinkedHashMap<String, int[]>();
 		List<StyleRule> styles = Collections.emptyList();
+		ClassModel nextModel = null;
+		Map<String, Integer> nextFonts = Collections.emptyMap();
+		Map<Integer, String> nextIds = new LinkedHashMap<Integer, String>();
+		Set<String> nextRouted = new HashSet<String>();
 		if ("class".equals(result.getKind())) {
 			ClassModel model = result.getClassModel();
 			comments = LayoutComments.readComments(model.getComments());
 			Map<String, int[]> sizes = BoxComments.readSizes(model.getComments());
 			Map<String, Integer> fonts = BoxComments.readFonts(model.getComments());
-			nextClass = ClassDiagramConverter.convert(model, fixedPositions("class:", comments), sizes, fonts, previousClass, measurer);
+			nextIds = RelationIds.of(model.getRelations());
+			Map<String, RelationRoute> routeLines = RouteComments.read(model.getComments());
+			Map<Integer, RelationRoute> routes = new LinkedHashMap<Integer, RelationRoute>();
+			for (Map.Entry<Integer, String> id : nextIds.entrySet()) {
+				if (routeLines.containsKey(id.getValue())) {
+					routes.put(id.getKey(), routeLines.get(id.getValue()));
+					nextRouted.add(id.getValue());
+				}
+			}
+			nextModel = model;
+			nextFonts = fonts;
+			nextClass = ClassDiagramConverter.convert(model, fixedPositions("class:", comments), sizes, fonts, routes, previousClass, measurer);
 			specs = nextClass.getElements();
 			for (ElementSpec spec : ClassDiagramConverter.convert(model, null, sizes, fonts, null, measurer).getElements()) {
 				String name = CanvasMoves.layoutName(spec.getKey());
@@ -208,6 +276,11 @@ final class DiagramApplier {
 		codeLooks = shownBoxLooks();
 		reopenSizes = nextReopenSizes;
 		drawnStyles = styles;
+		drawnModel = nextModel;
+		drawnFonts = nextFonts;
+		relationIds = nextIds;
+		routedIds = nextRouted;
+		drawnRoutes = shownRoutes();
 		previousComments = comments;
 		previousClass = nextClass;
 		previousSequence = nextSequence;
@@ -244,6 +317,10 @@ final class DiagramApplier {
 		codeLooks = new LinkedHashMap<String, BoxLook>();
 		reopenSizes = new LinkedHashMap<String, int[]>();
 		drawnStyles = Collections.emptyList();
+		drawnModel = null;
+		relationIds = new LinkedHashMap<Integer, String>();
+		routedIds = new HashSet<String>();
+		drawnRoutes = new LinkedHashMap<Integer, RelationRoute>();
 		clearHistory();
 		panel.updatePanelAndScrollbars();
 		panel.revalidate();
@@ -425,6 +502,249 @@ final class DiagramApplier {
 				reopenSizes.put(entry.getKey(), new int[] { look.getWidth(), look.getHeight() });
 			}
 		}
+	}
+
+	/**
+	 * Purpose:  캔버스에서 바꾼 연결선 경로(꺾임점, 끝점)를 찾아 onRoutesChanged에 넘긴다(#45 2단계).
+	 *           상자를 옮기거나 키워서 UMLet이 붙은 끝점을 따라 옮긴 것은 선 편집으로 보지 않는다.
+	 * Requires: EDT && source는 마우스를 놓은 요소의 화면 부품(모르면 null)
+	 * Ensures:  routeEdits(source)가 비어 있지 않고 onRoutesChanged != null이면 한 번 넘기고, 적었으면 코드에 적힌 경로를 갱신한다
+	 * Effects:  캔버스를 읽고 onRoutesChanged를 부른다(그 쪽이 코드를 고친다).
+	 * Contract: docs/contracts/layout-comment.md
+	 */
+	void reportRoutes(Object source) {
+		if (onRoutesChanged == null || drawnModel == null) {
+			return;
+		}
+		Map<Integer, RelationRoute> now = shownRoutes();
+		Map<String, RelationRoute> edits = routeEdits(now, source);
+		if (!edits.isEmpty() && onRoutesChanged.write(edits)) {
+			rememberRoutes(edits, now);
+		}
+	}
+
+	/**
+	 * Purpose:  저장할 때 코드에 함께 적을 연결선 경로. reportRoutes와 같은 규칙이고, 놓은 요소는 모르는 것으로 본다.
+	 * Requires: EDT
+	 * Ensures:  result == routeEdits(지금 화면, null)
+	 * Effects:  캔버스를 읽기만 한다.
+	 */
+	Map<String, RelationRoute> routesToPin() {
+		return drawnModel == null ? Collections.<String, RelationRoute> emptyMap() : routeEdits(shownRoutes(), null);
+	}
+
+	/**
+	 * Purpose:  저장할 때 routesToPin()을 코드에 적고도 다시 그리지 않으므로, 코드에 적힌 경로와 닫기 경고 기준을 여기서 고친다.
+	 * Requires: EDT && edits는 방금 코드에 적은 routesToPin()의 결과 && 그 뒤 캔버스가 바뀌지 않음
+	 * Ensures:  edits의 선은 코드에 적힌 경로 == 지금 화면 경로이고, hasCanvasOnlyEdits가 그 선의 지금 모양을 편집으로 세지 않는다
+	 * Effects:  drawnRoutes·routedIds·drawnLooks·drawnPositions를 바꾼다. 캔버스는 바꾸지 않는다.
+	 */
+	void rememberRoutes(Map<String, RelationRoute> edits) {
+		rememberRoutes(edits, shownRoutes());
+	}
+
+	private void rememberRoutes(Map<String, RelationRoute> edits, Map<Integer, RelationRoute> now) {
+		for (Map.Entry<Integer, String> id : relationIds.entrySet()) {
+			if (!edits.containsKey(id.getValue())) {
+				continue;
+			}
+			if (edits.get(id.getValue()) == null) {
+				routedIds.remove(id.getValue());
+			}
+			else {
+				routedIds.add(id.getValue());
+			}
+			if (now.containsKey(id.getKey())) {
+				drawnRoutes.put(id.getKey(), now.get(id.getKey()));
+			}
+			String key = "relation:" + id.getKey();
+			GridElement element = generated.get(key);
+			if (element != null) {
+				drawnLooks.put(element, look(key, element));
+				drawnPositions.put(element, position(element));
+			}
+		}
+	}
+
+	/**
+	 * Purpose:  "자동 경로로" 메뉴. 고른 선 중 코드에 경로가 적힌 선의 `%% @route` 줄을 지운다.
+	 * Requires: EDT && selection != null
+	 * Ensures:  hasRoute(selection)이고 onRoutesChanged != null이면 그 선들의 ID → null을 한 번 넘긴다. result == 넘겨서 적었는가
+	 * Effects:  onRoutesChanged를 부른다(코드가 바뀌면 보통처럼 다시 그려 자동 경로가 된다).
+	 */
+	boolean resetRoutes(Collection<? extends GridElement> selection) {
+		Map<String, RelationRoute> edits = new LinkedHashMap<String, RelationRoute>();
+		for (String id : routedIdsOf(selection)) {
+			edits.put(id, null);
+		}
+		if (edits.isEmpty() || onRoutesChanged == null || !onRoutesChanged.write(edits)) {
+			return false;
+		}
+		rememberRoutes(edits, shownRoutes());
+		return true;
+	}
+
+	/** Ensures: selection에 코드에 경로가 적힌 생성 관계선이 하나라도 있는가 */
+	boolean hasRoute(Collection<? extends GridElement> selection) {
+		return !routedIdsOf(selection).isEmpty();
+	}
+
+	private List<String> routedIdsOf(Collection<? extends GridElement> selection) {
+		List<String> result = new ArrayList<String>();
+		for (Map.Entry<Integer, String> id : relationIds.entrySet()) {
+			GridElement element = generated.get("relation:" + id.getKey());
+			if (element != null && selection.contains(element) && routedIds.contains(id.getValue())) {
+				result.add(id.getValue());
+			}
+		}
+		return result;
+	}
+
+	/**
+	 * Purpose:  바뀐 선을 코드에 적을 경로로 고른다.
+	 *           - 경로가 안 바뀐 선(끝점은 변·거리, 꺾임점은 절대 좌표로 비교)은 뺀다. 상자를 옮겨 붙은 끝점이 따라온 것은 안 바뀐 것이다
+	 *           - 코드에 경로가 없는 선은, 그 선을 직접 끌었거나(source) 꺾임점이 바뀌었을 때만 편집으로 본다.
+	 *             상자 크기를 바꿔 붙은 끝점의 거리만 바뀐 것은 자동 경로로 다시 그린다
+	 *           - 지금 상자들의 자동 경로와 같으면 줄을 지우고(경로가 있던 선만), 다르면 지금 경로를 적는다
+	 * Requires: EDT && now == shownRoutes()
+	 * Ensures:  result의 키는 RelationIds 형식, 값 null은 줄 지우기
+	 * Effects:  캔버스를 읽기만 한다.
+	 */
+	private Map<String, RelationRoute> routeEdits(Map<Integer, RelationRoute> now, Object source) {
+		Map<String, RelationRoute> edits = new LinkedHashMap<String, RelationRoute>();
+		Map<Integer, RelationRoute> auto = null;
+		for (Map.Entry<Integer, RelationRoute> entry : now.entrySet()) {
+			RelationRoute before = drawnRoutes.get(entry.getKey());
+			RelationRoute after = entry.getValue();
+			if (before == null || before.equals(after)) {
+				continue;
+			}
+			String id = relationIds.get(entry.getKey());
+			boolean routed = routedIds.contains(id);
+			GridElement element = generated.get("relation:" + entry.getKey());
+			boolean direct = source != null && element != null && source == element.getComponent();
+			if (!routed && !direct && before.sameBends(after)) {
+				continue;
+			}
+			if (auto == null) {
+				auto = autoRoutes();
+			}
+			if (after.equals(auto.get(entry.getKey()))) {
+				if (routed) {
+					edits.put(id, null);
+				}
+			}
+			else {
+				edits.put(id, after);
+			}
+		}
+		return edits;
+	}
+
+	/**
+	 * Requires: EDT && drawnModel != null
+	 * Ensures:  result == 관계 index → 지금 화면의 선 경로. 양 끝 상자의 지금 위치·크기 기준(확대 100%, 원점 보정한 절대 px).
+	 *           lollipop 관계와 상자나 선이 화면에 없는 관계는 빠진다
+	 * Effects:  캔버스 요소를 읽기만 한다.
+	 */
+	private Map<Integer, RelationRoute> shownRoutes() {
+		Map<Integer, RelationRoute> result = new LinkedHashMap<Integer, RelationRoute>();
+		if (drawnModel == null) {
+			return result;
+		}
+		Map<String, Rectangle> boxes = shownBoxBounds();
+		for (Relation r : drawnModel.getRelations()) {
+			GridElement element = generated.get("relation:" + r.getIndex());
+			if (!relationIds.containsKey(r.getIndex()) || element == null || !handler.getDrawPanel().getGridElements().contains(element)
+					|| !boxes.containsKey(r.getFrom()) || !boxes.containsKey(r.getTo())) {
+				continue;
+			}
+			result.put(r.getIndex(), RelationRoute.of(boxes.get(r.getFrom()), absolutePoints(element), boxes.get(r.getTo())));
+		}
+		return result;
+	}
+
+	/**
+	 * Purpose:  지금 상자 위치·크기에서 코드에 경로가 없을 때 그려질 선(자동 경로).
+	 * Requires: EDT && drawnModel != null
+	 * Ensures:  result == 관계 index → ClassDiagramConverter.convert(모델, 지금 상자 위치, 지금 상자 크기, 글자 크기, 경로 없음)의
+	 *           선을 그 변환의 상자 기준으로 RelationRoute.of 한 것
+	 * Effects:  캔버스 요소를 읽기만 한다.
+	 */
+	private Map<Integer, RelationRoute> autoRoutes() {
+		Map<String, Rectangle> boxes = shownBoxBounds();
+		Map<String, Point> fixed = new LinkedHashMap<String, Point>();
+		Map<String, int[]> sizes = new LinkedHashMap<String, int[]>();
+		for (Map.Entry<String, Rectangle> box : boxes.entrySet()) {
+			fixed.put(box.getKey(), new Point(box.getValue().getX(), box.getValue().getY()));
+			sizes.put(box.getKey(), new int[] { box.getValue().getWidth(), box.getValue().getHeight() });
+		}
+		ClassLayout layout = ClassDiagramConverter.convert(drawnModel, fixed, sizes, drawnFonts, null, null, measurer);
+		Map<Integer, RelationRoute> result = new LinkedHashMap<Integer, RelationRoute>();
+		for (Relation r : drawnModel.getRelations()) {
+			ElementSpec line = layout.find("relation:" + r.getIndex());
+			ElementSpec from = layout.find("class:" + r.getFrom());
+			ElementSpec to = layout.find("class:" + r.getTo());
+			if (line != null && from != null && to != null && relationIds.containsKey(r.getIndex())) {
+				result.put(r.getIndex(), RelationRoute.of(from.getBounds(), specPoints(line), to.getBounds()));
+			}
+		}
+		return result;
+	}
+
+	/** Ensures: 선 명세의 점들(절대 px) */
+	private static List<Point> specPoints(ElementSpec spec) {
+		List<Point> result = new ArrayList<Point>();
+		String[] parts = spec.getAdditionalAttributes().split(";");
+		for (int i = 0; i + 1 < parts.length; i += 2) {
+			result.add(new Point(spec.getBounds().getX() + (int) Math.round(Double.parseDouble(parts[i])),
+					spec.getBounds().getY() + (int) Math.round(Double.parseDouble(parts[i + 1]))));
+		}
+		return result;
+	}
+
+	/**
+	 * Requires: element는 이 applier가 만든 관계선
+	 * Ensures:  result == 선의 점들. 확대 100%, 원점 보정한 절대 px(반올림). UMLet 점은 요소 왼쪽 위 기준 확대 100% 상대 좌표다
+	 * Effects:  캔버스 요소를 읽기만 한다.
+	 */
+	private List<Point> absolutePoints(GridElement element) {
+		java.awt.Point origin = handler.getDrawPanel().getOriginAtDefaultZoom();
+		Rectangle bounds = element.getRectangle();
+		Point base = CanvasMoves.toLayoutPoint(bounds.x, bounds.y, handler.getGridSize(), origin.x, origin.y);
+		List<Point> result = new ArrayList<Point>();
+		String[] parts = element.getAdditionalAttributes().split(";");
+		for (int i = 0; i + 1 < parts.length; i += 2) {
+			result.add(new Point(base.getX() + (int) Math.round(Double.parseDouble(parts[i])),
+					base.getY() + (int) Math.round(Double.parseDouble(parts[i + 1]))));
+		}
+		return result;
+	}
+
+	/**
+	 * Requires: EDT
+	 * Ensures:  result == 화면에 있는 이 applier의 클래스 상자 이름 → 위치·크기(확대 100%, 원점 보정한 절대 px, 반올림)
+	 * Effects:  캔버스 요소를 읽기만 한다.
+	 */
+	private Map<String, Rectangle> shownBoxBounds() {
+		Map<String, Rectangle> result = new LinkedHashMap<String, Rectangle>();
+		Map<String, Point> positions = shownBoxPositions();
+		int gridSize = handler.getGridSize();
+		for (Map.Entry<String, GridElement> entry : generated.entrySet()) {
+			if (!entry.getKey().startsWith("class:")) {
+				continue;
+			}
+			String name = entry.getKey().substring("class:".length());
+			Point p = positions.get(name);
+			if (p == null) {
+				continue;
+			}
+			Rectangle bounds = entry.getValue().getRectangle();
+			result.put(name, new Rectangle(p.getX(), p.getY(),
+					(int) Math.round((double) bounds.getWidth() * Constants.DEFAULTGRIDSIZE / gridSize),
+					(int) Math.round((double) bounds.getHeight() * Constants.DEFAULTGRIDSIZE / gridSize)));
+		}
+		return result;
 	}
 
 	/** Ensures: 마지막으로 그린 코드의 색 문장(없으면 빈 목록) */
