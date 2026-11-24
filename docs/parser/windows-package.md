@@ -2,7 +2,7 @@
 
 ## 만드는 법
 
-저장소 루트에서 실행한다. 빌드에 Node v22.22.2 이상 v23 미만, npm, JDK 11(`jar` 명령 포함), Maven이 필요하다. Windows에서는 `tar.exe`, Linux에서는 `unzip`, macOS에서는 `unzip` 또는 `tar`를 사용한다. 세 번째 명령은 Windows용 묶음을 만든다.
+Windows x64에서 저장소 루트에서 실행한다. 빌드에 Node v22.22.2 이상 v23 미만, npm, JDK 11 이상(`jar`와 `jlink` 포함), Maven이 필요하다. ZIP을 풀 때 `tar.exe` 또는 `unzip`을 사용한다. 세 번째 명령은 Windows용 묶음을 만든다.
 
 ```sh
 cd mermaid-bridge && npm ci && npm run build:grammar && cd ..
@@ -14,9 +14,9 @@ node scripts/package-windows.mjs
 
 ## 쓰는 법
 
-1. Windows x64 PC에서 Java 11 이상이 설치되어 있고 명령 프롬프트에서 `java -version`이 동작하는지 확인한다.
-2. `easy-uml-win.zip`의 압축을 모두 푼다.
-3. `easy-uml-win` 폴더의 `easy-uml.bat`를 더블클릭한다.
+1. `easy-uml-win.zip`을 마우스 오른쪽 단추로 눌러 "모두 압축 풀기"를 고른다. ZIP 안에서 바로 실행하지 않는다.
+2. 압축을 푼 `easy-uml-win` 폴더의 `easy-uml.bat`를 더블클릭한다.
+3. Java와 Node는 묶음에 들어 있다. 따로 설치하지 않는다. 관리자 권한도 필요하지 않다.
 4. 실행 오류를 확인하려면 `easy-uml-debug.bat`를 더블클릭한다.
 
 ## 묶음 구조
@@ -26,6 +26,7 @@ node scripts/package-windows.mjs
 | `app/umlet.jar` | Maven이 만든 UMLet 시작 JAR |
 | `app/lib/` | JAR 매니페스트에서 참조하는 라이브러리 |
 | `app/img/`, `app/palettes/`, `app/custom_elements/` | UMLet 배포 리소스 |
+| `java/` | jlink로 만든 Java 런타임(Windows x64) |
 | `node/node.exe` | Node v22.22.2 Windows x64 실행 파일 |
 | `mermaid-bridge/` | `src/`, 컴파일된 문법 `dist/`, npm 설정·잠금 파일 및 운영용 `node_modules/` |
 | `easy-uml.bat`, `easy-uml-debug.bat` | 일반 실행과 콘솔 출력이 남는 실행 |
@@ -38,7 +39,7 @@ Maven은 `umlet-standalone/target/`에 `umlet-standalone-15.2.0-SNAPSHOT.jar`와
 ## 알려진 한계
 
 - Windows x64 묶음이다. macOS용 실행 묶음은 제공하지 않는다.
-- Java를 포함하지 않는다. 대상 PC의 PATH에서 Java 11 이상을 실행할 수 있어야 한다.
+- 묶음은 Windows에서만 만들 수 있다(jlink가 빌드한 PC와 같은 운영체제용 런타임을 만든다).
 - 묶음을 만들 때 Maven·npm 의존성과 Node 배포 파일을 받는다. 만들어진 묶음은 Node를 따로 설치하지 않은 PC에서 인터넷 연결 없이 사용할 수 있다.
 
 ## Windows 확인 체크리스트
@@ -48,3 +49,7 @@ Maven은 `umlet-standalone/target/`에 `umlet-standalone-15.2.0-SNAPSHOT.jar`와
 - [ ] 상자를 옮겨 연결선이 따라오고 코드에 `%% @layout` 줄이 갱신되는지 확인한다.
 - [ ] `.mmd`로 저장하고 다시 열어 배치가 유지되는지 확인한다.
 - [ ] PNG로 내보내고 저장한 이미지가 열리는지 확인한다.
+- [ ] Java를 설치하지 않은 PC(또는 PATH에서 Java를 뺀 상태)에서 관리자 권한 없이 실행한다.
+- [ ] 탐색기에 보이는 실행 파일 아이콘·제품명과 앱 창 제목·창 아이콘을 따로 확인한다(EXE로 배포할 때).
+- [ ] 파일 메뉴에 "MMD로 저장", "MMD로 다른 이름으로 저장...", "UXF로 저장..."이 보이고, 탭 우클릭 메뉴에 "UXF로 저장..."이 보이는지 확인한다.
+- [ ] 공개 배포 전에 mermaid-bridge에서 npm audit --omit=dev를 다시 실행하고, 업데이트와 회귀 확인 여부를 정한다.
