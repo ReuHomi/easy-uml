@@ -94,7 +94,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 ### app
 `umlet-standalone`의 `StandaloneGUIBuilder`가 `CodeEditorPanel`과 기존 UMLet 캔버스·팔레트를 좌우로 배치하고, `diagramtabs`의 선택 탭과 코드창을 연결한다. `CodeEditorPanel`은 탭별 Mermaid 원문·상태·적용기를 보관한다. 입력 변경은 `ParseService`에 넘겨 백그라운드에서 해석하며, EDT에서 현재 탭·최신 입력에 해당하는 결과만 반영한다. 파싱 또는 파서 초기화 오류가 나면 상태 줄을 갱신하고 마지막 성공 캔버스를 유지한다. 앱 종료 때 파서 작업자를 닫는다.
 
-`DiagramApplier`는 class·sequence 변환 결과의 `ElementSpec`을 UMLet 요소로 만들어 캔버스에 반영한다. 이전에 생성한 요소만 교체하고 수동 추가 요소를 보존한다. 기존 클래스·참여자 상자의 이동 위치와 `LayoutComments`의 고정 위치를 다음 배치에 전달한다. 생성한 요소에 마우스 놓기 감지를 달아, 놓은 뒤 위치가 바뀐 클래스·참여자 머리 상자를 `CanvasMoves`로 골라 `CodeEditorPanel`에 넘긴다. `CodeEditorPanel`은 `CanvasMoves.writeAll`로 `%% @layout` 줄을 코드에 적고 커서 위치를 유지한다. `DiagramApplier`는 요소를 명령 기록 없이 바꾸므로, 다시 그릴 때마다 UMLet 되돌리기 기록을 비운다(지운 요소가 되살아나지 않게). 코드창이 공백뿐이 되면 같은 EDT 작업이 끝난 뒤 생성 요소를 지우고 수동 요소는 남긴다(`DiagramApplier.clear`).
+`DiagramApplier`는 class·sequence 변환 결과의 `ElementSpec`을 UMLet 요소로 만들어 캔버스에 반영한다. 이전에 생성한 요소만 교체하고 수동 추가 요소를 보존한다. 기존 클래스·참여자 상자의 이동 위치와 `LayoutComments`의 고정 위치를 다음 배치에 전달한다. 시퀀스에서는 위치 주석이 있는 이름만 `fixed`에 넣고, 화면의 참여자 머리 상자 위치는 원점·확대 비율을 보정해 `previous`에 담는다. 새로 적거나 고친 주석은 코드 좌표가 우선이고, 그대로인 주석은 이후 화면 이동을 보존한다. 생성한 요소에 마우스 놓기 감지를 달아, 놓은 뒤 위치가 바뀐 클래스·참여자 머리 상자를 `CanvasMoves`로 골라 `CodeEditorPanel`에 넘긴다. `CodeEditorPanel`은 `CanvasMoves.writeAll`로 `%% @layout` 줄을 코드에 적고 커서 위치를 유지한다. `DiagramApplier`는 요소를 명령 기록 없이 바꾸므로, 다시 그릴 때마다 UMLet 되돌리기 기록을 비운다(지운 요소가 되살아나지 않게). 코드창이 공백뿐이 되면 같은 EDT 작업이 끝난 뒤 생성 요소를 지우고 수동 요소는 남긴다(`DiagramApplier.clear`).
 
 캔버스에서 클래스·참여자 상자의 크기를 끌어 바꾸거나(놓을 때), 색·글자 크기 메뉴를 쓰거나, 되돌리면(UMLet `Controller.addCommandListener`) `DiagramApplier.reportStyles`가 바뀐 꾸밈을 골라 `CodeEditorPanel.onBoxesRestyled`가 `CanvasStyles.write`로 코드에 바로 적는다(`%% @size`, `%% @font`, 클래스 `style`). 그 뒤 보통처럼 다시 그리므로 다른 상자를 옮기거나 코드를 고쳐도 꾸밈이 남는다. 연결선을 꺾거나 끝점을 옮기면 같은 흐름으로 `DiagramApplier.reportRoutes` → `CodeEditorPanel.onRoutesChanged`가 `%% @route` 줄을 적는다. 상자만 옮겨 붙은 끝점이 따라간 것은 적지 않는다. 오른쪽 단추 메뉴 "선 자동 경로로"(`RouteMenu`)는 고른 선의 줄을 지운다.
 
@@ -108,6 +108,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 
 - 현황: 웹·VS Code·Eclipse 모듈 제거 — 구현 중. Maven reactor에서 제외, 소스 디렉터리 보존
 - 현황: Mermaid 코드 → UMLet 캔버스 — 구현 완료. 탭별 비동기 파싱, 최신 결과만 EDT 반영, 파서 초기화·파싱 오류 표시, 마지막 캔버스·수동 요소·이동 위치 보존, 다시 그릴 때 되돌리기 기록 비움, 코드를 비우면 생성 요소 지움. Java 11 `clean install -P checks` 통과; 실제 화면 배치 수동 검수 남음
+- 현황: 시퀀스 고정 위치·이전 화면 배치 입력 분리(#33 후속 6번) — 구현 완료. 배치 입력 검증 7건과 진짜 파서 저장·다시 열기 검증 통과. 현재 sequence는 `previous` 위치도 그대로 보존하므로 긴 메시지의 자동 간격 확대는 해결하지 않음. sequence 담당과 재배치 규칙 협의, CI와 실제 화면 수동 검수 남음
 - 현황: Node 브리지 CI 검증 — 구현 및 GitHub Actions 검증 완료. Node 22.22.2, Node 테스트 47건 통과, `NodeMermaidParserTest` 5건(skip·실패·오류 0), Maven 빌드 및 Umlet Standalone 아티팩트 업로드 성공. [GitHub Actions 실행 결과](https://github.com/ReuHomi/easy-uml/actions/runs/43811415470)
 - 현황: 캔버스 상자 이동 → 코드 — 구현 완료. 마우스로 옮긴 클래스·참여자 머리 상자를 `%% @layout`으로 기록, 여러 상자 동시 이동 포함. 되돌리기·방향키 이동은 감지하지 않음; CI와 실제 화면 확인 남음
 - 현황: 캔버스 연결선 꺾임·끝점 즉시 코드 반영과 저장·다시 열기(#45 2단계) — 구현 완료. 진짜 파서 통합 테스트 7건 통과; CI와 실제 화면 검수 남음
