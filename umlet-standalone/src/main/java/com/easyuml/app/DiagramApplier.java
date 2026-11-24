@@ -178,7 +178,7 @@ final class DiagramApplier {
 	 * Requires: EDT && result != null && result.isOk() && result.kind is class or sequence
 	 * Ensures: the diagram contains exactly the converted Mermaid elements plus its unrelated elements;
 	 *          subsequent updates preserve the displayed positions of existing class/participant boxes;
-	 *          a class relation with the same ID keeps its canvas fontsize if the new element has none;
+	 *          a class relation with the same ID keeps its canvas fontsize/fg if the new element has none;
 	 *          !handler.getController().isUndoable() (earlier commands point at replaced elements).
 	 * Effects: creates, replaces and repaints UMLet elements in handler on EDT; clears the undo history;
 	 *          marks the diagram changed.
@@ -240,14 +240,19 @@ final class DiagramApplier {
 		}
 
 		DrawPanel panel = handler.getDrawPanel();
-		// ponytail: Keep only fontsize=; other canvas-only relation settings (such as colors) are lost on redraw.
+		// 같은 관계의 글자 크기·전경색은 코드에 적지 않아도 편집 중에는 보존한다.
 		Map<String, String> relationFonts = new LinkedHashMap<String, String>();
+		Map<String, String> relationColors = new LinkedHashMap<String, String>();
 		for (Map.Entry<Integer, String> id : relationIds.entrySet()) {
 			GridElement old = generated.get("relation:" + id.getKey());
 			if (old != null && panel.getGridElements().contains(old)) {
 				String font = old.getSetting("fontsize");
 				if (font != null) {
 					relationFonts.put(id.getValue(), font);
+				}
+				String color = old.getSetting("fg");
+				if (color != null) {
+					relationColors.put(id.getValue(), color);
 				}
 			}
 		}
@@ -289,6 +294,10 @@ final class DiagramApplier {
 			String font = relationFonts.get(id.getValue());
 			if (element != null && font != null && element.getSetting("fontsize") == null) {
 				element.setPanelAttributes(element.getPanelAttributes() + "\nfontsize=" + font);
+			}
+			String color = relationColors.get(id.getValue());
+			if (element != null && color != null && element.getSetting("fg") == null) {
+				element.setPanelAttributes(element.getPanelAttributes() + "\nfg=" + color);
 			}
 		}
 		shownPositions = shownBoxPositions();

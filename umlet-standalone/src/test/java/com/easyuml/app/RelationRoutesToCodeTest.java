@@ -476,6 +476,66 @@ public class RelationRoutesToCodeTest {
 		assertFalse(code.contains("%% @route A B "));
 	}
 
+	/** 다른 선을 편집해도 캔버스에서 고른 연결선 색을 잃지 않으며, 저장 안 되는 편집 경고는 유지한다. */
+	@Test
+	public void editingAnotherRouteKeepsTheRelationColorAndTheDiscardWarning() throws Exception {
+		final Window window = open("classDiagram\nA --> B : first link\nC --> D : second link\n");
+		List<String> shown = awaitCanvas(window.tab, null);
+		onEdt(() -> {
+			GridElement first = relation(window);
+			first.setPanelAttributes(first.getPanelAttributes() + "\nfg=red");
+			assertEquals("red", first.getSetting("fg"));
+			GridElement second = window.element(5);
+			List<Point> points = absolutePoints(window, second);
+			Point mid = new Point(round10((points.get(0).getX() + points.get(1).getX()) / 2 + 120), round10((points.get(0).getY() + points.get(1).getY()) / 2));
+			setAbsolutePoints(window, second, Arrays.asList(points.get(0), mid, points.get(1)));
+			release(second);
+			return null;
+		});
+		awaitCode(window, c -> c.contains("%% @route C D none dependency solid 0 "));
+		shown = awaitCanvas(window.tab, shown);
+		onEdt(() -> {
+			assertEquals("다른 선을 꺾어도 첫 선의 색을 유지한다", "red", relation(window).getSetting("fg"));
+			RouteMenu.create(window.handler(), Collections.singletonList(window.element(5))).doClick();
+			return null;
+		});
+		awaitCode(window, c -> !c.contains("%% @route"));
+		awaitCanvas(window.tab, shown);
+		final File file = new File(folder.getRoot(), "relation-color.mmd");
+		onEdt(() -> {
+			assertEquals("다른 선을 자동 경로로 돌려도 색을 유지한다", "red", relation(window).getSetting("fg"));
+			window.dialogs.next = file;
+			assertTrue(window.controller.save());
+			assertTrue(window.editor.hasCanvasOnlyEdits(window.tab));
+			assertFalse("색은 MMD에 저장되지 않아 닫기 전에 묻는다", window.controller.confirmClose(window.tab));
+			assertEquals(1, window.dialogs.canvasQuestions);
+			assertEquals("저장 때문에 색을 잃지 않는다", "red", relation(window).getSetting("fg"));
+			return null;
+		});
+		assertFalse("연결선 색을 MMD 형식에 추가하지 않는다", MermaidFiles.read(file.toPath()).contains("red"));
+		final Window reopened = open(MermaidFiles.read(file.toPath()));
+		awaitCanvas(reopened.tab, null);
+		assertEquals("다시 연 MMD는 원래 기본 색이다", null, onEdt(() -> relation(reopened).getSetting("fg")));
+	}
+
+	/** 화살표 종류가 바뀌면 다른 관계이므로 이전 선의 캔버스 색을 가져오지 않는다. */
+	@Test
+	public void changingAnArrowDoesNotCopyCanvasColorToTheNewRelation() throws Exception {
+		final String code = "classDiagram\nA --> B\n";
+		final Window window = open(code);
+		List<String> shown = awaitCanvas(window.tab, null);
+		onEdt(() -> {
+			GridElement line = relation(window);
+			line.setPanelAttributes(line.getPanelAttributes() + "\nfg=red");
+			assertEquals("red", line.getSetting("fg"));
+			window.editor.getCodeArea().setText(code.replace("-->", "..>"));
+			return null;
+		});
+		awaitCanvas(window.tab, shown);
+		assertEquals("관계 ID가 바뀐 새 선에는 색을 옮기지 않는다", null, onEdt(() -> relation(window).getSetting("fg")));
+		assertFalse(onEdt(() -> window.editor.hasCanvasOnlyEdits(window.tab)));
+	}
+
 	private Window open(final String code) throws Exception {
 		final Window window = onEdt(() -> new Window());
 		onEdt(() -> {
