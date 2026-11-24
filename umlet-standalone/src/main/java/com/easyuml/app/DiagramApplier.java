@@ -178,6 +178,7 @@ final class DiagramApplier {
 	 * Requires: EDT && result != null && result.isOk() && result.kind is class or sequence
 	 * Ensures: the diagram contains exactly the converted Mermaid elements plus its unrelated elements;
 	 *          subsequent updates preserve the displayed positions of existing class/participant boxes;
+	 *          a class relation with the same ID keeps its canvas fontsize if the new element has none;
 	 *          !handler.getController().isUndoable() (earlier commands point at replaced elements).
 	 * Effects: creates, replaces and repaints UMLet elements in handler on EDT; clears the undo history;
 	 *          marks the diagram changed.
@@ -239,6 +240,17 @@ final class DiagramApplier {
 		}
 
 		DrawPanel panel = handler.getDrawPanel();
+		// ponytail: Keep only fontsize=; other canvas-only relation settings (such as colors) are lost on redraw.
+		Map<String, String> relationFonts = new LinkedHashMap<String, String>();
+		for (Map.Entry<Integer, String> id : relationIds.entrySet()) {
+			GridElement old = generated.get("relation:" + id.getKey());
+			if (old != null && panel.getGridElements().contains(old)) {
+				String font = old.getSetting("fontsize");
+				if (font != null) {
+					relationFonts.put(id.getValue(), font);
+				}
+			}
+		}
 		java.awt.Point origin = panel.getOriginAtDefaultZoom();
 		Map<String, GridElement> next = new LinkedHashMap<String, GridElement>();
 		List<GridElement> elements = new ArrayList<GridElement>();
@@ -271,6 +283,13 @@ final class DiagramApplier {
 		for (Map.Entry<String, GridElement> entry : generated.entrySet()) {
 			drawnLooks.put(entry.getValue(), look(entry.getKey(), entry.getValue()));
 			drawnPositions.put(entry.getValue(), position(entry.getValue()));
+		}
+		for (Map.Entry<Integer, String> id : nextIds.entrySet()) {
+			GridElement element = next.get("relation:" + id.getKey());
+			String font = relationFonts.get(id.getValue());
+			if (element != null && font != null && element.getSetting("fontsize") == null) {
+				element.setPanelAttributes(element.getPanelAttributes() + "\nfontsize=" + font);
+			}
 		}
 		shownPositions = shownBoxPositions();
 		codeLooks = shownBoxLooks();
@@ -390,10 +409,7 @@ final class DiagramApplier {
 	private String look(String key, GridElement element) {
 		String kind = boxKind(key);
 		if (kind == null) {
-			Rectangle bounds = element.getRectangle();
-			int gridSize = handler.getGridSize();
-			return element.getPanelAttributes() + "\u0000" + element.getAdditionalAttributes() + "\u0000"
-					+ bounds.getWidth() * Constants.DEFAULTGRIDSIZE / gridSize + "x" + bounds.getHeight() * Constants.DEFAULTGRIDSIZE / gridSize;
+			return element.getPanelAttributes() + geometryLook(element);
 		}
 		StringBuilder panel = new StringBuilder();
 		for (String line : element.getPanelAttributes().split("\n", -1)) {
@@ -403,6 +419,19 @@ final class DiagramApplier {
 			}
 		}
 		return panel + "\u0000" + element.getAdditionalAttributes();
+	}
+
+	/**
+	 * Purpose: Keep the geometry part of an element's appearance separate from its panel text.
+	 * Requires: handler.getGridSize() > 0.
+	 * Ensures: result == separator + additional attributes + separator + "widthxheight" at 100% zoom.
+	 * Effects: Reads element geometry and handler zoom.
+	 */
+	private String geometryLook(GridElement element) {
+		Rectangle bounds = element.getRectangle();
+		int gridSize = handler.getGridSize();
+		return "\u0000" + element.getAdditionalAttributes() + "\u0000"
+				+ bounds.getWidth() * Constants.DEFAULTGRIDSIZE / gridSize + "x" + bounds.getHeight() * Constants.DEFAULTGRIDSIZE / gridSize;
 	}
 
 	/** Ensures: "class:<n>"이면 "class:", "participant:<n>"이면 "participant:", 그 밖은 null (CanvasMoves.layoutName과 같은 대상) */
@@ -508,19 +537,75 @@ final class DiagramApplier {
 	 * Purpose:  캔버스에서 바꾼 연결선 경로(꺾임점, 끝점)를 찾아 onRoutesChanged에 넘긴다(#45 2단계).
 	 *           상자를 옮기거나 키워서 UMLet이 붙은 끝점을 따라 옮긴 것은 선 편집으로 보지 않는다.
 	 * Requires: EDT && source는 마우스를 놓은 요소의 화면 부품(모르면 null)
-	 * Ensures:  routeEdits(source)가 비어 있지 않고 onRoutesChanged != null이면 한 번 넘기고, 적었으면 코드에 적힌 경로를 갱신한다
-	 * Effects:  캔버스를 읽고 onRoutesChanged를 부른다(그 쪽이 코드를 고친다).
+	 * Ensures:  routeEdits(source)가 비어 있지 않고 onRoutesChanged != null이면 한 번 넘기고, 적었으면 코드에 적힌 경로를 갱신한다.
+	 *           코드에 적지 않은 선의 떨어진 끝점은 상자에 다시 붙인다.
+	 * Effects:  onRoutesChanged를 부르고, 다시 붙인 선의 캔버스 위치와 비교 기준을 갱신한다.
 	 * Contract: docs/contracts/layout-comment.md
 	 */
 	void reportRoutes(Object source) {
-		if (onRoutesChanged == null || drawnModel == null) {
+		if (drawnModel == null) {
 			return;
 		}
 		Map<Integer, RelationRoute> now = shownRoutes();
-		Map<String, RelationRoute> edits = routeEdits(now, source);
-		if (!edits.isEmpty() && onRoutesChanged.write(edits)) {
-			rememberRoutes(edits, now);
+		Set<String> written = Collections.emptySet();
+		if (onRoutesChanged != null) {
+			Map<String, RelationRoute> edits = routeEdits(now, source);
+			if (!edits.isEmpty() && onRoutesChanged.write(edits)) {
+				rememberRoutes(edits, now);
+				written = edits.keySet();
+			}
 		}
+		reattachUnwrittenRoutes(now, written);
+	}
+
+	/**
+	 * Purpose: Reattach detached endpoints without waiting for a redraw that may not happen.
+	 * Requires: EDT; now == shownRoutes(); written contains the IDs that will redraw.
+	 * Ensures: Unwritten routes with either endpoint more than 1 px off its anchor on either axis
+	 *          receive both anchors (absolute, origin-compensated px at 100% zoom); bends are unchanged.
+	 * Effects: Updates moved relations and their geometry baselines; repaints without changing undo history.
+	 */
+	private void reattachUnwrittenRoutes(Map<Integer, RelationRoute> now, Set<String> written) {
+		Map<String, Rectangle> boxes = shownBoxBounds();
+		boolean moved = false;
+		for (Relation relation : drawnModel.getRelations()) {
+			int index = relation.getIndex();
+			RelationRoute route = now.get(index);
+			if (route == null || written.contains(relationIds.get(index))) {
+				continue;
+			}
+			GridElement element = generated.get("relation:" + index);
+			List<Point> attached = route.points(boxes.get(relation.getFrom()), boxes.get(relation.getTo()));
+			List<Point> actual = absolutePoints(element);
+			int last = actual.size() - 1;
+			if (withinOnePixel(actual.get(0), attached.get(0)) && withinOnePixel(actual.get(last), attached.get(last))) {
+				continue;
+			}
+			Point base = position(element);
+			String[] attributes = element.getAdditionalAttributes().split(";");
+			for (int i : new int[] { 0, last }) {
+				attributes[2 * i] = Integer.toString(attached.get(i).x - base.x);
+				attributes[2 * i + 1] = Integer.toString(attached.get(i).y - base.y);
+			}
+			element.setAdditionalAttributes(String.join(";", attributes));
+			element.updateModelFromText();
+			drawnRoutes.put(index, route);
+			rememberRelationGeometry(element);
+			moved = true;
+		}
+		if (moved) {
+			handler.getDrawPanel().repaint();
+		}
+	}
+
+	/**
+	 * Purpose: Ignore rounding differences when deciding whether to move an endpoint.
+	 * Requires: Both points are absolute, origin-compensated px at 100% zoom.
+	 * Ensures: result == (|actual.x - expected.x| <= 1 && |actual.y - expected.y| <= 1).
+	 * Effects: None.
+	 */
+	private static boolean withinOnePixel(Point actual, Point expected) {
+		return Math.abs((long) actual.x - expected.x) <= 1 && Math.abs((long) actual.y - expected.y) <= 1;
 	}
 
 	/**
@@ -557,13 +642,25 @@ final class DiagramApplier {
 			if (now.containsKey(id.getKey())) {
 				drawnRoutes.put(id.getKey(), now.get(id.getKey()));
 			}
-			String key = "relation:" + id.getKey();
-			GridElement element = generated.get(key);
+			GridElement element = generated.get("relation:" + id.getKey());
 			if (element != null) {
-				drawnLooks.put(element, look(key, element));
-				drawnPositions.put(element, position(element));
+				rememberRelationGeometry(element);
 			}
 		}
+	}
+
+	/**
+	 * Purpose: Accept the relation geometry without accepting canvas-only panel text edits.
+	 * Requires: EDT; element is a relation already tracked in drawnLooks.
+	 * Ensures: drawnLooks keeps its prior panel text and matches current geometry; drawnPositions[element]
+	 *          is the current top-left, in absolute, origin-compensated px at 100% zoom.
+	 * Effects: Updates drawnLooks and drawnPositions.
+	 */
+	private void rememberRelationGeometry(GridElement element) {
+		String drawn = drawnLooks.get(element);
+		int geometryStart = drawn.lastIndexOf('\0', drawn.lastIndexOf('\0') - 1);
+		drawnLooks.put(element, drawn.substring(0, geometryStart) + geometryLook(element));
+		drawnPositions.put(element, position(element));
 	}
 
 	/**
@@ -709,9 +806,7 @@ final class DiagramApplier {
 	 * Effects:  캔버스 요소를 읽기만 한다.
 	 */
 	private List<Point> absolutePoints(GridElement element) {
-		java.awt.Point origin = handler.getDrawPanel().getOriginAtDefaultZoom();
-		Rectangle bounds = element.getRectangle();
-		Point base = CanvasMoves.toLayoutPoint(bounds.x, bounds.y, handler.getGridSize(), origin.x, origin.y);
+		Point base = position(element);
 		List<Point> result = new ArrayList<Point>();
 		String[] parts = element.getAdditionalAttributes().split(";");
 		for (int i = 0; i + 1 < parts.length; i += 2) {

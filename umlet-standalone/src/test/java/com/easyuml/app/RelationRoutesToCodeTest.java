@@ -402,6 +402,80 @@ public class RelationRoutesToCodeTest {
 		});
 	}
 
+	@Test
+	public void aVerticallyDetachedEndpointAttachesAgain() throws Exception {
+		final Window window = open(CODE);
+		awaitCanvas(window.tab, null);
+		onEdt(() -> {
+			GridElement line = relation(window);
+			List<Point> points = absolutePoints(window, line);
+			Point start = points.get(0);
+			Rectangle animal = boxBounds(window, 0);
+			assertEquals(animal.y + animal.height, start.getY());
+			setAbsolutePoints(window, line, Arrays.asList(new Point(start.getX(), start.getY() + 30), points.get(1)));
+			release(line);
+			return null;
+		});
+		List<String> shown = onEdt(() -> {
+			GridElement line = relation(window);
+			List<Point> points = absolutePoints(window, line);
+			assertTrue("끝점이 원래 상자에 다시 붙는다: " + points, onBorder(boxBounds(window, 0), points.get(0)));
+			assertFalse(window.code().contains("%% @route"));
+			assertFalse(DiagramApplier.of(window.handler()).hasCanvasOnlyEdits());
+			List<String> attached = describe(window.tab);
+			GridElement dog = window.element(1);
+			Rectangle r = dog.getRectangle();
+			dog.setLocation(r.x + 100, r.y + 50);
+			Point end = points.get(1);
+			setAbsolutePoints(window, line, Arrays.asList(points.get(0), new Point(end.getX() + 100, end.getY() + 50)));
+			release(dog);
+			return attached;
+		});
+		awaitCode(window, c -> c.contains("%% @layout Dog "));
+		shown = awaitCanvas(window.tab, shown);
+		onEdt(() -> {
+			List<Point> points = absolutePoints(window, relation(window));
+			assertTrue(onBorder(boxBounds(window, 0), points.get(0)));
+			assertTrue(onBorder(boxBounds(window, 1), points.get(1)));
+			assertFalse(window.code().contains("%% @route"));
+			return null;
+		});
+		assertReopensTheSame(window, shown, "reattached.mmd");
+	}
+
+	@Test
+	public void bendingOneLineKeepsTheFontSizeOfAnotherLine() throws Exception {
+		final Window window = open("classDiagram\nA --> B : first link\nC --> D : second link\n");
+		awaitCanvas(window.tab, null);
+		GridElement first = onEdt(() -> {
+			GridElement line = relation(window);
+			line.setPanelAttributes(FontSizeMenu.withFontSize(line.getPanelAttributes(), 24));
+			return line;
+		});
+		onEdt(() -> {
+			assertEquals("24", first.getSetting("fontsize"));
+			GridElement second = window.element(5);
+			List<Point> points = absolutePoints(window, second);
+			Point mid = new Point(round10((points.get(0).getX() + points.get(1).getX()) / 2 + 120), round10((points.get(0).getY() + points.get(1).getY()) / 2));
+			setAbsolutePoints(window, second, Arrays.asList(points.get(0), mid, points.get(1)));
+			release(second);
+			return null;
+		});
+		String code = awaitCode(window, c -> c.contains("%% @route C D none dependency solid 0 "));
+		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
+		while (onEdt(() -> relation(window) == first) && System.nanoTime() < deadline) {
+			Thread.sleep(20);
+		}
+		onEdt(() -> {
+			assertTrue("관계선이 다시 그려진다", relation(window) != first);
+			assertEquals("24", relation(window).getSetting("fontsize"));
+			assertTrue(DiagramApplier.of(window.handler()).hasCanvasOnlyEdits());
+			return null;
+		});
+		assertFalse(code.contains("fontsize"));
+		assertFalse(code.contains("%% @route A B "));
+	}
+
 	private Window open(final String code) throws Exception {
 		final Window window = onEdt(() -> new Window());
 		onEdt(() -> {
