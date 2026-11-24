@@ -92,7 +92,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - 현황: 캔버스 상자 이동 → 코드 반영 — 구현 중. sync 순수 함수 구현 완료, app 이벤트 연결 남음. 구조 편집(추가·삭제·이름 변경)은 범위 밖
 
 ### app
-`umlet-standalone`의 `StandaloneGUIBuilder`가 `CodeEditorPanel`과 기존 UMLet 캔버스·팔레트를 좌우로 배치하고, `diagramtabs`의 선택 탭과 코드창을 연결한다. `CodeEditorPanel`은 탭별 Mermaid 원문·상태·적용기를 보관한다. 입력 변경은 `ParseService`에 넘겨 백그라운드에서 해석하며, EDT에서 현재 탭·최신 입력에 해당하는 결과만 반영한다. 파싱 또는 파서 초기화 오류가 나면 상태 줄을 갱신하고 마지막 성공 캔버스를 유지한다. 앱 종료 때 파서 작업자를 닫는다.
+`umlet-standalone`의 `StandaloneGUIBuilder`가 `CodeEditorPanel`과 기존 UMLet 캔버스·팔레트를 좌우로 배치하고, `diagramtabs`의 선택 탭과 코드창을 연결한다. 코드창 분할선은 기존 설정 파일의 `code_split_position`(Swing px)에 종료 시 저장해 다음 실행 때 복원한다. 기본 폭은 300, 0은 접힘이며 창 크기에 맞춰 사용 가능한 범위로 보정한다. 안쪽 분할선의 `main_split_position`과 별도다. `CodeEditorPanel`은 탭별 Mermaid 원문·상태·적용기를 보관한다. 입력 변경은 `ParseService`에 넘겨 백그라운드에서 해석하며, EDT에서 현재 탭·최신 입력에 해당하는 결과만 반영한다. 파싱 또는 파서 초기화 오류가 나면 상태 줄을 갱신하고 마지막 성공 캔버스를 유지한다. 앱 종료 때 파서 작업자를 닫는다.
 
 `DiagramApplier`는 class·sequence 변환 결과의 `ElementSpec`을 UMLet 요소로 만들어 캔버스에 반영한다. 이전에 생성한 요소만 교체하고 수동 추가 요소를 보존한다. 기존 클래스·참여자 상자의 이동 위치와 `LayoutComments`의 고정 위치를 다음 배치에 전달한다. 시퀀스에서는 위치 주석이 있는 이름만 `fixed`에 넣고, 화면의 참여자 머리 상자 위치는 원점·확대 비율을 보정해 `previous`에 담는다. 새로 적거나 고친 주석은 코드 좌표가 우선이고, 그대로인 주석은 이후 화면 이동을 보존한다. 생성한 요소에 마우스 놓기 감지를 달아, 놓은 뒤 위치가 바뀐 클래스·참여자 머리 상자를 `CanvasMoves`로 골라 `CodeEditorPanel`에 넘긴다. `CodeEditorPanel`은 `CanvasMoves.writeAll`로 `%% @layout` 줄을 코드에 적고 커서 위치를 유지한다. `DiagramApplier`는 요소를 명령 기록 없이 바꾸므로, 다시 그릴 때마다 UMLet 되돌리기 기록을 비운다(지운 요소가 되살아나지 않게). 코드창이 공백뿐이 되면 같은 EDT 작업이 끝난 뒤 생성 요소를 지우고 수동 요소는 남긴다(`DiagramApplier.clear`).
 
@@ -127,6 +127,7 @@ Windows 실행 묶음은 `scripts/package-windows.mjs`가 별도로 만든다(#5
 - 현황: macOS 코드창 Cmd+C/V/X/A(#57) — 구현 완료. `CodeEditorPanelTest.cmdShortcutsGoToTheCodeAreaNotTheMenu`와 main CI 통과; 기본 테마의 실제 단축키 회귀 검수 남음
 - 현황: 데스크톱 화면 정리(#58) — 구현 완료. 코드창·캔버스 유지, 오른쪽 패널 숨김, easy-uml 이름·로고·글자 크기 메뉴를 적용함. `ApplicationNameTest`·`FontSizeMenuTest`와 main CI 통과; OS별 화면 배치·메뉴 수동 검수 남음
 - 현황: Windows Java·Node 포함 실행 묶음(#55·#62) — 구현 완료. 패키징 스크립트·배치 실행기 반영됨. Windows ZIP의 실행·아이콘·제품명·권한 조건 확인은 별도 검수 대상으로 남음
+- 현황: 코드창 분할선 위치 저장·복원(#67) — 구현 완료. 설정 파일 저장·로드와 새 분할 창 복원, 기본값·접힘·잘못된 설정·창 크기 보정 7건 통과. 좁은 창·OS별 테마의 실제 화면 수동 검수 남음
 
 자동 검증 근거는 아래 테스트 소스와 위 main CI 실행이다. 테스트 수는 개별 PR 기록의 실행 범위를 뜻하며 최신 main의 전체 건수로 합산하지 않는다.
 
@@ -147,7 +148,6 @@ Windows 실행 묶음은 `scripts/package-windows.mjs`가 별도로 만든다(#5
 
 #### 미병합 변경·유지하는 한계
 
-- [#67 코드창 분할선 위치 저장·복원](https://github.com/ReuHomi/easy-uml/pull/67)은 열려 있고 [PR CI](https://github.com/ReuHomi/easy-uml/actions/runs/45422566067)는 통과함. main의 구현 현황에는 포함하지 않으며, 리뷰·재실행·좁은 창·OS별 테마 수동 검수 남음.
 - [#68 MMD·UXF 열기 통합](https://github.com/ReuHomi/easy-uml/pull/68)은 열려 있음. main에서는 두 열기 경로를 유지하며 통합 완료로 기록하지 않음.
 - Undo 확장은 보류함. 현재 캔버스 Ctrl+Z는 마지막 코드 반영 뒤의 편집만 되돌리며, 코드 재그리기 때 명령 기록을 비우는 절충을 유지함([#43 리뷰](https://github.com/ReuHomi/easy-uml/pull/43#pullrequestreview-6004799167)).
 - 캔버스의 글 내용 → Mermaid 코드 되쓰기는 제외함. 연결선 글자 크기·전경색도 MMD 저장 대상에서 제외하며 편집 중 보존과 닫기 경고만 지원함.

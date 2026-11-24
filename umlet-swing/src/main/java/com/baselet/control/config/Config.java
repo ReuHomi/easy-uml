@@ -45,6 +45,8 @@ public class Config {
 	private int mail_split_position = 250;
 	private int right_split_position = 400;
 	private int main_split_position = 600;
+	public static final int DEFAULT_CODE_PANE_WIDTH = 300;
+	private int code_split_position = DEFAULT_CODE_PANE_WIDTH;
 	private boolean enable_custom_elements = true;
 	private boolean show_grid = false;
 	private boolean start_maximized = false;
@@ -233,6 +235,16 @@ public class Config {
 
 	public void setMain_split_position(int main_split_position) {
 		this.main_split_position = main_split_position;
+	}
+
+	/** Ensures: result == 코드창 분할선 위치(Swing px). 기본 300, 0은 접힘. */
+	public int getCode_split_position() {
+		return code_split_position;
+	}
+
+	/** Effects: 코드창 위치를 기억한다. 음수는 기본 폭 300으로 되돌린다. */
+	public void setCode_split_position(int position) {
+		code_split_position = position >= 0 ? position : DEFAULT_CODE_PANE_WIDTH;
 	}
 
 	public boolean isEnable_custom_elements() {

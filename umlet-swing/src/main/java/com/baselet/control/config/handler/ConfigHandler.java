@@ -54,6 +54,7 @@ public class ConfigHandler {
 	private static final String DEV_MODE = "dev_mode";
 	private static final String LAST_USED_PALETTE = "last_used_palette";
 	private static final String MAIN_SPLIT_POSITION = "main_split_position";
+	private static final String CODE_SPLIT_POSITION = "code_split_position";
 	private static final String RIGHT_SPLIT_POSITION = "right_split_position";
 	private static final String START_MAXIMIZED = "start_maximized";
 	private static final String MAIL_SPLIT_POSITION = "mail_split_position";
@@ -123,6 +124,7 @@ public class ConfigHandler {
 		SharedConfig.getInstance().setDev_mode(getBoolProperty(props, DEV_MODE, SharedConfig.getInstance().isDev_mode()));
 		cfg.setLastUsedPalette(getStringProperty(props, LAST_USED_PALETTE, cfg.getLastUsedPalette()));
 		cfg.setMain_split_position(getIntProperty(props, MAIN_SPLIT_POSITION, cfg.getMain_split_position()));
+		cfg.setCode_split_position(getIntProperty(props, CODE_SPLIT_POSITION, cfg.getCode_split_position()));
 		cfg.setRight_split_position(getIntProperty(props, RIGHT_SPLIT_POSITION, cfg.getRight_split_position()));
 		cfg.setMail_split_position(getIntProperty(props, MAIL_SPLIT_POSITION, cfg.getMail_split_position()));
 		cfg.setStart_maximized(getBoolProperty(props, START_MAXIMIZED, cfg.isStart_maximized()));
@@ -207,6 +209,7 @@ public class ConfigHandler {
 			props.setProperty(LAST_USED_PALETTE, cfg.getLastUsedPalette());
 
 			props.setProperty(MAIN_SPLIT_POSITION, Integer.toString(gui.getMainSplitPosition()));
+			props.setProperty(CODE_SPLIT_POSITION, Integer.toString(cfg.getCode_split_position()));
 			props.setProperty(RIGHT_SPLIT_POSITION, Integer.toString(gui.getRightSplitPosition()));
 			props.setProperty(MAIL_SPLIT_POSITION, Integer.toString(gui.getMailSplitPosition()));
 			if (gui.saveWindowSizeInConfig()) {
