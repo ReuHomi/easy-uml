@@ -297,6 +297,68 @@ public class CanvasStylesToCodeTest {
 		assertFalse(onEdt(() -> second.editor.hasCanvasOnlyEdits(second.tab)));
 	}
 
+	/** PR #59 리뷰 3번: 모서리 끌기에서 위치와 크기를 함께 적고 저장·재열기까지 보존한다. */
+	@Test
+	public void classCornerResizeKeepsBothPositionAndSize() throws Exception {
+		assertCornerResizeRoundTrip(CLASS_CODE + "style Animal fill:red\n%% @font Animal 18\n", "Animal");
+	}
+
+	/** 참여자 머리 상자도 같은 app 이벤트 경로에서 위치와 크기를 함께 적는다. */
+	@Test
+	public void participantCornerResizeKeepsBothPositionAndSize() throws Exception {
+		assertCornerResizeRoundTrip(SEQUENCE_CODE + "%% @font A 18\n", "A");
+	}
+
+	private void assertCornerResizeRoundTrip(String source, String name) throws Exception {
+		final Window window = onEdt(() -> new Window());
+		onEdt(() -> {
+			window.editor.getCodeArea().setText(source);
+			return null;
+		});
+		List<String> shown = awaitCanvas(window.tab, null);
+		// 처음에는 주석을 추가하고, 두 번째 끌기에서는 기존 두 주석을 모두 갱신해야 한다.
+		for (int drag = 0; drag < 2; drag++) {
+			final List<String> before = shown;
+			final int x = Integer.parseInt(part(before.get(0), 0)) - 40;
+			final int y = Integer.parseInt(part(before.get(0), 1)) - 20;
+			final int width = Integer.parseInt(part(before.get(0), 2)) + 40;
+			final int height = Integer.parseInt(part(before.get(0), 3)) + 20;
+			onEdt(() -> {
+				GridElement box = window.element(0);
+				Rectangle r = box.getRectangle();
+				box.setRectangle(new Rectangle(r.x - 40, r.y - 20, r.width + 40, r.height + 20));
+				release(box);
+				return null;
+			});
+			final String layoutLine = "%% @layout " + name + " " + x + " " + y;
+			final String sizeLine = "%% @size " + name + " " + width + " " + height;
+			String code = awaitCode(window, c -> c.contains(layoutLine + "\n") && c.contains(sizeLine + "\n"));
+			assertEquals("위치·크기 주석 외의 원문을 보존한다", source, code.replace(layoutLine + "\n", "").replace(sizeLine + "\n", ""));
+			shown = awaitCanvas(window.tab, before);
+			assertTrue("모서리를 놓은 위치·크기로 다시 그린다: " + shown,
+					shown.get(0).startsWith(x + "," + y + "," + width + "," + height + ","));
+			assertFalse(onEdt(() -> window.editor.hasCanvasOnlyEdits(window.tab)));
+		}
+		final List<String> saved = shown;
+		final File file = new File(folder.getRoot(), "corner-" + name + ".mmd");
+		final String savedCode = onEdt(() -> {
+			window.dialogs.next = file;
+			assertTrue(window.controller.save());
+			assertEquals("저장할 때 그림을 바꾸지 않는다", saved, describe(window.tab));
+			assertTrue(window.controller.confirmClose(window.tab));
+			assertEquals(0, window.dialogs.canvasQuestions);
+			return window.code();
+		});
+		assertEquals(savedCode, MermaidFiles.read(file.toPath()));
+		final Window second = onEdt(() -> new Window());
+		onEdt(() -> {
+			assertTrue(second.controller.open(file));
+			return null;
+		});
+		assertEquals("새 탭에서 위치·크기·꾸밈·연결선까지 복원한다", saved, awaitCanvas(second.tab, null));
+		assertFalse(onEdt(() -> second.editor.hasCanvasOnlyEdits(second.tab)));
+	}
+
 	/** 이슈 "코드를 고쳤을 때 규칙" 1~5: 같은 요소는 꾸밈 유지, 새 요소는 기본 모양, 사라졌다 돌아오면 꾸밈도 돌아옴, 이름 변경은 새 요소, 내용이 늘면 키움. */
 	@Test
 	public void codeEditsFollowTheRulesOfTheIssue() throws Exception {
