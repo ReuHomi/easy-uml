@@ -16,7 +16,7 @@ public final class ClassTextBuilder {
 
 	/**
 	 * Purpose:  Mermaid 화면과 같은 칸 모양을 만든다. 멤버가 있으면 한쪽이 비어도 field·method 두 칸을 둔다.
-	 * Requires: node != null && colors != null (ClassColors.resolve 결과 중 이 클래스 것, 없으면 빈 목록)
+	 * Requires: node != null && colors != null (ClassColors.resolve 결과 중 이 클래스 것과 "fontsize=" 설정 줄, 없으면 빈 목록)
 	 * Ensures:  result의 줄 == annotations 각각의 PanelText.annotationLine
 	 *                        ++ [PanelText.nameLine(label, generic)]
 	 *                        ++ (members가 비면 [] 아니면 ["--"] ++ field 줄 ++ ["--"] ++ method 줄)

@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.baselet.control.basics.geom.Point;
 import com.baselet.control.basics.geom.Rectangle;
@@ -50,35 +51,69 @@ public final class ClassDiagramConverter {
 	 * Contract: docs/contracts/model-json.md
 	 */
 	public static ClassLayout convert(ClassModel model, Map<String, Point> fixed, ClassLayout previous, TextMeasurer measurer) {
+		return convert(model, fixed, null, null, previous, measurer);
+	}
+
+	/**
+	 * Purpose:  convert에 손으로 정한 상자 크기(`%% @size`)와 글자 크기(`%% @font`)를 더한다.
+	 * Requires: convert(model, fixed, previous, measurer)의 Requires
+	 *           && sizes: 이름 → {너비, 높이}(확대 100% 기준 px, 1 이상). 없으면 null 또는 빈 맵
+	 *           && fonts: 이름 → UMLet 글자 크기(1 이상). 없으면 null 또는 빈 맵
+	 * Ensures:  sizes와 fonts가 비면 result == convert(model, fixed, previous, measurer)
+	 *           && fonts[n]이 있으면 상자 n의 패널 글 == ClassTextBuilder.panelText(그 클래스, 색 줄 ++ ["fontsize=" + fonts[n]])
+	 *              이고 필요 크기는 ScaledTextMeasurer.of(measurer, fonts[n])로 잰 BoxSizer.size
+	 *           && sizes[n]이 있으면 상자 n의 너비 == max(올림10(sizes[n][0]), 필요 너비), 높이 == max(올림10(sizes[n][1]), 필요 높이).
+	 *              previous의 너비는 쓰지 않는다(손으로 줄인 크기를 지키기 위함)
+	 *           && 그 밖은 convert(model, fixed, previous, measurer)의 Ensures와 같다
+	 * Effects:  없음
+	 * Contract: docs/contracts/layout-comment.md
+	 */
+	public static ClassLayout convert(ClassModel model, Map<String, Point> fixed, Map<String, int[]> sizes, Map<String, Integer> fonts,
+			ClassLayout previous, TextMeasurer measurer) {
 		Map<String, Point> fixedPositions = fixed == null ? Collections.<String, Point> emptyMap() : fixed;
+		Map<String, int[]> manualSizes = sizes == null ? Collections.<String, int[]> emptyMap() : sizes;
+		Map<String, Integer> manualFonts = fonts == null ? Collections.<String, Integer> emptyMap() : fonts;
 		Map<String, List<String>> colors = ClassColors.resolve(model.getStyles());
 
 		List<String> names = new ArrayList<String>();
 		Map<String, String> panels = new HashMap<String, String>();
-		Map<String, int[]> sizes = new HashMap<String, int[]>();
+		Map<String, int[]> boxSizes = new HashMap<String, int[]>();
 		for (ClassNode node : model.getClasses()) {
-			List<String> c = colors.get(node.getName());
-			String panel = ClassTextBuilder.panelText(node, c == null ? Collections.<String> emptyList() : c);
-			names.add(node.getName());
-			panels.put(node.getName(), panel);
-			sizes.put(node.getName(), BoxSizer.size(panel, measurer));
+			String name = node.getName();
+			List<String> settings = new ArrayList<String>();
+			if (colors.containsKey(name)) {
+				settings.addAll(colors.get(name));
+			}
+			Integer font = manualFonts.get(name);
+			if (font != null) {
+				settings.add("fontsize=" + font);
+			}
+			String panel = ClassTextBuilder.panelText(node, settings);
+			int[] size = BoxSizer.size(panel, ScaledTextMeasurer.of(measurer, font));
+			int[] manual = manualSizes.get(name);
+			if (manual != null) {
+				size = new int[] { Math.max(BoxSizer.ceil10(manual[0]), size[0]), Math.max(BoxSizer.ceil10(manual[1]), size[1]) };
+			}
+			names.add(name);
+			panels.put(name, panel);
+			boxSizes.put(name, size);
 		}
 
 		Map<String, Integer> lollipopCount = new HashMap<String, Integer>();
 		Map<String, Integer> lollipopExtra = new HashMap<String, Integer>();
 		for (Relation r : model.getRelations()) {
 			String box = lollipopBox(r);
-			if (box != null && sizes.containsKey(box)) {
+			if (box != null && boxSizes.containsKey(box)) {
 				String iface = LOLLIPOP.equals(r.getFromEnd()) ? r.getFrom() : r.getTo();
 				int n = increment(lollipopCount, box);
-				int[] size = sizes.get(box);
+				int[] size = boxSizes.get(box);
 				size[1] = Math.max(size[1], RelationRouter.LOLLIPOP_FIRST + (n - 1) * RelationRouter.LOLLIPOP_STEP + 20);
 				int extra = BoxSizer.ceil10(RelationRouter.LOLLIPOP_DISTANCE + 10 + measurer.width(iface));
 				lollipopExtra.put(box, Math.max(extra, lollipopExtra.containsKey(box) ? lollipopExtra.get(box) : 0));
 			}
 		}
 
-		Map<String, Rectangle> boxes = placeBoxes(model, names, sizes, lollipopExtra, fixedPositions, previous);
+		Map<String, Rectangle> boxes = placeBoxes(model, names, boxSizes, lollipopExtra, fixedPositions, manualSizes.keySet(), previous);
 
 		List<ElementSpec> elements = new ArrayList<ElementSpec>();
 		for (String name : names) {
@@ -89,7 +124,7 @@ public final class ClassDiagramConverter {
 	}
 
 	private static Map<String, Rectangle> placeBoxes(ClassModel model, List<String> names, Map<String, int[]> sizes, Map<String, Integer> lollipopExtra,
-			Map<String, Point> fixed, ClassLayout previous) {
+			Map<String, Point> fixed, Set<String> manualSized, ClassLayout previous) {
 		Map<String, int[]> slots = new HashMap<String, int[]>();
 		for (String name : names) {
 			int extra = lollipopExtra.containsKey(name) ? lollipopExtra.get(name) : 0;
@@ -106,12 +141,13 @@ public final class ClassDiagramConverter {
 			Rectangle box;
 			if (fixed.containsKey(name)) {
 				Point p = fixed.get(name);
-				int width = before == null ? size[0] : Math.max(size[0], before.getBounds().getWidth());
+				int width = before == null || manualSized.contains(name) ? size[0] : Math.max(size[0], before.getBounds().getWidth());
 				box = new Rectangle(p.getX(), p.getY(), width, size[1]);
 			}
 			else if (before != null) {
 				Rectangle b = before.getBounds();
-				box = new Rectangle(b.getX(), b.getY(), Math.max(size[0], b.getWidth()), size[1]);
+				int width = manualSized.contains(name) ? size[0] : Math.max(size[0], b.getWidth());
+				box = new Rectangle(b.getX(), b.getY(), width, size[1]);
 			}
 			else if (previous == null) {
 				Point p = laidOut.get(name);
