@@ -4,6 +4,8 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
 import java.io.File;
 import java.util.Collections;
@@ -589,7 +591,7 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 	}
 
 	/**
-	 * Requires: canvas != null && initialWidth >= 220 (확대 전 Swing 화면 픽셀)
+	 * Requires: canvas != null && initialWidth >= 0 (Swing 화면 픽셀, 0은 접힘)
 	 * Ensures: result.leftComponent instanceof CodeEditorPanel && result.rightComponent == canvas
 	 * Effects: 새 패널과 분할 창을 생성하며 canvas를 그 창으로 옮긴다.
 	 */
@@ -598,8 +600,9 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 	}
 
 	/**
-	 * Requires: editor != null && canvas != null && initialWidth >= 220.
+	 * Requires: editor != null && canvas != null && initialWidth >= 0 (Swing px, 0은 접힘).
 	 * Ensures: result.leftComponent == editor && result.rightComponent == canvas.
+	 *          창 크기가 정해지거나 바뀌면 양쪽 최소 폭과 현재 가용 폭에 맞춰 위치를 보정한다. 접힌 0은 유지한다.
 	 * Effects: creates the split pane, moving canvas into it.
 	 */
 	public static JSplitPane besideCanvas(CodeEditorPanel editor, Component canvas, int initialWidth) {
@@ -607,7 +610,27 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		split.setDividerLocation(initialWidth);
 		split.setResizeWeight(0);
 		split.setOneTouchExpandable(true);
+		split.addComponentListener(new ComponentAdapter() {
+			@Override
+			public void componentResized(ComponentEvent event) {
+				fitCodeDivider(split);
+			}
+		});
 		return split;
+	}
+
+	/**
+	 * Requires: split는 besideCanvas가 만든 창, 위치와 크기는 Swing px
+	 * Ensures: 폭이 정해졌고 접힌 상태가 아니면 0 <= dividerLocation <= max(0, maximumDividerLocation).
+	 *          양쪽 최소 폭이 들어갈 공간이 있으면 dividerLocation >= minimumDividerLocation.
+	 * Effects: 필요할 때 분할선 위치를 보정한다. 등록된 위치 변경 감지도 호출된다.
+	 */
+	private static void fitCodeDivider(JSplitPane split) {
+		if (split.getWidth() > 0 && split.getDividerLocation() > 0) {
+			int maximum = Math.max(0, split.getMaximumDividerLocation());
+			int minimum = Math.min(maximum, Math.max(0, split.getMinimumDividerLocation()));
+			split.setDividerLocation(Math.max(minimum, Math.min(maximum, split.getDividerLocation())));
+		}
 	}
 
 	/**

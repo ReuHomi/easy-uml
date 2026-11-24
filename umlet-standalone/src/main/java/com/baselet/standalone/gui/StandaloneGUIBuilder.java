@@ -1,5 +1,6 @@
 package com.baselet.standalone.gui;
 
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Frame;
 import java.awt.GridLayout;
@@ -104,8 +105,8 @@ public class StandaloneGUIBuilder extends BaseGUIBuilder {
 		mermaidFiles = new MermaidFileController(codeEditorPanel, new UmletTabs(diagramtabs), new SwingDialogs(mainFrame));
 		mainFrame.setJMenuBar(menuBuilder.createMenu(createSearchPanel(), createZoomPanel(), createMailButton(), mermaidFiles));
 
-		final int codePaneWidth = 300;
-		int mainDividerLoc = Math.min(mainFrame.getSize().width - codePaneWidth - 220, Config.getInstance().getMain_split_position());
+		final int codePaneWidth = Config.getInstance().getCode_split_position();
+		int mainDividerLoc = Math.min(mainFrame.getSize().width - Math.min(codePaneWidth, mainFrame.getSize().width) - 220, Config.getInstance().getMain_split_position());
 		mainDividerLoc = Math.max(Constants.MIN_MAIN_SPLITPANEL_SIZE, mainDividerLoc);
 		JSplitPane baseSplitPane = initBase(diagramTabPanel, mainDividerLoc);
 		// 기존 코드가 참조하는 패널은 만들되 캔버스만 창에 붙인다.
@@ -120,12 +121,24 @@ public class StandaloneGUIBuilder extends BaseGUIBuilder {
 			}
 		});
 		SwingUtilities.invokeLater(() -> codeEditorPanel.connectTabs(diagramtabs));
-		mainFrame.add(CodeEditorPanel.besideCanvas(codeEditorPanel, baseSplitPane, codePaneWidth));
+		mainFrame.add(createCodeSplitPane(codeEditorPanel, baseSplitPane));
 
 		ToolTipManager.sharedInstance().setInitialDelay(100);
 		mainFrame.setVisible(true);
 
 		return mainFrame;
+	}
+
+	/**
+	 * Requires: EDT && editor != null && canvas != null
+	 * Ensures: result는 저장한 코드창 위치(Swing px)로 시작하고, 이후 위치 변경을 Config에 기록한다.
+	 * Effects: 분할 창을 만들고 위치 변경 감지를 등록한다. 디스크 저장은 기존 ConfigHandler.saveConfig가 맡는다.
+	 */
+	public static JSplitPane createCodeSplitPane(CodeEditorPanel editor, Component canvas) {
+		JSplitPane split = CodeEditorPanel.besideCanvas(editor, canvas, Config.getInstance().getCode_split_position());
+		split.addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY,
+				event -> Config.getInstance().setCode_split_position((Integer) event.getNewValue()));
+		return split;
 	}
 
 	/**
