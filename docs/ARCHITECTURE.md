@@ -112,7 +112,7 @@ Windows 실행 묶음은 `scripts/package-windows.mjs`가 별도로 만든다(#5
 
 #### 구현·자동 검증 현황
 
-확인 기준은 2026-11-25의 [main `f4579163`](https://github.com/ReuHomi/easy-uml/commit/f457916361546c764c1162517ac3be918f12e7bb)이다. #64·#65·#66 병합 뒤 [main CI](https://github.com/ReuHomi/easy-uml/actions/runs/45422466821)에서 브리지 검사·테스트, JDK 11 `clean install -P checks`, Java-Node 통합 검사, standalone ZIP 업로드가 모두 통과했다. 아래의 자동 검증과 실제 화면 검수는 별도로 추적한다.
+2026-11-25 확인 시점의 문서는 [#69 병합본 `3720e304`](https://github.com/ReuHomi/easy-uml/commit/3720e304d12377c1a5e7b32611bb6a462b33956a)이다. 제품 코드의 검증 기준은 #67까지 반영된 [main `32a0bcc6`](https://github.com/ReuHomi/easy-uml/commit/32a0bcc61d6dc5a23f2c0c06a7898f082f27b36d)와 [main CI](https://github.com/ReuHomi/easy-uml/actions/runs/45428162782)이다. 브리지 검사·테스트, JDK 11 `clean install -P checks`(Java 506건, 실패·오류·건너뜀 0), Java-Node 통합 검사, standalone ZIP 업로드가 모두 통과했다. 아래의 자동 검증과 실제 화면 검수는 별도로 추적한다.
 
 - 현황: 웹·VS Code·Eclipse 모듈 제거 — 구현 중. Maven reactor에서 제외, 소스 디렉터리 보존
 - 현황: Mermaid 코드 → UMLet 캔버스 — 구현 완료. 탭별 비동기 파싱, 최신 결과만 EDT 반영, 오류 시 마지막 캔버스·수동 요소·이동 위치 보존, 재그리기 시 명령 기록 초기화, 빈 코드의 생성 요소 삭제를 자동 검증함. main CI 통과; 최신 화면 배치 수동 검수 남음
@@ -127,7 +127,7 @@ Windows 실행 묶음은 `scripts/package-windows.mjs`가 별도로 만든다(#5
 - 현황: macOS 코드창 Cmd+C/V/X/A(#57) — 구현 완료. `CodeEditorPanelTest.cmdShortcutsGoToTheCodeAreaNotTheMenu`와 main CI 통과; 기본 테마의 실제 단축키 회귀 검수 남음
 - 현황: 데스크톱 화면 정리(#58) — 구현 완료. 코드창·캔버스 유지, 오른쪽 패널 숨김, easy-uml 이름·로고·글자 크기 메뉴를 적용함. `ApplicationNameTest`·`FontSizeMenuTest`와 main CI 통과; OS별 화면 배치·메뉴 수동 검수 남음
 - 현황: Windows Java·Node 포함 실행 묶음(#55·#62) — 구현 완료. 패키징 스크립트·배치 실행기 반영됨. Windows ZIP의 실행·아이콘·제품명·권한 조건 확인은 별도 검수 대상으로 남음
-- 현황: 코드창 분할선 위치 저장·복원(#67) — 구현 완료. 설정 파일 저장·로드와 새 분할 창 복원, 기본값·접힘·잘못된 설정·창 크기 보정 7건 통과. 좁은 창·OS별 테마의 실제 화면 수동 검수 남음
+- 현황: 코드창 분할선 위치 저장·복원(#67) — 구현 완료. `CodeDividerPersistenceTest` 7건의 설정 파일 저장·로드·새 분할 창 복원, 기본값·접힘·잘못된 설정·창 크기 보정과 main CI 통과. 폭 조절·접힘 후 재실행, 좁은 창·OS별 테마의 실제 화면 수동 검수 남음
 
 자동 검증 근거는 아래 테스트 소스와 위 main CI 실행이다. 테스트 수는 개별 PR 기록의 실행 범위를 뜻하며 최신 main의 전체 건수로 합산하지 않는다.
 
@@ -136,19 +136,22 @@ Windows 실행 묶음은 `scripts/package-windows.mjs`가 별도로 만든다(#5
 | 코드창·비동기 적용·생성 요소 수명 | [CodeEditorPanelTest](../umlet-standalone/src/test/java/com/easyuml/app/CodeEditorPanelTest.java), [DiagramApplierTest](../umlet-standalone/src/test/java/com/easyuml/app/DiagramApplierTest.java), [ApplierHistoryAndEmptyCodeTest](../umlet-standalone/src/test/java/com/easyuml/app/ApplierHistoryAndEmptyCodeTest.java) |
 | 위치·꾸밈·경로 저장 후 새 창 재열기 | [SaveAndReopenTest](../umlet-standalone/src/test/java/com/easyuml/app/SaveAndReopenTest.java), [CanvasStylesToCodeTest](../umlet-standalone/src/test/java/com/easyuml/app/CanvasStylesToCodeTest.java), [RelationRoutesToCodeTest](../umlet-standalone/src/test/java/com/easyuml/app/RelationRoutesToCodeTest.java) |
 | 시퀀스 fixed·previous 입력과 기존 배치 한계 | [SequenceLayoutInputsTest](../umlet-standalone/src/test/java/com/easyuml/app/SequenceLayoutInputsTest.java), [#66](https://github.com/ReuHomi/easy-uml/pull/66) |
+| 코드창 폭 저장·복원 | [CodeDividerPersistenceTest](../umlet-standalone/src/test/java/com/easyuml/app/CodeDividerPersistenceTest.java), [#67](https://github.com/ReuHomi/easy-uml/pull/67) |
 | 파일·닫기 확인·내보내기 | [MermaidFileControllerTest](../umlet-standalone/src/test/java/com/easyuml/app/MermaidFileControllerTest.java), [MermaidFilesTest](../umlet-standalone/src/test/java/com/easyuml/app/MermaidFilesTest.java), [ImageExportTest](../umlet-standalone/src/test/java/com/easyuml/app/ImageExportTest.java) |
 
 #### 실제 화면 근거와 남은 확인
 
 [#43의 검수 보고](https://github.com/ReuHomi/easy-uml/pull/43#issuecomment-7074998852)에는 예시 12개의 닫기 경고, PNG·JPG 흰 배경, 예시 11개의 이동·저장·재열기(시퀀스 묶음·note 포함), Windows `동물.mmd` 저장·열기 확인이 있다. [macOS 리뷰](https://github.com/ReuHomi/easy-uml/pull/43#pullrequestreview-6012801847)에도 상자 이동·연결선 추종·저장 후 재열기 확인이 있다. 이는 당시 빌드의 보고이며 #59 이후 변경까지 검수했다는 근거로 확대하지 않는다.
 
-- 최신 빌드 회귀 검수: 모서리 크기 변경 후 위치·크기 동시 기록(#64), 선 끝점 재부착·다른 선 편집 후 글자 크기·색 유지(#63·#65), 시퀀스 이동·참여자 추가 후 저장·재열기(#66).
+[#58의 Xvfb 검수 보고](https://github.com/ReuHomi/easy-uml/pull/58#issuecomment-7092916098)는 창 제목·아이콘·패널 숨김·예시 적용·글자 크기 메뉴를 확인했고, 노트북의 16px 아이콘·작업 표시줄/Dock·정보 창은 남겼다. eunsol22의 [#62 검토](https://github.com/ReuHomi/easy-uml/pull/62#pullrequestreview-6038445350)와 [#63 검증 보고](https://github.com/ReuHomi/easy-uml/pull/63#issuecomment-7131930898)도 저장 메뉴·내장 Java 실행기, 끝점 재부착·150% 확대·다른 선 글자 크기 보존의 근거다. 이 보고를 이후 색 보존(#65)이나 최종 Windows 묶음 전체의 수동 검수 완료로 확대하지 않는다.
+
+- 최신 빌드 회귀 검수: 모서리 크기 변경 후 위치·크기 동시 기록(#64), 선 끝점 재부착·다른 선 편집 후 글자 크기·색 유지(#63·#65), 시퀀스 이동·참여자 추가 후 저장·재열기(#66), 코드창 폭 조절·접힘 후 재실행과 좁은 창 보정(#67).
 - OS별 검수: 기본 테마의 화면 배치·글자 크기 메뉴·macOS Cmd 단축키, MMD·UXF 저장 메뉴의 파일명·덮어쓰기·취소(#62), Windows Java·Node 포함 ZIP의 일반 권한 실행·아이콘·제품명.
 - [#61의 추가 사용 보고](https://github.com/ReuHomi/easy-uml/issues/61): “선 위치가 저장되지 않는다”는 선 종류·조작·저장 형식·`%% @route` 유무부터 확인해야 함. #63의 재부착 수정만으로 전체 보고를 해결한 것으로 처리하지 않음. 의존성 취약점도 현재 잠금 파일의 재감사 전까지 기존 수치를 최신 결과로 사용하지 않음.
 
-#### 미병합 변경·유지하는 한계
+#### 미병합 이력·유지하는 한계
 
-- [#68 MMD·UXF 열기 통합](https://github.com/ReuHomi/easy-uml/pull/68)은 열려 있음. main에서는 두 열기 경로를 유지하며 통합 완료로 기록하지 않음.
+- [#68 MMD·UXF 열기 통합](https://github.com/ReuHomi/easy-uml/pull/68)은 미병합으로 닫힘. main에서는 두 열기 경로를 유지하며 통합 완료로 기록하지 않음.
 - Undo 확장은 보류함. 현재 캔버스 Ctrl+Z는 마지막 코드 반영 뒤의 편집만 되돌리며, 코드 재그리기 때 명령 기록을 비우는 절충을 유지함([#43 리뷰](https://github.com/ReuHomi/easy-uml/pull/43#pullrequestreview-6004799167)).
 - 캔버스의 글 내용 → Mermaid 코드 되쓰기는 제외함. 연결선 글자 크기·전경색도 MMD 저장 대상에서 제외하며 편집 중 보존과 닫기 경고만 지원함.
 
