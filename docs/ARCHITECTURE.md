@@ -98,25 +98,59 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 
 캔버스에서 클래스·참여자 상자의 크기를 끌어 바꾸거나(놓을 때), 색·글자 크기 메뉴를 쓰거나, 되돌리면(UMLet `Controller.addCommandListener`) `DiagramApplier.reportStyles`가 바뀐 꾸밈을 골라 `CodeEditorPanel.onBoxesRestyled`가 `CanvasStyles.write`로 코드에 바로 적는다(`%% @size`, `%% @font`, 클래스 `style`). 그 뒤 보통처럼 다시 그리므로 다른 상자를 옮기거나 코드를 고쳐도 꾸밈이 남는다. 연결선을 꺾거나 끝점을 옮기면 같은 흐름으로 `DiagramApplier.reportRoutes` → `CodeEditorPanel.onRoutesChanged`가 `%% @route` 줄을 적는다. 상자만 옮겨 붙은 끝점이 따라간 것은 적지 않는다. 오른쪽 단추 메뉴 "선 자동 경로로"(`RouteMenu`)는 고른 선의 줄을 지운다.
 
-저장 형식은 코드창 글 그대로의 `.mmd`(UTF-8, BOM 없음)다. 저장 직전에 화면의 모든 클래스·참여자 상자 위치를 `%% @layout` 주석으로 적으므로(`CodeEditorPanel.pinBoxPositions`, 코드가 오류 없이 그려진 상태일 때만) 다시 열면 같은 그림이 된다. 이때 화면 위치를 그대로 적을 뿐이므로 캔버스를 다시 그리지 않는다. 다시 그리면 캔버스에서만 바꾼 꾸밈이 지워지기 때문이다. 이때 아직 적지 않은 꾸밈과, 코드만으로 다시 그리면 크기가 달라질 클래스 상자(이전 너비를 지킨 상자)의 `%% @size`도 함께 적는다(`DiagramApplier.stylesToPin`·`rememberStyled`). 아직 적지 않은 연결선 경로도 함께 적는다(`routesToPin`·`rememberRoutes`). 적은 위치는 `DiagramApplier.rememberPinned`로 기억해, 저장 뒤 방향키로 옮긴 상자가 다음 코드 수정 때 되돌아가지 않게 한다. `MermaidFileController`가 열기·"MMD로 저장"·"MMD로 다른 이름으로 저장..."·PNG/JPG 내보내기·닫기 확인을 맡고, 대화창은 `SwingDialogs`, 탭 조작은 `UmletTabs` 인터페이스 구현으로 분리한다. `MermaidFiles`는 읽을 때 BOM을 지우고 줄바꿈을 `\n`으로 바꾸며, 같은 폴더의 임시 파일에 쓴 뒤 교체한다. `ImageExport`는 UMLet `OutputHandler`로 캔버스 전체를 그린다. `CodeEditorPanel`은 탭별 파일과 마지막 저장 글을 보관하고, 바뀜 여부를 UMLet 변경 표시(탭 제목 ` *`)와 맞춘다. 파일 메뉴의 Ctrl+O·S·Shift+S·E는 Mermaid 항목이 쓰고, UMLet `.uxf` 항목은 단축키 없이 남긴다. 탭 X·File>Close·창 닫기는 `BaseGUI.confirmCloseDiagram`을 거쳐 바뀐 코드의 `.mmd` 저장을 묻고, `.mmd`에 담기지 않는 캔버스 편집(직접 넣은 요소, 생성 요소의 삭제, 글·선 꺾임 변경, 코드에 적지 못한 색·크기·글자 크기, 코드에 적히지 않은 이동)이 있으면 버려도 되는지 따로 묻는다(`DiagramApplier.hasCanvasOnlyEdits`). UMLet은 화면 끌기·확대 축소 때 모든 요소를 같은 만큼 옮기므로, 생성 요소가 모두 같은 만큼 움직인 경우는 편집으로 보지 않는다. 탭 제목 ` *`도 같은 기준(`MermaidFileController.needsSaving`)을 쓴다. UMLet이 빈 마지막 탭을 새 다이어그램이나 `.uxf`로 바꿔 쓰기 전에 `BaseGUI.canReuseEmptyDiagram`을 물어, 그림 없이 코드만 있는 탭은 남긴다.
+같은 관계 ID의 클래스 연결선을 다시 그릴 때 `fontsize=`(#63)와 `fg=`(#65)를 이어받는다. 이 두 설정은 편집 중에만 유지하고 `.mmd`에는 적지 않으므로 저장 뒤에도 캔버스 편집 경고가 남는다. 화살표 종류 등으로 관계 ID가 바뀌면 이전 설정을 다른 선에 옮기지 않는다.
+
+저장 형식은 코드창 글 그대로의 `.mmd`(UTF-8, BOM 없음)다. 저장 직전에 화면의 모든 클래스·참여자 상자 위치를 `%% @layout` 주석으로 적으므로(`CodeEditorPanel.pinBoxPositions`, 코드가 오류 없이 그려진 상태일 때만) 다시 열면 같은 그림이 된다. 이때 화면 위치를 그대로 적을 뿐이므로 캔버스를 다시 그리지 않는다. 다시 그리면 캔버스에서만 바꾼 꾸밈이 지워지기 때문이다. 이때 아직 적지 않은 꾸밈과, 코드만으로 다시 그리면 크기가 달라질 클래스 상자(이전 너비를 지킨 상자)의 `%% @size`도 함께 적는다(`DiagramApplier.stylesToPin`·`rememberStyled`). 아직 적지 않은 연결선 경로도 함께 적는다(`routesToPin`·`rememberRoutes`). 적은 위치는 `DiagramApplier.rememberPinned`로 기억해, 저장 뒤 방향키로 옮긴 상자가 다음 코드 수정 때 되돌아가지 않게 한다. `MermaidFileController`가 열기·"MMD로 저장"·"MMD로 다른 이름으로 저장..."·PNG/JPG 내보내기·닫기 확인을 맡고, 대화창은 `SwingDialogs`, 탭 조작은 `UmletTabs` 인터페이스 구현으로 분리한다. `MermaidFiles`는 읽을 때 BOM을 지우고 줄바꿈을 `\n`으로 바꾸며, 같은 폴더의 임시 파일에 쓴 뒤 교체한다. `ImageExport`는 UMLet `OutputHandler`로 캔버스 전체를 그린다. `CodeEditorPanel`은 탭별 파일과 마지막 저장 글을 보관하고, 바뀜 여부를 UMLet 변경 표시(탭 제목 ` *`)와 맞춘다. 파일 메뉴의 Ctrl+O·S·Shift+S·E는 Mermaid 항목이 쓰고, UXF 저장은 "UXF로 저장..." 하나로 통합해 기존 UMLet 저장 대화창을 연다(#62). 탭 X·File>Close·창 닫기는 `BaseGUI.confirmCloseDiagram`을 거쳐 바뀐 코드의 `.mmd` 저장을 묻고, `.mmd`에 담기지 않는 캔버스 편집(직접 넣은 요소, 생성 요소의 삭제, 글 내용 변경, 지원하지 않는 선 편집, 코드에 적지 못한 색·크기·글자 크기, 코드에 적히지 않은 이동)이 있으면 버려도 되는지 따로 묻는다(`DiagramApplier.hasCanvasOnlyEdits`). UMLet은 화면 끌기·확대 축소 때 모든 요소를 같은 만큼 옮기므로, 생성 요소가 모두 같은 만큼 움직인 경우는 편집으로 보지 않는다. 탭 제목 ` *`도 같은 기준(`MermaidFileController.needsSaving`)을 쓴다. UMLet이 빈 마지막 탭을 새 다이어그램이나 `.uxf`로 바꿔 쓰기 전에 `BaseGUI.canReuseEmptyDiagram`을 물어, 그림 없이 코드만 있는 탭은 남긴다.
 
 루트 `pom.xml`은 `umlet-elements`, `umlet-res`, `umlet-swing`, `umlet-standalone`만 빌드한다. `MainStandalone`은 설정을 읽은 뒤 GUI 테마가 비어 있으면 초기화한다. 웹·VS Code·Eclipse 소스 디렉터리는 아직 보존한다.
 
 `.github/workflows/maven.yml`은 main의 push와 PR에서 Node 22.22.2로 브리지 의존성 설치(`npm ci`)·패치 검사·테스트(문법 빌드 포함)를 먼저 실행한 뒤, Java 11로 데스크톱 모듈을 빌드·검사한다. `NodeMermaidParserTest` 보고서에서 테스트 5건 이상 실행과 skip·실패·오류 0건을 검사한다. `-pl umlet-standalone -am`으로 필요한 모듈을 선택하며, standalone ZIP만 업로드하고 파일이 없으면 실패 처리한다.
 
+Windows 실행 묶음은 `scripts/package-windows.mjs`가 별도로 만든다(#55·#62). Java `jlink` 런타임과 Node·운영 의존성·문법 빌드를 ZIP에 넣고 `packaging/windows/easy-uml.bat`로 실행한다. 위 Linux CI의 standalone ZIP 생성·업로드는 이 Windows 묶음의 실행 검수를 대신하지 않는다. 사용·검수 기준은 [Windows 묶음 안내](parser/windows-package.md)를 따른다.
+
 `umlet-standalone/pom.xml`은 Gson 2.14.0을 제공한다. parser·class·sequence·sync 코드는 같은 모듈에서 JSON 읽기에 사용할 수 있다. 기존 assembly 설정이 Gson JAR을 `Umlet/lib`에 포함하고 manifest의 classpath에도 기록한다. 코드창의 파싱·변환·캔버스 반영은 `ParseService`, 각 변환기, `DiagramApplier`를 연결해 처리한다.
 
+#### 구현·자동 검증 현황
+
+확인 기준은 2026-11-25의 [main `f4579163`](https://github.com/ReuHomi/easy-uml/commit/f457916361546c764c1162517ac3be918f12e7bb)이다. #64·#65·#66 병합 뒤 [main CI](https://github.com/ReuHomi/easy-uml/actions/runs/45422466821)에서 브리지 검사·테스트, JDK 11 `clean install -P checks`, Java-Node 통합 검사, standalone ZIP 업로드가 모두 통과했다. 아래의 자동 검증과 실제 화면 검수는 별도로 추적한다.
+
 - 현황: 웹·VS Code·Eclipse 모듈 제거 — 구현 중. Maven reactor에서 제외, 소스 디렉터리 보존
-- 현황: Mermaid 코드 → UMLet 캔버스 — 구현 완료. 탭별 비동기 파싱, 최신 결과만 EDT 반영, 파서 초기화·파싱 오류 표시, 마지막 캔버스·수동 요소·이동 위치 보존, 다시 그릴 때 되돌리기 기록 비움, 코드를 비우면 생성 요소 지움. Java 11 `clean install -P checks` 통과; 실제 화면 배치 수동 검수 남음
-- 현황: 시퀀스 고정 위치·이전 화면 배치 입력 분리(#33 후속 6번) — 구현 완료. 배치 입력 검증 7건과 진짜 파서 저장·다시 열기 검증 통과. 현재 sequence는 `previous` 위치도 그대로 보존하므로 긴 메시지의 자동 간격 확대는 해결하지 않음. sequence 담당과 재배치 규칙 협의, CI와 실제 화면 수동 검수 남음
-- 현황: Node 브리지 CI 검증 — 구현 및 GitHub Actions 검증 완료. Node 22.22.2, Node 테스트 47건 통과, `NodeMermaidParserTest` 5건(skip·실패·오류 0), Maven 빌드 및 Umlet Standalone 아티팩트 업로드 성공. [GitHub Actions 실행 결과](https://github.com/ReuHomi/easy-uml/actions/runs/43811415470)
-- 현황: 캔버스 상자 이동 → 코드 — 구현 완료. 마우스로 옮긴 클래스·참여자 머리 상자를 `%% @layout`으로 기록, 여러 상자 동시 이동 포함. 되돌리기·방향키 이동은 감지하지 않음; CI와 실제 화면 확인 남음
-- 현황: 캔버스 연결선 꺾임·끝점 즉시 코드 반영과 저장·다시 열기(#45 2단계) — 구현 완료. 진짜 파서 통합 테스트 7건 통과; CI와 실제 화면 검수 남음
-- 현황: 클래스 연결선 전경색 재그리기 보존 — 구현 완료. 같은 관계 ID의 `fg=`를 이어받고, MMD에 저장되지 않는 편집의 닫기 경고는 유지함. 실제 화면 검수 남음
-- 현황: 캔버스 크기·클래스 색·글자 크기 즉시 코드 반영과 저장·다시 열기(#45 1단계) — 구현 완료. 진짜 파서 통합 테스트(편집 → 다른 상자 이동 → 유지, 저장 → 새 창 열기 → 같은 그림) 통과; CI와 실제 화면 검수 남음
-- 현황: 저장·불러오기 — 구현 완료. `.mmd` 열기·"MMD로 저장"·"MMD로 다른 이름으로 저장...", 닫기 확인(코드·캔버스 편집), 코드만 있는 탭 보호. 단위·통합 테스트(이동 → 저장 → 다시 열기 → 같은 그림) 통과; CI와 실제 화면 검수 남음
-- 현황: PNG·JPG 내보내기 — 구현 완료. UMLet `OutputHandler` 재사용, 캔버스 전체, 기본 이름은 `.mmd` 이름; CI와 실제 화면 검수 남음
-- 현황: 데스크톱 화면 정리 — 구현 완료. 코드창·캔버스를 유지하고 오른쪽 패널을 숨김. easy-uml 이름·로고와 요소 글자 크기 메뉴(R12)를 적용함. 실제 화면 검수는 남음.
+- 현황: Mermaid 코드 → UMLet 캔버스 — 구현 완료. 탭별 비동기 파싱, 최신 결과만 EDT 반영, 오류 시 마지막 캔버스·수동 요소·이동 위치 보존, 재그리기 시 명령 기록 초기화, 빈 코드의 생성 요소 삭제를 자동 검증함. main CI 통과; 최신 화면 배치 수동 검수 남음
+- 현황: 시퀀스 고정 위치·이전 화면 배치 입력 분리(#66) — 구현 완료. `SequenceLayoutInputsTest` 7건과 진짜 파서 저장·다시 열기 검증, main CI 통과. `previous` 위치 보존에 따른 긴 메시지 간격·참여자 삽입 순서는 그대로이며, sequence 담당과 재배치 규칙 협의 및 실제 화면 검수 남음
+- 현황: Node 브리지 CI 검증 — 완료. Node 22.22.2 브리지 검사·테스트, `NodeMermaidParserTest` 5건 이상 실행과 skip·실패·오류 0건 검사, Maven 검사·standalone ZIP 업로드를 main CI에서 확인함
+- 현황: 캔버스 상자 이동 → 코드 — 구현 완료. 클래스·참여자 머리 상자의 마우스 이동을 `%% @layout`으로 기록하는 자동 검증과 main CI 통과. #43의 실제 화면 확인 보고 있음. 방향키·되돌리기 이동의 즉시 위치 기록은 지원하지 않음
+- 현황: 캔버스 연결선 꺾임·끝점 → 코드와 저장·다시 열기(#60·#63) — 구현 완료. `RelationRoutesToCodeTest`의 꺾임·끝점 경로, 자동 경로 복귀, 떨어진 끝점 재부착 검증과 main CI 통과. lollipop·시퀀스 메시지는 경로 저장 대상에서 제외; 최신 화면 회귀 검수 남음
+- 현황: 클래스 연결선 글자 크기·전경색 재그리기 보존(#63·#65) — 구현 완료. 같은 관계 ID의 `fontsize=`·`fg=` 유지, ID 변경 시 분리, MMD 미저장·닫기 경고를 자동 검증함. main CI 통과; 실제 화면 검수 남음
+- 현황: 캔버스 크기·클래스 색·글자 크기 → 코드와 저장·다시 열기(#59·#64) — 구현 완료. `CanvasStylesToCodeTest`에서 편집 후 이동·재그리기·저장·재열기, 클래스·참여자 머리 상자의 모서리 변경 시 위치·크기 동시 기록을 검증함. main CI 통과; 실제 마우스 모서리 조작 검수 남음
+- 현황: 저장·불러오기(#43·#62) — 구현 완료. MMD 저장·열기·닫기 확인·코드만 있는 탭 보호, 저장 전 모든 상자 위치 기록을 자동 검증함. main CI 통과. 기존 실화면 보고와 최근 저장 메뉴 변경의 남은 검수는 아래에 구분함
+- 현황: PNG·JPG 내보내기(#43) — 구현 완료. `ImageExportTest`의 캔버스 전체 내보내기·파일 재읽기와 main CI 통과. #43에 흰 배경·필터 전환 수동 확인 보고 있음
+- 현황: macOS 코드창 Cmd+C/V/X/A(#57) — 구현 완료. `CodeEditorPanelTest.cmdShortcutsGoToTheCodeAreaNotTheMenu`와 main CI 통과; 기본 테마의 실제 단축키 회귀 검수 남음
+- 현황: 데스크톱 화면 정리(#58) — 구현 완료. 코드창·캔버스 유지, 오른쪽 패널 숨김, easy-uml 이름·로고·글자 크기 메뉴를 적용함. `ApplicationNameTest`·`FontSizeMenuTest`와 main CI 통과; OS별 화면 배치·메뉴 수동 검수 남음
+- 현황: Windows Java·Node 포함 실행 묶음(#55·#62) — 구현 완료. 패키징 스크립트·배치 실행기 반영됨. Windows ZIP의 실행·아이콘·제품명·권한 조건 확인은 별도 검수 대상으로 남음
+
+자동 검증 근거는 아래 테스트 소스와 위 main CI 실행이다. 테스트 수는 개별 PR 기록의 실행 범위를 뜻하며 최신 main의 전체 건수로 합산하지 않는다.
+
+| 범위 | 테스트 근거 |
+| --- | --- |
+| 코드창·비동기 적용·생성 요소 수명 | [CodeEditorPanelTest](../umlet-standalone/src/test/java/com/easyuml/app/CodeEditorPanelTest.java), [DiagramApplierTest](../umlet-standalone/src/test/java/com/easyuml/app/DiagramApplierTest.java), [ApplierHistoryAndEmptyCodeTest](../umlet-standalone/src/test/java/com/easyuml/app/ApplierHistoryAndEmptyCodeTest.java) |
+| 위치·꾸밈·경로 저장 후 새 창 재열기 | [SaveAndReopenTest](../umlet-standalone/src/test/java/com/easyuml/app/SaveAndReopenTest.java), [CanvasStylesToCodeTest](../umlet-standalone/src/test/java/com/easyuml/app/CanvasStylesToCodeTest.java), [RelationRoutesToCodeTest](../umlet-standalone/src/test/java/com/easyuml/app/RelationRoutesToCodeTest.java) |
+| 시퀀스 fixed·previous 입력과 기존 배치 한계 | [SequenceLayoutInputsTest](../umlet-standalone/src/test/java/com/easyuml/app/SequenceLayoutInputsTest.java), [#66](https://github.com/ReuHomi/easy-uml/pull/66) |
+| 파일·닫기 확인·내보내기 | [MermaidFileControllerTest](../umlet-standalone/src/test/java/com/easyuml/app/MermaidFileControllerTest.java), [MermaidFilesTest](../umlet-standalone/src/test/java/com/easyuml/app/MermaidFilesTest.java), [ImageExportTest](../umlet-standalone/src/test/java/com/easyuml/app/ImageExportTest.java) |
+
+#### 실제 화면 근거와 남은 확인
+
+[#43의 검수 보고](https://github.com/ReuHomi/easy-uml/pull/43#issuecomment-7074998852)에는 예시 12개의 닫기 경고, PNG·JPG 흰 배경, 예시 11개의 이동·저장·재열기(시퀀스 묶음·note 포함), Windows `동물.mmd` 저장·열기 확인이 있다. [macOS 리뷰](https://github.com/ReuHomi/easy-uml/pull/43#pullrequestreview-6012801847)에도 상자 이동·연결선 추종·저장 후 재열기 확인이 있다. 이는 당시 빌드의 보고이며 #59 이후 변경까지 검수했다는 근거로 확대하지 않는다.
+
+- 최신 빌드 회귀 검수: 모서리 크기 변경 후 위치·크기 동시 기록(#64), 선 끝점 재부착·다른 선 편집 후 글자 크기·색 유지(#63·#65), 시퀀스 이동·참여자 추가 후 저장·재열기(#66).
+- OS별 검수: 기본 테마의 화면 배치·글자 크기 메뉴·macOS Cmd 단축키, MMD·UXF 저장 메뉴의 파일명·덮어쓰기·취소(#62), Windows Java·Node 포함 ZIP의 일반 권한 실행·아이콘·제품명.
+- [#61의 추가 사용 보고](https://github.com/ReuHomi/easy-uml/issues/61): “선 위치가 저장되지 않는다”는 선 종류·조작·저장 형식·`%% @route` 유무부터 확인해야 함. #63의 재부착 수정만으로 전체 보고를 해결한 것으로 처리하지 않음. 의존성 취약점도 현재 잠금 파일의 재감사 전까지 기존 수치를 최신 결과로 사용하지 않음.
+
+#### 미병합 변경·유지하는 한계
+
+- [#67 코드창 분할선 위치 저장·복원](https://github.com/ReuHomi/easy-uml/pull/67)은 열려 있고 [PR CI](https://github.com/ReuHomi/easy-uml/actions/runs/45422566067)는 통과함. main의 구현 현황에는 포함하지 않으며, 리뷰·재실행·좁은 창·OS별 테마 수동 검수 남음.
+- [#68 MMD·UXF 열기 통합](https://github.com/ReuHomi/easy-uml/pull/68)은 열려 있음. main에서는 두 열기 경로를 유지하며 통합 완료로 기록하지 않음.
+- Undo 확장은 보류함. 현재 캔버스 Ctrl+Z는 마지막 코드 반영 뒤의 편집만 되돌리며, 코드 재그리기 때 명령 기록을 비우는 절충을 유지함([#43 리뷰](https://github.com/ReuHomi/easy-uml/pull/43#pullrequestreview-6004799167)).
+- 캔버스의 글 내용 → Mermaid 코드 되쓰기는 제외함. 연결선 글자 크기·전경색도 MMD 저장 대상에서 제외하며 편집 중 보존과 닫기 경고만 지원함.
 
 ## 4. 약속 목록
 
