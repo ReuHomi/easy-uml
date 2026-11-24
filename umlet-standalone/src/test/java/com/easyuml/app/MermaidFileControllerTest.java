@@ -54,12 +54,6 @@ public class MermaidFileControllerTest {
 		File lastSuggestion;
 
 		@Override
-		public File chooseFileToOpen() {
-			asked.add("open");
-			return files.poll();
-		}
-
-		@Override
 		public File chooseFileToSave(File suggested) {
 			asked.add("save");
 			lastSuggestion = suggested;
@@ -200,8 +194,7 @@ public class MermaidFileControllerTest {
 		final File file = folder.newFile("animal.mmd");
 		Files.write(file.toPath(), CODE.replace("\n", "\r\n").getBytes(StandardCharsets.UTF_8));
 		onEdt(() -> {
-			dialogs.files.add(file);
-			assertTrue(controller.open());
+			assertTrue(controller.open(file));
 			assertSame(first, pane.getSelectedComponent());
 			assertEquals(CODE, editor.getCodeText());
 			assertEquals(CODE, editor.getText(first));
@@ -265,16 +258,6 @@ public class MermaidFileControllerTest {
 			assertEquals("", editor.getCodeText());
 			assertNull(editor.getFile(first));
 			assertEquals(1, pane.getTabCount());
-			return null;
-		});
-	}
-
-	@Test
-	public void cancellingTheOpenDialogDoesNothing() throws Exception {
-		onEdt(() -> {
-			assertFalse(controller.open());
-			assertEquals(1, pane.getTabCount());
-			assertTrue(dialogs.errors.isEmpty());
 			return null;
 		});
 	}

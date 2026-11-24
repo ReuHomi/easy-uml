@@ -3,7 +3,9 @@ package com.baselet.gui;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Frame;
+import java.io.File;
 import java.util.Collection;
+import java.util.List;
 
 import javax.swing.JFrame;
 import javax.swing.JMenu;
@@ -20,6 +22,7 @@ import com.baselet.control.enums.Program;
 import com.baselet.diagram.CustomPreviewHandler;
 import com.baselet.diagram.DiagramHandler;
 import com.baselet.diagram.DrawPanel;
+import com.baselet.diagram.io.OpenFileChooser;
 import com.baselet.element.facet.common.GroupFacet;
 import com.baselet.element.facet.common.LinkFacet;
 import com.baselet.element.interfaces.GridElement;
@@ -211,6 +214,33 @@ public abstract class BaseGUI {
 	 */
 	public boolean canReuseEmptyDiagram(@SuppressWarnings("unused") DiagramHandler diagram) {
 		return true;
+	}
+
+	/**
+	 * Purpose:  easy-uml — File > 열기와 캔버스 우클릭 열기가 띄우는 파일 선택 창을 GUI가 바꿀 수 있게 한다.
+	 * Ensures:  result == 고른 파일들의 절대 경로(취소하면 빈 목록). 기본 구현은 UMLet 열기 창(.uxf만).
+	 * Effects:  파일 선택 창을 띄운다.
+	 */
+	public List<String> chooseFilesToOpen() {
+		return new OpenFileChooser().getFilesToOpen(getMainFrame());
+	}
+
+	/**
+	 * Purpose:  easy-uml — .uxf가 아닌 파일(.mmd)을 GUI가 맡아 열 수 있게 한다. Main.doOpen이 열기 전에 묻는다.
+	 * Ensures:  result == file을 UMLet 대신 openItself로 연다. 기본 구현은 늘 false(UMLet 원래 동작).
+	 * Effects:  없음
+	 */
+	public boolean opensItself(@SuppressWarnings("unused") File file) {
+		return false;
+	}
+
+	/**
+	 * Requires: EDT && opensItself(file)
+	 * Ensures:  result == file을 열었거나, 이미 열린 탭으로 옮겼다. 열지 못하면 이유를 보이고 false.
+	 * Effects:  탭을 만들거나 고른다. 기본 구현은 아무것도 하지 않고 false.
+	 */
+	public boolean openItself(@SuppressWarnings("unused") File file) {
+		return false;
 	}
 
 	public abstract void setCursor(Cursor cursor);

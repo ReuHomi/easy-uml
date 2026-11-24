@@ -2,6 +2,9 @@ package com.easyuml.app;
 
 import java.awt.Component;
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
@@ -10,6 +13,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.plaf.basic.BasicFileChooserUI;
 
 import com.baselet.control.config.Config;
+import com.baselet.control.enums.Program;
 import com.baselet.diagram.Notifier;
 
 /** MermaidFileController.Dialogs with Swing file choosers and option panes. Remembers the last folder in UMLet's config. */
@@ -27,14 +31,42 @@ public final class SwingDialogs implements MermaidFileController.Dialogs {
 		this.parent = parent;
 	}
 
-	@Override
-	public File chooseFileToOpen() {
-		JFileChooser chooser = chooser(mermaidFilter);
-		chooser.setDialogTitle("Mermaid 코드 열기");
+	/**
+	 * Purpose:  File > 열기와 캔버스 우클릭 열기가 같이 쓰는 창. .mmd와 .uxf를 한 창에서 고른다.
+	 * Ensures:  result == 고른 파일들(절대 경로, 여러 개 가능). 취소하면 빈 목록.
+	 *           어느 쪽으로 열지는 부르는 쪽이 확장자로 정한다(MermaidFiles.isMermaidFile).
+	 * Effects:  파일 선택 창을 띄우고, 고른 폴더를 UMLet 설정(openFileHome)에 기억한다.
+	 */
+	public List<File> chooseFilesToOpen() {
+		JFileChooser chooser = openChooser();
 		if (chooser.showOpenDialog(parent) != JFileChooser.APPROVE_OPTION) {
-			return null;
+			return Collections.emptyList();
 		}
-		return remember(chooser.getSelectedFile());
+		List<File> files = new ArrayList<File>();
+		for (File file : chooser.getSelectedFiles()) {
+			files.add(remember(file.getAbsoluteFile()));
+		}
+		return files;
+	}
+
+	/**
+	 * Ensures: 여러 파일을 고를 수 있는 열기 창. 형식은 [지원하는 파일(.mmd, .uxf), Mermaid 코드(.mmd), UMLet 그림(.uxf)] 순서이고
+	 *          처음에는 "지원하는 파일"이 골라져 있다. "모든 파일"은 없다(다른 파일은 열 수 없으므로).
+	 * Effects: 없음(창을 띄우지 않는다)
+	 */
+	JFileChooser openChooser() {
+		String uxf = Program.getInstance().getExtension();
+		FileNameExtensionFilter supported = new FileNameExtensionFilter("지원하는 파일 (*.mmd, *." + uxf + ")", MermaidFiles.EXTENSION, uxf);
+		FileNameExtensionFilter umlet = new FileNameExtensionFilter("UMLet 그림 (*." + uxf + ") - 코드 없이 그림만 엽니다", uxf);
+		JFileChooser chooser = new JFileChooser(Config.getInstance().getOpenFileHome());
+		chooser.setDialogTitle("열기");
+		chooser.setMultiSelectionEnabled(true);
+		chooser.setAcceptAllFileFilterUsed(false);
+		chooser.addChoosableFileFilter(supported);
+		chooser.addChoosableFileFilter(mermaidFilter);
+		chooser.addChoosableFileFilter(umlet);
+		chooser.setFileFilter(supported);
+		return chooser;
 	}
 
 	@Override

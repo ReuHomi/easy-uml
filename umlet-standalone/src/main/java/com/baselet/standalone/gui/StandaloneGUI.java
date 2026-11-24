@@ -4,7 +4,9 @@ import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Frame;
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 
 import javax.swing.JComboBox;
@@ -33,13 +35,19 @@ import com.baselet.gui.BaseGUI;
 import com.baselet.gui.pane.OwnSyntaxPane;
 import com.baselet.util.logging.Logger;
 import com.baselet.util.logging.LoggerFactory;
+import com.easyuml.app.CodeEditorPanel;
 import com.easyuml.app.FontSizeMenu;
+import com.easyuml.app.MermaidFiles;
 import com.easyuml.app.RouteMenu;
 import com.easyuml.app.MermaidFileController;
+import com.easyuml.app.SwingDialogs;
 
 public class StandaloneGUI extends BaseGUI {
 
 	public static final String APPLICATION_NAME = "easy-uml";
+
+	/** .uxf 파일로 연 탭의 코드창 상태 줄. 코드창 너비(약 300px)에 한 줄로 들어가게 짧게 쓴다. */
+	static final String UXF_NOTE = ".uxf는 코드 없이 그림만 엽니다";
 
 	@Override
 	public String getDisplayName() {
@@ -172,6 +180,37 @@ public class StandaloneGUI extends BaseGUI {
 		diagramtabs.add(diagram.getName(), diagram.getDrawPanel().getScrollPane());
 		diagramtabs.setTabComponentAt(diagramtabs.getTabCount() - 1, new TabComponent(diagramtabs, diagram));
 		jumpTo(diagram);
+		// easy-uml: .uxf에는 Mermaid 코드가 없다. 코드창이 비어 있는 이유를 상태 줄에 적는다.
+		CodeEditorPanel editor = guiBuilder.getCodeEditorPanel();
+		if (editor != null && !diagram.getFullPathName().isEmpty()) {
+			editor.showNote(diagram.getDrawPanel().getScrollPane(), UXF_NOTE);
+		}
+	}
+
+	/** Ensures: .mmd와 .uxf를 한 창에서 고르는 열기 창(SwingDialogs.chooseFilesToOpen)으로 고른 파일들의 절대 경로. */
+	@Override
+	public List<String> chooseFilesToOpen() {
+		SwingDialogs dialogs = guiBuilder.getDialogs();
+		if (dialogs == null) {
+			return super.chooseFilesToOpen();
+		}
+		List<String> paths = new ArrayList<String>();
+		for (File file : dialogs.chooseFilesToOpen()) {
+			paths.add(file.getAbsolutePath());
+		}
+		return paths;
+	}
+
+	/** Ensures: result == file이 .mmd이고 코드창 컨트롤러가 있음. 그 밖에는 UMLet이 .uxf로 연다. */
+	@Override
+	public boolean opensItself(File file) {
+		return guiBuilder.getMermaidFiles() != null && MermaidFiles.isMermaidFile(file);
+	}
+
+	/** Ensures: result == MermaidFileController.open(file). */
+	@Override
+	public boolean openItself(File file) {
+		return guiBuilder.getMermaidFiles().open(file);
 	}
 
 	@Override

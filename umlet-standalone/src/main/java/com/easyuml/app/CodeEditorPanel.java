@@ -523,6 +523,24 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		tabStateListener.accept(tab);
 	}
 
+	/**
+	 * Purpose:  코드 없이 연 탭(.uxf)에서 코드창이 왜 비었는지 상태 줄로 알린다.
+	 * Requires: EDT && tab != null && note != null
+	 * Ensures:  tab의 상태 줄 글 == note(tab이 지금 탭이면 바로 보인다). 코드 글·파일·저장 상태는 그대로다.
+	 *           그 뒤 코드를 입력하면 보통처럼 상태 줄이 바뀐다.
+	 * Effects:  탭 상태를 바꾼다. 탭 연결(connectTabs) 전에 불러도 된다.
+	 */
+	public void showNote(Component tab, String note) {
+		if (!SwingUtilities.isEventDispatchThread() || tab == null || note == null) {
+			throw new IllegalStateException("EDT에서 탭과 글을 주어 불러야 한다");
+		}
+		TabState state = stateFor(tab);
+		state.status = note;
+		if (tab == activeTab) {
+			status.setText(note);
+		}
+	}
+
 	/** Ensures: the .mmd file of tab, or null when the tab was never opened from or saved to a file. */
 	public File getFile(Component tab) {
 		TabState state = states.get(tab);
