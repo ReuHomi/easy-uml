@@ -5,6 +5,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -384,6 +386,55 @@ public class SequenceColorsToCodeTest {
 		assertTrue(shownWith(shown, "서버").get(0), shownWith(shown, "서버").get(0).contains("bg=#f3dfaf"));
 		assertTrue(shownWith(shown, "메모").get(0), shownWith(shown, "메모").get(0).contains("bg=yellow"));
 		assertFalse(window.canvasOnlyEdits());
+	}
+
+	/** 할 일 3: 색이 그대로면 코드를 건드리지 않는다. 캔버스에서 머리 상자를 끌어 옮기기만 하면 @layout 줄만 생기고 @style 줄은 생기지 않는다. 있던 @style 줄도 그대로다. */
+	@Test
+	public void movingABoxOnTheCanvasWritesNoStyleLine() throws Exception {
+		final Window window = onEdt(() -> new Window());
+		window.setCode(CODE);
+		List<String> shown = awaitCanvas(window.tab, null);
+		dragGroup(window, "S", "서버");
+		String code = awaitCode(window, c -> c.contains("%% @layout S "));
+		shown = awaitCanvas(window.tab, shown);
+		assertFalse("옮기기만 하면 @style 줄이 생기지 않는다: " + code, code.contains("@style"));
+		assertEquals("@layout 줄 말고는 코드 C 그대로", CODE, withoutLayoutLines(code));
+		assertFalse(window.canvasOnlyEdits());
+
+		window.color("bg", "#f3dfaf", window.element("서버"));
+		code = awaitCode(window, c -> c.contains("%% @style S fill:#f3dfaf"));
+		shown = awaitCanvas(window.tab, shown);
+		final String styled = code;
+		dragGroup(window, "A", "앱");
+		code = awaitCode(window, c -> c.contains("%% @layout A "));
+		awaitCanvas(window.tab, shown);
+		assertEquals("다른 상자를 옮겨도 @style 줄은 하나 그대로: " + code, 1, code.split("@style", -1).length - 1);
+		assertTrue(code, code.contains("%% @style S fill:#f3dfaf\n"));
+		assertEquals("@layout 줄 말고는 옮기기 전 코드 그대로", withoutLayoutLines(styled), withoutLayoutLines(code));
+	}
+
+	/** 묶음(머리 상자·몸통·활성 막대)을 오른쪽으로 40 옮기고 머리 상자에서 마우스를 놓은 것과 같다. */
+	private static void dragGroup(final Window window, final String name, final String label) throws Exception {
+		onEdt(() -> {
+			List<GridElement> group = window.group(name);
+			for (GridElement element : group) {
+				element.setLocation(element.getRectangle().x + 40, element.getRectangle().y);
+			}
+			window.handler().getDrawPanel().updatePanelAndScrollbars();
+			Component head = (Component) window.element(label + "\n").getComponent();
+			MouseEvent event = new MouseEvent(head, MouseEvent.MOUSE_RELEASED, 0, 0, 0, 0, 1, false);
+			for (MouseListener listener : head.getMouseListeners()) {
+				if (listener instanceof DiagramApplier.MoveListener) {
+					listener.mousePressed(event);
+					listener.mouseReleased(event);
+				}
+			}
+			return null;
+		});
+	}
+
+	private static String withoutLayoutLines(String code) {
+		return code.replaceAll("(?m)^\\s*%% @layout .*\n", "");
 	}
 
 	/** 테스트 8: 번호로 부르는 대상은 앞에 문장을 끼우면 번호가 밀려 다른 요소에 색이 붙는다(한계가 문서대로 동작함을 고정한다). */
