@@ -23,7 +23,6 @@ import com.baselet.diagram.CurrentDiagram;
 import com.baselet.diagram.DiagramHandler;
 import com.baselet.diagram.Notifier;
 import com.baselet.diagram.PaletteHandler;
-import com.baselet.diagram.io.OpenFileChooser;
 import com.baselet.element.interfaces.GridElement;
 import com.baselet.gui.BaseGUI;
 import com.baselet.gui.CurrentGui;
@@ -101,7 +100,7 @@ public class Main implements CanCloseProgram, CanOpenDiagram {
 	}
 
 	public void doOpenFromFileChooser() {
-		List<String> files = new OpenFileChooser().getFilesToOpen(CurrentGui.getInstance().getGui().getMainFrame());
+		List<String> files = CurrentGui.getInstance().getGui().chooseFilesToOpen(); // easy-uml: .mmd·.uxf를 한 창에서 고른다
 		for (String file : files) {
 			doOpen(file);
 		}
@@ -124,6 +123,14 @@ public class Main implements CanCloseProgram, CanOpenDiagram {
 			return;
 		}
 		Config.getInstance().setOpenFileHome(file.getAbsoluteFile().getParent());
+		// easy-uml: .mmd는 GUI가 코드창으로 연다. 열기 창·최근 파일·끌어 놓기가 모두 여기를 지난다.
+		BaseGUI gui = CurrentGui.getInstance().getGui();
+		if (gui != null && gui.opensItself(file)) {
+			if (gui.openItself(file)) {
+				RecentlyUsedFilesList.getInstance().add(filename);
+			}
+			return;
+		}
 		DiagramHandler handler = getDiagramHandlerForFile(filename);
 		if (handler != null) { // File is already opened -> jump to the tab
 			CurrentGui.getInstance().getGui().jumpTo(handler);

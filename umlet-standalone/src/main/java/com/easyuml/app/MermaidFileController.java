@@ -23,9 +23,6 @@ public final class MermaidFileController {
 
 	/** Questions and messages shown to the person. Every method is called on the EDT. */
 	public interface Dialogs {
-		/** Ensures: the chosen file, or null when cancelled. */
-		File chooseFileToOpen();
-
 		/** Ensures: the chosen file (extension may be missing), or null when cancelled. */
 		File chooseFileToSave(File suggested);
 
@@ -87,15 +84,9 @@ public final class MermaidFileController {
 		editor.setTabStateListener(this::refresh);
 	}
 
-	/** Effects: asks for a file and opens it (see open(File)). Ensures: result == a file was opened or selected. */
-	public boolean open() {
-		requireEdt();
-		File file = dialogs.chooseFileToOpen();
-		return file != null && open(file);
-	}
-
 	/**
 	 * Purpose:  .mmd 파일을 연다. 같은 파일이 이미 열려 있으면 그 탭으로 간다.
+	 *           열기 창·최근 파일·끌어 놓기는 Main.doOpen을 거쳐 여기로 온다(StandaloneGUI.openItself).
 	 * Requires: EDT && file != null
 	 * Ensures:  result == true이면 어떤 탭 t가 선택되고 editor.getFile(t)가 file을 가리키며
 	 *           (새로 읽었다면) editor.getText(t) == MermaidFiles.read(file) && !editor.isModified(t).

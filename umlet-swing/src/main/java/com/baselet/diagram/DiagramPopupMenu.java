@@ -16,7 +16,9 @@ public class DiagramPopupMenu extends JPopupMenu {
 		add(menuFactory.createPaste(true));
 		if (extendedForStandaloneGUI) { // Extended is true for StandaloneGUI
 			add(menuFactory.createNew());
-			add(menuFactory.createOpen());
+			JMenuItem open = menuFactory.createOpen(); // easy-uml: File > 열기와 같은 창(.mmd·.uxf)
+			open.setText("열기...");
+			add(open);
 			add(menuFactory.createClose());
 			add(menuFactory.createRecentFiles());
 			JMenuItem saveUxf = menuFactory.createSaveAs();
