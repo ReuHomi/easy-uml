@@ -40,6 +40,7 @@ import javax.swing.undo.UndoableEdit;
 
 import com.baselet.control.basics.geom.Point;
 import com.baselet.control.constants.SystemInfo;
+import com.baselet.control.enums.Os;
 import com.baselet.diagram.DrawPanel;
 import com.baselet.util.logging.Logger;
 import com.baselet.util.logging.LoggerFactory;
@@ -111,6 +112,9 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		codeArea.getAccessibleContext().setAccessibleName("Mermaid 코드 입력");
 		bindMenuShortcuts(codeArea, SystemInfo.META_KEY.getMaskDown());
 		bindUndoShortcuts(codeArea, SystemInfo.META_KEY.getMaskDown(), this::undoCode, this::redoCode);
+		if (SystemInfo.OS == Os.MAC) {
+			bindMacEditingKeys(codeArea);
+		}
 
 		status.setFont(status.getFont().deriveFont(11f));
 		add(title, BorderLayout.NORTH);
@@ -177,6 +181,42 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, shortcutMask), UNDO_ACTION);
 		inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, shortcutMask | KeyEvent.SHIFT_DOWN_MASK), REDO_ACTION);
 		inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_Y, shortcutMask), REDO_ACTION);
+	}
+
+	/**
+	 * Purpose:  Metal 테마는 이동·선택·단어 지우기를 윈도우식(Ctrl+←, Home/End)으로만 묶어서, 맥 표준 키
+	 *           (Cmd = 줄·문서 끝까지, Option = 단어 단위, Shift = 선택)를 누르면 코드창이 아무것도 하지 않는다.
+	 *           맥 표준대로 묶는다. Ctrl 바인딩을 Cmd로 그대로 복사하면 Cmd+←가 단어 이동이 되므로 복사하지 않는다.
+	 * Requires: area != null
+	 * Ensures:  area의 WHEN_FOCUSED 입력 맵에서
+	 *           Cmd+←/→/↑/↓ -> beginLine/endLine/begin/end 동작,
+	 *           Option+←/→ -> previousWord/nextWord 동작,
+	 *           위 키에 Shift를 더하면 같은 범위를 선택하는 selection* 동작,
+	 *           Option+Backspace/Delete -> deletePrevWord/deleteNextWord 동작을 가리킨다.
+	 *           Cmd+Backspace(줄 앞부분 지우기)는 묶지 않는다.
+	 * Effects:  area의 WHEN_FOCUSED 입력 맵을 바꾼다
+	 */
+	static void bindMacEditingKeys(JTextArea area) {
+		InputMap inputMap = area.getInputMap(JComponent.WHEN_FOCUSED);
+		int cmd = KeyEvent.META_DOWN_MASK;
+		int opt = KeyEvent.ALT_DOWN_MASK;
+		int shift = KeyEvent.SHIFT_DOWN_MASK;
+		Object[][] moves = {
+				{ KeyEvent.VK_LEFT, cmd, DefaultEditorKit.beginLineAction, DefaultEditorKit.selectionBeginLineAction },
+				{ KeyEvent.VK_RIGHT, cmd, DefaultEditorKit.endLineAction, DefaultEditorKit.selectionEndLineAction },
+				{ KeyEvent.VK_UP, cmd, DefaultEditorKit.beginAction, DefaultEditorKit.selectionBeginAction },
+				{ KeyEvent.VK_DOWN, cmd, DefaultEditorKit.endAction, DefaultEditorKit.selectionEndAction },
+				{ KeyEvent.VK_LEFT, opt, DefaultEditorKit.previousWordAction, DefaultEditorKit.selectionPreviousWordAction },
+				{ KeyEvent.VK_RIGHT, opt, DefaultEditorKit.nextWordAction, DefaultEditorKit.selectionNextWordAction },
+		};
+		for (Object[] move : moves) {
+			int key = (Integer) move[0];
+			int mask = (Integer) move[1];
+			inputMap.put(KeyStroke.getKeyStroke(key, mask), move[2]);
+			inputMap.put(KeyStroke.getKeyStroke(key, mask | shift), move[3]);
+		}
+		inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, opt), DefaultEditorKit.deletePrevWordAction);
+		inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, opt), DefaultEditorKit.deleteNextWordAction);
 	}
 
 	static final String UNDO_ACTION = "easyuml-code-undo";

@@ -1,9 +1,11 @@
 package com.easyuml.app;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -12,6 +14,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import javax.swing.AbstractAction;
 import javax.swing.InputMap;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
@@ -19,7 +22,10 @@ import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
+import javax.swing.LookAndFeel;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import javax.swing.plaf.metal.MetalLookAndFeel;
 import javax.swing.text.DefaultEditorKit;
 
 import org.junit.Test;
@@ -43,6 +49,88 @@ public class CodeEditorPanelTest {
 		assertEquals(DefaultEditorKit.cutAction, inputMap.get(KeyStroke.getKeyStroke(KeyEvent.VK_X, cmd)));
 		assertEquals(DefaultEditorKit.selectAllAction, inputMap.get(KeyStroke.getKeyStroke(KeyEvent.VK_A, cmd)));
 		assertTrue(area.getActionMap().get(DefaultEditorKit.pasteAction) != null);
+	}
+
+	/**
+	 * 버그 재현: Metal 테마 코드창에 맥 표준 키를 실제 키 이벤트로 보낸다. 바깥 패널은 코드창이 받지 않은 키를
+	 * 가져가는 메뉴 역할을 한다. bindMacEditingKeys가 없으면 커서가 그대로이고 키가 바깥으로 새서 실패한다.
+	 */
+	@Test
+	public void macEditingKeysMoveSelectAndDeleteInTheCodeArea() throws Exception {
+		final String text = "classDiagram\n  Alpha --> Beta\n  Gamma --> Delta";
+		final int start = 13 + 14; // "  Alpha --> Be|ta"
+		int cmd = KeyEvent.META_DOWN_MASK;
+		int opt = KeyEvent.ALT_DOWN_MASK;
+		int shift = KeyEvent.SHIFT_DOWN_MASK;
+		Object[][] cases = {
+				// 키, 수식키, 기대 선택 시작, 기대 선택 끝, 기대 글(null이면 그대로)
+				{ KeyEvent.VK_LEFT, cmd, 13, 13, null },
+				{ KeyEvent.VK_RIGHT, cmd, 29, 29, null },
+				{ KeyEvent.VK_UP, cmd, 0, 0, null },
+				{ KeyEvent.VK_DOWN, cmd, text.length(), text.length(), null },
+				{ KeyEvent.VK_LEFT, opt, 25, 25, null },
+				{ KeyEvent.VK_LEFT, cmd | shift, 13, start, null },
+				{ KeyEvent.VK_RIGHT, cmd | shift, start, 29, null },
+				{ KeyEvent.VK_UP, cmd | shift, 0, start, null },
+				{ KeyEvent.VK_DOWN, cmd | shift, start, text.length(), null },
+				{ KeyEvent.VK_LEFT, opt | shift, 25, start, null },
+				{ KeyEvent.VK_BACK_SPACE, opt, 25, 25, "classDiagram\n  Alpha --> ta\n  Gamma --> Delta" },
+		};
+		LookAndFeel before = UIManager.getLookAndFeel();
+		UIManager.setLookAndFeel(new MetalLookAndFeel());
+		try {
+			for (Object[] c : cases) {
+				final AtomicInteger leaked = new AtomicInteger();
+				final KeyedArea area = new KeyedArea(text);
+				JPanel outside = new JPanel();
+				outside.add(area);
+				KeyStroke stroke = KeyStroke.getKeyStroke((Integer) c[0], (Integer) c[1]);
+				outside.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(stroke, "menu");
+				outside.getActionMap().put("menu", new AbstractAction() {
+					@Override
+					public void actionPerformed(ActionEvent e) {
+						leaked.incrementAndGet();
+					}
+				});
+				CodeEditorPanel.bindMacEditingKeys(area);
+				area.setSize(400, 200); // 줄 처음·끝 이동은 화면 배치가 있어야 줄 경계를 안다
+				area.setCaretPosition(start);
+
+				final KeyEvent press = new KeyEvent(area, KeyEvent.KEY_PRESSED, 0L, (Integer) c[1], (Integer) c[0], KeyEvent.CHAR_UNDEFINED);
+				SwingUtilities.invokeAndWait(() -> area.press(press)); // 실제 키처럼 EDT에서. EDT 밖 편집은 커서를 옮기지 않는다
+
+				String label = stroke.toString();
+				assertEquals(label + " 선택 시작", c[2], area.getSelectionStart());
+				assertEquals(label + " 선택 끝", c[3], area.getSelectionEnd());
+				assertEquals(label + " 글", c[4] == null ? text : c[4], area.getText());
+				assertEquals(label + " 키가 바깥(메뉴)으로 샜다", 0, leaked.get());
+			}
+		} finally {
+			UIManager.setLookAndFeel(before);
+		}
+	}
+
+	/**
+	 * 화면 없는 CI에서는 포커스 관리자가 포커스 없는 컴포넌트의 키를 버린다. 그 다음 단계부터 넣어
+	 * 코드창 바인딩 -> 바깥 바인딩 순서의 경쟁을 그대로 거치게 한다.
+	 */
+	@SuppressWarnings("serial")
+	private static final class KeyedArea extends JTextArea {
+		KeyedArea(String text) {
+			super(text);
+		}
+
+		void press(KeyEvent e) {
+			processKeyEvent(e);
+		}
+	}
+
+	@Test
+	public void macEditingKeysLeaveCmdBackspaceUnbound() {
+		JTextArea area = new JTextArea();
+		CodeEditorPanel.bindMacEditingKeys(area);
+		InputMap own = area.getInputMap(JComponent.WHEN_FOCUSED);
+		assertNull(own.get(KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, KeyEvent.META_DOWN_MASK)));
 	}
 
 	@Test
