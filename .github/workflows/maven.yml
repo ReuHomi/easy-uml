@@ -48,8 +48,11 @@ jobs:
         if counts['tests'] < 5 or any(counts[key] for key in ('skipped', 'failures', 'errors')):
             raise SystemExit('Java-Node integration tests must run without skips or failures')
         PY
+    # Upload the ZIP only from main pushes and keep it 7 days, so the Actions storage quota is not filled by PR runs.
     - uses: actions/upload-artifact@v4
+      if: github.event_name == 'push'
       with:
         name: Umlet Standalone
         path: umlet-standalone/target/*.zip
         if-no-files-found: error
+        retention-days: 7
