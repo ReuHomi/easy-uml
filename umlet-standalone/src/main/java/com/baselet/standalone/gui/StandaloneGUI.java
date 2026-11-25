@@ -279,6 +279,34 @@ public class StandaloneGUI extends BaseGUI {
 	}
 
 	@Override
+	public boolean canUndoCode() {
+		CodeEditorPanel editor = guiBuilder.getCodeEditorPanel();
+		return editor != null && editor.canUndoCode();
+	}
+
+	@Override
+	public boolean canRedoCode() {
+		CodeEditorPanel editor = guiBuilder.getCodeEditorPanel();
+		return editor != null && editor.canRedoCode();
+	}
+
+	@Override
+	public void undoCode() {
+		CodeEditorPanel editor = guiBuilder.getCodeEditorPanel();
+		if (editor != null) {
+			editor.undoCode();
+		}
+	}
+
+	@Override
+	public void redoCode() {
+		CodeEditorPanel editor = guiBuilder.getCodeEditorPanel();
+		if (editor != null) {
+			editor.redoCode();
+		}
+	}
+
+	@Override
 	public void enableSearch(boolean enable) {
 		guiBuilder.getSearchField().requestFocus();
 	}

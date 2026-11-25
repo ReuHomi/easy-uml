@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.event.ActionEvent;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
@@ -16,6 +17,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+import javax.swing.AbstractAction;
 import javax.swing.InputMap;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -30,6 +32,11 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.DefaultEditorKit;
+import javax.swing.undo.CannotRedoException;
+import javax.swing.undo.CannotUndoException;
+import javax.swing.undo.CompoundEdit;
+import javax.swing.undo.UndoManager;
+import javax.swing.undo.UndoableEdit;
 
 import com.baselet.control.basics.geom.Point;
 import com.baselet.control.constants.SystemInfo;
@@ -62,6 +69,11 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 	private ParseService parseService;
 	private String parseServiceError;
 	private boolean loadingTab;
+	/** 코드창 되돌리기 기록. 지금 선택된 탭의 편집만 담고, 탭을 바꾸거나 파일을 열면 비운다. */
+	private final UndoManager undoHistory = new UndoManager();
+	/** 같은 EDT 작업 안에서 생긴 편집 묶음(예: setText의 지우기+쓰기). 작업이 끝나면 undoHistory로 옮긴다. */
+	private CompoundEdit pendingEdit;
+	private boolean ignoreEdits;
 	private boolean closed;
 	private Consumer<Component> tabStateListener = tab -> {};
 
@@ -98,6 +110,7 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		codeArea.setTabSize(2);
 		codeArea.getAccessibleContext().setAccessibleName("Mermaid 코드 입력");
 		bindMenuShortcuts(codeArea, SystemInfo.META_KEY.getMaskDown());
+		bindUndoShortcuts(codeArea, SystemInfo.META_KEY.getMaskDown(), this::undoCode, this::redoCode);
 
 		status.setFont(status.getFont().deriveFont(11f));
 		add(title, BorderLayout.NORTH);
@@ -119,6 +132,7 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 				onTextChanged();
 			}
 		});
+		codeArea.getDocument().addUndoableEditListener(e -> recordEdit(e.getEdit()));
 	}
 
 	/**
@@ -135,6 +149,128 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_V, shortcutMask), DefaultEditorKit.pasteAction);
 		inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_X, shortcutMask), DefaultEditorKit.cutAction);
 		inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_A, shortcutMask), DefaultEditorKit.selectAllAction);
+	}
+
+	/**
+	 * Purpose:  코드창에는 원래 되돌리기가 없어 Cmd/Ctrl+Z가 Edit 메뉴의 캔버스 되돌리기로 갔다.
+	 *           코드창에 포커스가 있을 때는 코드창 되돌리기·다시 하기가 먼저 처리되도록 묶는다.
+	 * Requires: area != null && undo != null && redo != null && shortcutMask는 KeyEvent의 *_DOWN_MASK 값
+	 * Ensures:  area의 WHEN_FOCUSED 입력 맵에서 Z + shortcutMask는 UNDO_ACTION,
+	 *           Z + shortcutMask + Shift와 Y + shortcutMask는 REDO_ACTION을 가리키고,
+	 *           area의 동작 맵에서 UNDO_ACTION은 undo, REDO_ACTION은 redo를 실행한다
+	 * Effects:  area의 WHEN_FOCUSED 입력 맵과 동작 맵을 바꾼다
+	 */
+	static void bindUndoShortcuts(JTextArea area, int shortcutMask, Runnable undo, Runnable redo) {
+		area.getActionMap().put(UNDO_ACTION, new AbstractAction(UNDO_ACTION) {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				undo.run();
+			}
+		});
+		area.getActionMap().put(REDO_ACTION, new AbstractAction(REDO_ACTION) {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				redo.run();
+			}
+		});
+		InputMap inputMap = area.getInputMap(JComponent.WHEN_FOCUSED);
+		inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, shortcutMask), UNDO_ACTION);
+		inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, shortcutMask | KeyEvent.SHIFT_DOWN_MASK), REDO_ACTION);
+		inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_Y, shortcutMask), REDO_ACTION);
+	}
+
+	static final String UNDO_ACTION = "easyuml-code-undo";
+	static final String REDO_ACTION = "easyuml-code-redo";
+
+	/**
+	 * Purpose:  한 번의 키 입력·붙여 넣기·캔버스에서 온 코드 갱신은 문서 편집 여러 개(지우기+쓰기)로 온다.
+	 *           같은 EDT 작업 안의 편집을 하나로 묶어, 되돌리기 한 번에 중간의 빈 글이 보이지 않게 한다.
+	 * Requires: 없음 (EDT 밖에서 불려도 된다)
+	 * Ensures:  EDT 밖이거나 ignoreEdits이거나 closed이면 기록하지 않는다. 아니면 edit은 pendingEdit에 들어가고,
+	 *           지금 EDT 작업이 끝난 뒤 pendingEdit 전체가 undoHistory의 편집 하나가 된다.
+	 * Effects:  pendingEdit을 바꾸고, 새 묶음을 시작할 때 flushPendingEdit을 EDT에 예약한다.
+	 *           EDT 밖의 편집을 기록하면 EDT의 flushPendingEdit과 경쟁해 NPE가 날 수 있으므로 건너뛴다.
+	 */
+	private void recordEdit(UndoableEdit edit) {
+		if (ignoreEdits || closed || !SwingUtilities.isEventDispatchThread()) {
+			return;
+		}
+		CompoundEdit group = pendingEdit;
+		if (group == null) {
+			group = new CompoundEdit();
+			pendingEdit = group;
+			SwingUtilities.invokeLater(this::flushPendingEdit);
+		}
+		group.addEdit(edit);
+	}
+
+	private void flushPendingEdit() {
+		if (pendingEdit == null) {
+			return;
+		}
+		CompoundEdit group = pendingEdit;
+		pendingEdit = null;
+		group.end();
+		undoHistory.addEdit(group);
+	}
+
+	private void forgetUndoHistory() {
+		pendingEdit = null;
+		undoHistory.discardAllEdits();
+	}
+
+	/**
+	 * Requires: EDT
+	 * Ensures:  result == (아직 기록에 옮기지 않은 편집 묶음이 있음 || 되돌릴 편집이 있음). 닫힌 뒤에는 false.
+	 * Effects:  없음
+	 */
+	public boolean canUndoCode() {
+		return !closed && (pendingEdit != null || undoHistory.canUndo());
+	}
+
+	/**
+	 * Requires: EDT
+	 * Ensures:  result == (새 편집 묶음이 없음 && 다시 할 편집이 있음). 닫힌 뒤에는 false.
+	 * Effects:  없음
+	 */
+	public boolean canRedoCode() {
+		return !closed && pendingEdit == null && undoHistory.canRedo();
+	}
+
+	/**
+	 * Requires: EDT
+	 * Ensures:  되돌릴 편집이 있으면 코드 글이 마지막 편집 묶음 이전 글이 된다. 없으면 아무것도 바꾸지 않는다.
+	 * Effects:  코드 글을 바꾼다. 그 뒤 보통의 해석·다시 그리기가 일어난다.
+	 */
+	public void undoCode() {
+		flushPendingEdit();
+		if (closed || !undoHistory.canUndo()) {
+			return;
+		}
+		try {
+			undoHistory.undo();
+		} catch (CannotUndoException e) {
+			log.warn("코드창 되돌리기에 실패해 기록을 비웁니다", e);
+			forgetUndoHistory();
+		}
+	}
+
+	/**
+	 * Requires: EDT
+	 * Ensures:  다시 할 편집이 있으면 마지막으로 되돌린 편집 묶음을 다시 적용한다. 없으면 아무것도 바꾸지 않는다.
+	 * Effects:  코드 글을 바꾼다. 그 뒤 보통의 해석·다시 그리기가 일어난다.
+	 */
+	public void redoCode() {
+		flushPendingEdit();
+		if (closed || !undoHistory.canRedo()) {
+			return;
+		}
+		try {
+			undoHistory.redo();
+		} catch (CannotRedoException e) {
+			log.warn("코드창 다시 하기에 실패해 기록을 비웁니다", e);
+			forgetUndoHistory();
+		}
 	}
 
 	/**
@@ -190,13 +326,16 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 			current.status = parseServiceError;
 		}
 		loadingTab = true;
+		ignoreEdits = true;
 		try {
 			codeArea.setText(current == null ? "" : current.text);
 			status.setText(current == null ? " " : current.status);
 			codeArea.setEnabled(current != null);
 		} finally {
 			loadingTab = false;
+			ignoreEdits = false;
 		}
+		forgetUndoHistory(); // 기록은 이전 탭 글의 위치를 가리키므로 새 탭에서는 쓸 수 없다
 		if (parseService != null && current != null && !current.text.trim().isEmpty()
 				&& !current.text.equals(current.lastParsedText)) {
 			submitParse(selected, current);
@@ -493,13 +632,16 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		state.status = parseServiceError == null ? " " : parseServiceError;
 		if (tab == activeTab) {
 			loadingTab = true;
+			ignoreEdits = true;
 			try {
 				codeArea.setText(text);
 				codeArea.setCaretPosition(0);
 				status.setText(state.status);
 			} finally {
 				loadingTab = false;
+				ignoreEdits = false;
 			}
+			forgetUndoHistory(); // 새로 연 파일에서 이전 글로 되돌아가지 않는다
 			if (parseService != null && !text.trim().isEmpty()) {
 				submitParse(tab, state);
 			}
@@ -601,6 +743,7 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 	 */
 	@Override
 	public void close() {
+		forgetUndoHistory();
 		closed = true;
 		if (parseService != null) {
 			parseService.close();
