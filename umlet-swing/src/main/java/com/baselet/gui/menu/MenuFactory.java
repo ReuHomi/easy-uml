@@ -144,10 +144,20 @@ public class MenuFactory {
 					CurrentGui.getInstance().getGui().closeWindow();
 				}
 				else if (menuItem.equals(UNDO) && actualHandler != null && actualSelector != null) {
-					actualHandler.getController().undo();
+					if (actualHandler.getController().isUndoable()) {
+						actualHandler.getController().undo();
+					}
+					else if (gui.canUndoCode()) { // easy-uml: 다시 그린 뒤에는 캔버스 기록이 비어 있어 코드 기록으로 되돌린다
+						gui.undoCode();
+					}
 				}
 				else if (menuItem.equals(REDO) && actualHandler != null) {
-					actualHandler.getController().redo();
+					if (actualHandler.getController().isRedoable()) {
+						actualHandler.getController().redo();
+					}
+					else if (gui.canRedoCode()) {
+						gui.redoCode();
+					}
 				}
 				else if (menuItem.equals(DELETE) && actualHandler != null && actualSelector != null) {
 					List<GridElement> v = actualSelector.getSelectedElements();

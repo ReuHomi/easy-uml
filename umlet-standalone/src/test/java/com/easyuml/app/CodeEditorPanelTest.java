@@ -93,10 +93,14 @@ public class CodeEditorPanelTest {
 			onEdt(new Callable<Void>() {
 				@Override
 				public Void call() {
+					assertTrue("편집 메뉴 되돌리기를 켤 수 있어야 한다", fixture.editor.canUndoCode());
+					assertTrue(!fixture.editor.canRedoCode());
 					fixture.editor.undoCode();
 					assertEquals("first source", fixture.editor.getCodeText());
 					fixture.editor.undoCode();
 					assertEquals("", fixture.editor.getCodeText());
+					assertTrue(!fixture.editor.canUndoCode());
+					assertTrue(fixture.editor.canRedoCode());
 					fixture.editor.undoCode();
 					assertEquals("더 되돌릴 것이 없으면 그대로", "", fixture.editor.getCodeText());
 					fixture.editor.redoCode();
@@ -108,6 +112,7 @@ public class CodeEditorPanelTest {
 					fixture.tabs.setSelectedComponent(fixture.first);
 					fixture.editor.undoCode();
 					assertEquals("탭을 바꾸면 기록을 비운다", "second source", fixture.editor.getCodeText());
+					assertTrue(!fixture.editor.canUndoCode());
 					return null;
 				}
 			});

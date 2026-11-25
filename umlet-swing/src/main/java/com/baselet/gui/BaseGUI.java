@@ -251,6 +251,31 @@ public abstract class BaseGUI {
 		/* do nothing */
 	}
 
+	/**
+	 * Purpose:  easy-uml은 캔버스를 다시 그릴 때 캔버스 명령 기록을 비우고, 캔버스 편집은 코드에 적는다.
+	 *           그래서 캔버스에서 되돌릴 명령이 없을 때 편집 메뉴의 되돌리기는 지금 탭의 코드 기록을 쓴다.
+	 * Ensures:  result == 지금 탭의 코드에 되돌릴 편집이 있음. 기본 구현은 false.
+	 * Effects:  없음
+	 */
+	public boolean canUndoCode() {
+		return false;
+	}
+
+	/** Ensures: result == 지금 탭의 코드에 다시 할 편집이 있음. 기본 구현은 false. Effects: 없음 */
+	public boolean canRedoCode() {
+		return false;
+	}
+
+	/** Effects: 지금 탭의 코드를 한 단계 되돌린다. 기본 구현은 아무것도 하지 않는다. */
+	public void undoCode() {
+		/* do nothing */
+	}
+
+	/** Effects: 지금 탭의 코드를 한 단계 다시 한다. 기본 구현은 아무것도 하지 않는다. */
+	public void redoCode() {
+		/* do nothing */
+	}
+
 	public abstract Frame getMainFrame();
 
 	public void setLookAndFeel(String newui, JFrame optionframe) {

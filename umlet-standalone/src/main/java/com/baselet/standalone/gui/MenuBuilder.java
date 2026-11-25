@@ -18,7 +18,9 @@ import com.baselet.diagram.DiagramHandler;
 import com.baselet.diagram.PaletteHandler;
 import com.baselet.element.facet.common.GroupFacet;
 import com.baselet.element.interfaces.GridElement;
+import com.baselet.gui.BaseGUI;
 import com.baselet.gui.BrowserLauncher;
+import com.baselet.gui.CurrentGui;
 import com.baselet.gui.menu.MenuFactorySwing;
 import com.easyuml.app.MermaidFileController;
 
@@ -201,17 +203,11 @@ public class MenuBuilder {
 			setCustomElementEditMenuEnabled(true);
 		}
 
-		if (handler == null || !handler.getController().isUndoable()) {
-			editUndo.setEnabled(false);
-		}
-		else {
-			editUndo.setEnabled(true);
-		}
-		if (handler == null || !handler.getController().isRedoable()) {
-			editRedo.setEnabled(false);
-		}
-		else {
-			editRedo.setEnabled(true);
-		}
+		// easy-uml: 캔버스 기록이 비어도 코드 기록이 있으면 켠다(메뉴가 꺼져 있으면 Cmd/Ctrl+Z가 동작하지 않는다)
+		BaseGUI gui = CurrentGui.getInstance().getGui();
+		boolean codeUndo = gui != null && gui.canUndoCode();
+		boolean codeRedo = gui != null && gui.canRedoCode();
+		editUndo.setEnabled(handler != null && (handler.getController().isUndoable() || codeUndo));
+		editRedo.setEnabled(handler != null && (handler.getController().isRedoable() || codeRedo));
 	}
 }

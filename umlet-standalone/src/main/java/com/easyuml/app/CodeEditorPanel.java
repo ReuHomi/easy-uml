@@ -218,10 +218,28 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 
 	/**
 	 * Requires: EDT
+	 * Ensures:  result == (아직 기록에 옮기지 않은 편집 묶음이 있음 || 되돌릴 편집이 있음). 닫힌 뒤에는 false.
+	 * Effects:  없음
+	 */
+	public boolean canUndoCode() {
+		return !closed && (pendingEdit != null || undoHistory.canUndo());
+	}
+
+	/**
+	 * Requires: EDT
+	 * Ensures:  result == (새 편집 묶음이 없음 && 다시 할 편집이 있음). 닫힌 뒤에는 false.
+	 * Effects:  없음
+	 */
+	public boolean canRedoCode() {
+		return !closed && pendingEdit == null && undoHistory.canRedo();
+	}
+
+	/**
+	 * Requires: EDT
 	 * Ensures:  되돌릴 편집이 있으면 코드 글이 마지막 편집 묶음 이전 글이 된다. 없으면 아무것도 바꾸지 않는다.
 	 * Effects:  코드 글을 바꾼다. 그 뒤 보통의 해석·다시 그리기가 일어난다.
 	 */
-	void undoCode() {
+	public void undoCode() {
 		flushPendingEdit();
 		if (closed || !undoHistory.canUndo()) {
 			return;
@@ -239,7 +257,7 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 	 * Ensures:  다시 할 편집이 있으면 마지막으로 되돌린 편집 묶음을 다시 적용한다. 없으면 아무것도 바꾸지 않는다.
 	 * Effects:  코드 글을 바꾼다. 그 뒤 보통의 해석·다시 그리기가 일어난다.
 	 */
-	void redoCode() {
+	public void redoCode() {
 		flushPendingEdit();
 		if (closed || !undoHistory.canRedo()) {
 			return;
