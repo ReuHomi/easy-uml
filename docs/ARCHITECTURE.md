@@ -126,6 +126,7 @@ Windows 실행 묶음은 `scripts/package-windows.mjs`가 별도로 만든다(#5
 - 현황: MMD·UXF 열기 통합 — 구현 완료. 열기 하나(Ctrl+O)로 `.mmd`·`.uxf`를 고르고, 최근 파일·끌어 놓기·우클릭 열기도 확장자로 나눠 엶. `.uxf` 탭 상태 줄 안내. `SwingDialogsTest`·`CodeEditorPanelTest` 추가, 로컬 `clean install -P checks` 통과; CI와 실제 화면 검수 남음
 - 현황: PNG·JPG 내보내기(#43) — 구현 완료. `ImageExportTest`의 캔버스 전체 내보내기·파일 재읽기와 main CI 통과. #43에 흰 배경·필터 전환 수동 확인 보고 있음
 - 현황: macOS 코드창 Cmd+C/V/X/A(#57) — 구현 완료. `CodeEditorPanelTest.cmdShortcutsGoToTheCodeAreaNotTheMenu`와 main CI 통과; 기본 테마의 실제 단축키 회귀 검수 남음
+- 현황: 코드창 되돌리기·다시 하기 — 구현 완료. Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z·Y. 같은 EDT 작업의 편집을 한 번에 되돌림, 탭 전환·파일 열기 때 기록 비움. `CodeEditorPanelTest` 2건 추가; CI와 실제 화면 검수 남음
 - 현황: 데스크톱 화면 정리(#58) — 구현 완료. 코드창·캔버스 유지, 오른쪽 패널 숨김, easy-uml 이름·로고·글자 크기 메뉴를 적용함. `ApplicationNameTest`·`FontSizeMenuTest`와 main CI 통과; OS별 화면 배치·메뉴 수동 검수 남음
 - 현황: Windows Java·Node 포함 실행 묶음(#55·#62) — 구현 완료. 패키징 스크립트·배치 실행기 반영됨. Windows ZIP의 실행·아이콘·제품명·권한 조건 확인은 별도 검수 대상으로 남음
 - 현황: 코드창 분할선 위치 저장·복원(#67) — 구현 완료. `CodeDividerPersistenceTest` 7건의 설정 파일 저장·로드·새 분할 창 복원, 기본값·접힘·잘못된 설정·창 크기 보정과 main CI 통과. 폭 조절·접힘 후 재실행, 좁은 창·OS별 테마의 실제 화면 수동 검수 남음

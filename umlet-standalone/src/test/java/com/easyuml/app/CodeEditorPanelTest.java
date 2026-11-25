@@ -45,6 +45,77 @@ public class CodeEditorPanelTest {
 		assertTrue(area.getActionMap().get(DefaultEditorKit.pasteAction) != null);
 	}
 
+	@Test
+	public void cmdOrCtrlZGoesToTheCodeAreaUndo() {
+		JTextArea area = new JTextArea();
+		int cmd = KeyEvent.META_DOWN_MASK;
+		final AtomicInteger undos = new AtomicInteger();
+		final AtomicInteger redos = new AtomicInteger();
+		CodeEditorPanel.bindUndoShortcuts(area, cmd, undos::incrementAndGet, redos::incrementAndGet);
+
+		InputMap inputMap = area.getInputMap(JComponent.WHEN_FOCUSED);
+		Object undoKey = inputMap.get(KeyStroke.getKeyStroke(KeyEvent.VK_Z, cmd));
+		assertEquals(CodeEditorPanel.UNDO_ACTION, undoKey);
+		assertEquals(CodeEditorPanel.REDO_ACTION, inputMap.get(KeyStroke.getKeyStroke(KeyEvent.VK_Z, cmd | KeyEvent.SHIFT_DOWN_MASK)));
+		assertEquals(CodeEditorPanel.REDO_ACTION, inputMap.get(KeyStroke.getKeyStroke(KeyEvent.VK_Y, cmd)));
+
+		area.getActionMap().get(CodeEditorPanel.UNDO_ACTION).actionPerformed(null);
+		area.getActionMap().get(CodeEditorPanel.REDO_ACTION).actionPerformed(null);
+		assertEquals(1, undos.get());
+		assertEquals(1, redos.get());
+	}
+
+	@Test
+	public void undoesWholeEditsAndForgetsThemOnTabChange() throws Exception {
+		final RecordingParser parser = new RecordingParser();
+		final Fixture fixture = onEdt(new Callable<Fixture>() {
+			@Override
+			public Fixture call() {
+				return new Fixture(parser);
+			}
+		});
+		try {
+			onEdt(new Callable<Void>() {
+				@Override
+				public Void call() {
+					fixture.editor.getCodeArea().setText("first source");
+					return null;
+				}
+			});
+			onEdt(new Callable<Void>() {
+				@Override
+				public Void call() {
+					// setText는 지우기+쓰기 두 편집이지만 되돌리기 한 번에 이전 글 전체로 돌아가야 한다
+					fixture.editor.getCodeArea().setText("second source");
+					return null;
+				}
+			});
+			onEdt(new Callable<Void>() {
+				@Override
+				public Void call() {
+					fixture.editor.undoCode();
+					assertEquals("first source", fixture.editor.getCodeText());
+					fixture.editor.undoCode();
+					assertEquals("", fixture.editor.getCodeText());
+					fixture.editor.undoCode();
+					assertEquals("더 되돌릴 것이 없으면 그대로", "", fixture.editor.getCodeText());
+					fixture.editor.redoCode();
+					assertEquals("first source", fixture.editor.getCodeText());
+					fixture.editor.redoCode();
+					assertEquals("second source", fixture.editor.getCodeText());
+
+					fixture.tabs.setSelectedComponent(fixture.second);
+					fixture.tabs.setSelectedComponent(fixture.first);
+					fixture.editor.undoCode();
+					assertEquals("탭을 바꾸면 기록을 비운다", "second source", fixture.editor.getCodeText());
+					return null;
+				}
+			});
+		} finally {
+			fixture.close();
+		}
+	}
+
 	private static final class Fixture {
 		final CodeEditorPanel editor;
 		final JTabbedPane tabs;
