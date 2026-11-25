@@ -22,14 +22,14 @@ public final class FontSizeMenu {
 
 	/**
 	 * Requires: EDT에서 호출 && handler != null && selectedElements != null && 모든 선택 요소가 handler에 속함.
-	 * Ensures: 메뉴는 10·12·14(기본)·16·18·20·24를 제공하며, 선택 요소가 없으면 비활성화됨.
+	 * Ensures: 메뉴는 10·12·14(기본)·16·18·20·24·28·32를 제공하며, 선택 요소가 없으면 비활성화됨.
 	 * Effects: 크기를 고르면 메뉴를 열 때 선택한 요소의 패널 글을 바꾸고, 실제 변경만 한 건의 되돌리기 기록에 남김.
 	 */
 	public static JMenu create(DiagramHandler handler, Collection<? extends GridElement> selectedElements) {
 		List<GridElement> selection = new ArrayList<>(selectedElements);
 		JMenu menu = new JMenu("글자 크기");
 		menu.setEnabled(!selection.isEmpty());
-		for (int size : new int[] { 10, 12, DEFAULT_SIZE, 16, 18, 20, 24 }) {
+		for (int size : new int[] { 10, 12, DEFAULT_SIZE, 16, 18, 20, 24, 28, 32 }) {
 			JMenuItem item = new JMenuItem(size == DEFAULT_SIZE ? size + " (기본)" : Integer.toString(size));
 			item.addActionListener(event -> apply(handler, selection, size));
 			menu.add(item);
