@@ -260,6 +260,8 @@ public final class SequenceDiagramConverter {
 }
 ```
 
+- 요소 색(`%% @style`): `convert`의 7인자 형태가 요소 key → {bg, fg}를 받아 그 요소의 패널 글 `bg=`·`fg=` 줄을 정한다. 색은 크기·위치를 바꾸지 않는다. 주석을 읽고 대상 이름을 key로 바꾸는 일은 sync `SequenceStyles`가 맡는다. 형식은 `docs/contracts/layout-comment.md` 9절.
+
 ## 11. 테스트
 
 테스트는 JUnit 4(`umlet-standalone/src/test/java/com/easyuml/sequence/`)를 쓴다. 예시 06·07은 `FakeMermaidParser`가 읽은 모델을, 개별 경계 조건은 직접 만든 `SequenceModel`을 쓴다. 측정기는 공백을 포함해 한 글자당 10px, 줄 높이 20px이다.
