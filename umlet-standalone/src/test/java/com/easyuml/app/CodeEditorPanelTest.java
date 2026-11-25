@@ -178,16 +178,22 @@ public class CodeEditorPanelTest {
 	}
 
 	@Test
-	public void placesEditableCodeBesideExistingCanvas() {
-		JPanel canvas = new JPanel();
-		JSplitPane split = CodeEditorPanel.besideCanvas(canvas, 300);
-		assertTrue(split.getLeftComponent() instanceof CodeEditorPanel);
-		assertSame(canvas, split.getRightComponent());
+	public void placesEditableCodeBesideExistingCanvas() throws Exception {
+		onEdt(new Callable<Void>() {
+			@Override
+			public Void call() {
+				JPanel canvas = new JPanel();
+				JSplitPane split = CodeEditorPanel.besideCanvas(canvas, 300);
+				assertTrue(split.getLeftComponent() instanceof CodeEditorPanel);
+				assertSame(canvas, split.getRightComponent());
 
-		CodeEditorPanel editor = (CodeEditorPanel) split.getLeftComponent();
-		assertTrue(editor.getCodeArea().isEditable());
-		editor.getCodeArea().setText("classDiagram\nA <|-- B");
-		assertEquals("classDiagram\nA <|-- B", editor.getCodeText());
+				CodeEditorPanel editor = (CodeEditorPanel) split.getLeftComponent();
+				assertTrue(editor.getCodeArea().isEditable());
+				editor.getCodeArea().setText("classDiagram\nA <|-- B");
+				assertEquals("classDiagram\nA <|-- B", editor.getCodeText());
+				return null;
+			}
+		});
 	}
 
 	@Test

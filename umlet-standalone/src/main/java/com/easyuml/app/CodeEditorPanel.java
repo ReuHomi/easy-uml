@@ -185,20 +185,23 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 	/**
 	 * Purpose:  한 번의 키 입력·붙여 넣기·캔버스에서 온 코드 갱신은 문서 편집 여러 개(지우기+쓰기)로 온다.
 	 *           같은 EDT 작업 안의 편집을 하나로 묶어, 되돌리기 한 번에 중간의 빈 글이 보이지 않게 한다.
-	 * Requires: EDT
-	 * Ensures:  ignoreEdits이면 기록하지 않는다. 아니면 edit은 pendingEdit에 들어가고,
+	 * Requires: 없음 (EDT 밖에서 불려도 된다)
+	 * Ensures:  EDT 밖이거나 ignoreEdits이거나 closed이면 기록하지 않는다. 아니면 edit은 pendingEdit에 들어가고,
 	 *           지금 EDT 작업이 끝난 뒤 pendingEdit 전체가 undoHistory의 편집 하나가 된다.
 	 * Effects:  pendingEdit을 바꾸고, 새 묶음을 시작할 때 flushPendingEdit을 EDT에 예약한다.
+	 *           EDT 밖의 편집을 기록하면 EDT의 flushPendingEdit과 경쟁해 NPE가 날 수 있으므로 건너뛴다.
 	 */
 	private void recordEdit(UndoableEdit edit) {
-		if (ignoreEdits || closed) {
+		if (ignoreEdits || closed || !SwingUtilities.isEventDispatchThread()) {
 			return;
 		}
-		if (pendingEdit == null) {
-			pendingEdit = new CompoundEdit();
+		CompoundEdit group = pendingEdit;
+		if (group == null) {
+			group = new CompoundEdit();
+			pendingEdit = group;
 			SwingUtilities.invokeLater(this::flushPendingEdit);
 		}
-		pendingEdit.addEdit(edit);
+		group.addEdit(edit);
 	}
 
 	private void flushPendingEdit() {
