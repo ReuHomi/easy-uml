@@ -5,6 +5,7 @@ import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -45,6 +46,7 @@ import com.easyuml.sync.CanvasStyles;
 import com.easyuml.sync.LayoutComments;
 import com.easyuml.sync.RelationIds;
 import com.easyuml.sync.RouteComments;
+import com.easyuml.sync.SequenceStyles;
 
 /** Applies Mermaid conversion output to one UMLet diagram, preserving unrelated elements. */
 final class DiagramApplier {
@@ -68,6 +70,12 @@ final class DiagramApplier {
 	private Map<String, int[]> reopenSizes = new LinkedHashMap<String, int[]>();
 	/** 마지막으로 그린 코드의 색 문장. style 줄을 고칠 때 위치를 찾는 데 쓴다. */
 	private List<StyleRule> drawnStyles = Collections.emptyList();
+	/** 시퀀스 요소의 대상(SequenceStyles.targetOf) → 코드에 적힌 색 {bg, fg}. 그릴 때 화면 값이고, 코드에 적으면 갱신한다. 기본 색은 키가 없다. */
+	private Map<String, Map<String, String>> codeColors = new LinkedHashMap<String, Map<String, String>>();
+	/** 마지막으로 그린 코드의 `%% @style` 줄(SequenceStyles.read). 코드에서 뺄 색이 있는지 보는 데 쓴다. */
+	private Map<String, Map<String, String>> styledColors = new LinkedHashMap<String, Map<String, String>>();
+	/** 마지막으로 그린 것이 시퀀스다. */
+	private boolean sequenceDrawn;
 	private final StyleSink onBoxesRestyled;
 	/** 생성 요소 위에서 마우스 단추를 누르고 있음. 끄는 중의 크기 변경 명령은 놓을 때 한 번에 적는다. */
 	private boolean pressed;
@@ -202,6 +210,7 @@ final class DiagramApplier {
 		Map<String, Integer> nextFonts = Collections.emptyMap();
 		Map<Integer, String> nextIds = new LinkedHashMap<Integer, String>();
 		Set<String> nextRouted = new HashSet<String>();
+		Map<String, Map<String, String>> nextStyled = new LinkedHashMap<String, Map<String, String>>();
 		if ("class".equals(result.getKind())) {
 			ClassModel model = result.getClassModel();
 			comments = LayoutComments.readComments(model.getComments());
@@ -231,8 +240,10 @@ final class DiagramApplier {
 		else if ("sequence".equals(result.getKind())) {
 			SequenceModel model = result.getSequenceModel();
 			comments = LayoutComments.readComments(model.getComments());
+			nextStyled = SequenceStyles.read(model.getComments());
 			nextSequence = SequenceDiagramConverter.convert(model, sequenceFixedPositions(comments),
-					BoxComments.readSizes(model.getComments()), BoxComments.readFonts(model.getComments()), sequencePreviousLayout(), measurer);
+					BoxComments.readSizes(model.getComments()), BoxComments.readFonts(model.getComments()), SequenceStyles.byKey(nextStyled),
+					sequencePreviousLayout(), measurer);
 			specs = nextSequence.specs;
 		}
 		else {
@@ -302,6 +313,9 @@ final class DiagramApplier {
 		}
 		shownPositions = shownBoxPositions();
 		codeLooks = shownBoxLooks();
+		sequenceDrawn = nextSequence != null;
+		styledColors = nextStyled;
+		codeColors = shownColors();
 		reopenSizes = nextReopenSizes;
 		drawnStyles = styles;
 		drawnModel = nextModel;
@@ -343,6 +357,9 @@ final class DiagramApplier {
 		drawnPositions.clear();
 		shownPositions = new LinkedHashMap<String, Point>();
 		codeLooks = new LinkedHashMap<String, BoxLook>();
+		codeColors = new LinkedHashMap<String, Map<String, String>>();
+		styledColors = new LinkedHashMap<String, Map<String, String>>();
+		sequenceDrawn = false;
 		reopenSizes = new LinkedHashMap<String, int[]>();
 		drawnStyles = Collections.emptyList();
 		drawnModel = null;
@@ -383,7 +400,7 @@ final class DiagramApplier {
 				return true;
 			}
 		}
-		if (!codeLooks.equals(shownBoxLooks())) {
+		if (!codeLooks.equals(shownBoxLooks()) || !codeColors.equals(shownColors())) {
 			return true;
 		}
 		for (GridElement element : drawnLooks.keySet()) {
@@ -414,20 +431,24 @@ final class DiagramApplier {
 	/**
 	 * Ensures: 요소의 패널 글·추가 속성·크기(확대 100%)를 이은 글. 다만 코드에 적는 꾸밈은 뺀다:
 	 *          클래스 상자는 크기와 bg=·fg=·fontsize= 줄, 참여자 머리 상자는 크기와 fontsize= 줄(이것들은 codeLooks로 비교한다).
+	 *          시퀀스 요소의 bg=·fg= 줄 중 코드에 적는 속성(SequenceStyles.aspectsOf)도 뺀다(codeColors로 비교한다).
 	 */
 	private String look(String key, GridElement element) {
 		String kind = boxKind(key);
-		if (kind == null) {
+		String target = SequenceStyles.targetOf(key);
+		Set<String> tracked = target == null ? Collections.<String> emptySet() : SequenceStyles.aspectsOf(target);
+		if (kind == null && tracked.isEmpty()) {
 			return element.getPanelAttributes() + geometryLook(element);
 		}
 		StringBuilder panel = new StringBuilder();
 		for (String line : element.getPanelAttributes().split("\n", -1)) {
-			boolean styled = line.startsWith("fontsize=") || "class:".equals(kind) && (line.startsWith("bg=") || line.startsWith("fg="));
+			boolean styled = kind != null && line.startsWith("fontsize=") || "class:".equals(kind) && (line.startsWith("bg=") || line.startsWith("fg="))
+					|| tracked.contains(SequenceStyles.BG) && line.startsWith("bg=") || tracked.contains(SequenceStyles.FG) && line.startsWith("fg=");
 			if (!styled) {
 				panel.append(line).append('\n');
 			}
 		}
-		return panel + "\u0000" + element.getAdditionalAttributes();
+		return kind == null ? panel + geometryLook(element) : panel + "\u0000" + element.getAdditionalAttributes();
 	}
 
 	/**
@@ -455,7 +476,7 @@ final class DiagramApplier {
 	 * Requires: EDT
 	 * Ensures:  result == 화면에 있는 이 applier의 클래스·참여자 상자 이름 → 꾸밈.
 	 *           크기는 확대 100% 기준 px(반올림), 클래스는 bg·fg·fontsize, 참여자는 fontsize만 읽고 색은 null
-	 *           (참여자 색은 코드에 적을 형식이 없다)
+	 *           (시퀀스 요소의 색은 shownColors로 읽는다)
 	 * Effects:  캔버스 요소를 읽기만 한다.
 	 */
 	private Map<String, BoxLook> shownBoxLooks() {
@@ -493,12 +514,87 @@ final class DiagramApplier {
 			return;
 		}
 		Map<String, BoxLook> now = shownBoxLooks();
-		CanvasStyles.Edits edits = CanvasStyles.changes(codeLooks, now);
+		Map<String, Map<String, String>> nowColors = shownColors();
+		CanvasStyles.Edits edits = changedLooks(now, nowColors);
 		if (edits.isEmpty()) {
 			return;
 		}
-		Map<String, Set<BoxLook.Aspect>> missed = onBoxesRestyled.write(edits, drawnStyles);
+		Map<String, Set<BoxLook.Aspect>> missed = withUnwritableResets(nowColors, onBoxesRestyled.write(edits, drawnStyles));
 		codeLooks = CanvasStyles.synced(codeLooks, now, missed);
+		codeColors = CanvasStyles.syncedColors(codeColors, nowColors, missed);
+	}
+
+	/**
+	 * Requires: now == shownBoxLooks() && nowColors == shownColors()
+	 * Ensures:  시퀀스를 그렸으면 result == CanvasStyles.sequenceChanges(codeLooks, now, codeColors, nowColors),
+	 *           아니면 CanvasStyles.changes(codeLooks, now)
+	 * Effects:  없음
+	 */
+	private CanvasStyles.Edits changedLooks(Map<String, BoxLook> now, Map<String, Map<String, String>> nowColors) {
+		return sequenceDrawn ? CanvasStyles.sequenceChanges(codeLooks, now, codeColors, nowColors) : CanvasStyles.changes(codeLooks, now);
+	}
+
+	/**
+	 * Purpose:  변환기가 정한 색(코드에 `%% @style`로 적지 않은 색, 예: 몸통 회색)을 "기본"으로 되돌린 편집은
+	 *           코드에서 뺄 값이 없어 코드로 옮길 수 없다. 그 편집을 적지 못한 것으로 센다(캔버스에만 있는 편집으로 남는다).
+	 * Requires: nowColors == shownColors() && missed != null
+	 * Ensures:  result ⊇ missed
+	 *           && 시퀀스를 그렸고 (대상 t, 속성 p)가 codeColors에서 값이 있다가 nowColors에서 없어졌으며 styledColors[t]에 p가 없으면 result[t]에 p가 있다
+	 * Effects:  없음
+	 */
+	private Map<String, Set<BoxLook.Aspect>> withUnwritableResets(Map<String, Map<String, String>> nowColors, Map<String, Set<BoxLook.Aspect>> missed) {
+		Map<String, Set<BoxLook.Aspect>> result = new LinkedHashMap<String, Set<BoxLook.Aspect>>();
+		for (Map.Entry<String, Set<BoxLook.Aspect>> entry : missed.entrySet()) {
+			Set<BoxLook.Aspect> aspects = EnumSet.noneOf(BoxLook.Aspect.class);
+			aspects.addAll(entry.getValue());
+			result.put(entry.getKey(), aspects);
+		}
+		if (!sequenceDrawn) {
+			return result;
+		}
+		for (Map.Entry<String, Map<String, String>> change : SequenceStyles.changes(codeColors, nowColors).entrySet()) {
+			Map<String, String> styled = styledColors.get(change.getKey());
+			for (Map.Entry<String, String> color : change.getValue().entrySet()) {
+				if (color.getValue() == null && (styled == null || !styled.containsKey(color.getKey()))) {
+					if (!result.containsKey(change.getKey())) {
+						result.put(change.getKey(), EnumSet.noneOf(BoxLook.Aspect.class));
+					}
+					result.get(change.getKey()).add(SequenceStyles.BG.equals(color.getKey()) ? BoxLook.Aspect.BACKGROUND : BoxLook.Aspect.FOREGROUND);
+				}
+			}
+		}
+		return result;
+	}
+
+	/**
+	 * Requires: EDT
+	 * Ensures:  시퀀스를 그렸으면 result == 화면에 있는 이 applier의 요소 중 SequenceStyles.targetOf(key) != null인 것의 대상 → 색 {bg, fg}.
+	 *           속성은 SequenceStyles.aspectsOf(대상)만 담고, 값이 있는 것만 담는다(기본 색은 키가 없다). 값은 패널 글의 값 그대로다.
+	 *           클래스를 그렸으면 빈 맵
+	 * Effects:  캔버스 요소를 읽기만 한다.
+	 * Contract: docs/contracts/layout-comment.md
+	 */
+	private Map<String, Map<String, String>> shownColors() {
+		Map<String, Map<String, String>> result = new LinkedHashMap<String, Map<String, String>>();
+		if (!sequenceDrawn) {
+			return result;
+		}
+		DrawPanel panel = handler.getDrawPanel();
+		for (Map.Entry<String, GridElement> entry : generated.entrySet()) {
+			String target = SequenceStyles.targetOf(entry.getKey());
+			if (target == null || !panel.getGridElements().contains(entry.getValue())) {
+				continue;
+			}
+			Map<String, String> colors = new LinkedHashMap<String, String>();
+			for (String aspect : SequenceStyles.aspectsOf(target)) {
+				String value = entry.getValue().getSetting(aspect);
+				if (value != null) {
+					colors.put(aspect, value);
+				}
+			}
+			result.put(target, colors);
+		}
+		return result;
 	}
 
 	/**
@@ -511,7 +607,7 @@ final class DiagramApplier {
 	 */
 	CanvasStyles.Edits stylesToPin() {
 		Map<String, BoxLook> now = shownBoxLooks();
-		CanvasStyles.Edits edits = CanvasStyles.changes(codeLooks, now);
+		CanvasStyles.Edits edits = changedLooks(now, shownColors());
 		for (Map.Entry<String, BoxLook> entry : now.entrySet()) {
 			int[] reopen = reopenSizes.get(entry.getKey());
 			BoxLook look = entry.getValue();
@@ -531,6 +627,8 @@ final class DiagramApplier {
 	 */
 	void rememberStyled(CanvasStyles.Edits written, Map<String, Set<BoxLook.Aspect>> missed) {
 		Map<String, BoxLook> now = shownBoxLooks();
+		Map<String, Map<String, String>> nowColors = shownColors();
+		codeColors = CanvasStyles.syncedColors(codeColors, nowColors, withUnwritableResets(nowColors, missed));
 		codeLooks = CanvasStyles.synced(codeLooks, now, missed);
 		for (Map.Entry<String, Set<BoxLook.Aspect>> entry : written.aspects().entrySet()) {
 			BoxLook look = now.get(entry.getKey());

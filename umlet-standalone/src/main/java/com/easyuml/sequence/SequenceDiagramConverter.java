@@ -71,6 +71,23 @@ public final class SequenceDiagramConverter {
 	 */
 	public static SequenceLayout convert(SequenceModel model, Map<String, Point> fixed, Map<String, int[]> sizes, Map<String, Integer> fonts,
 			SequenceLayout previous, TextMeasurer measurer) {
+		return convert(model, fixed, sizes, fonts, null, previous, measurer);
+	}
+
+	/**
+	 * Purpose:  convert에 `%% @style` 줄이 정한 요소 색을 더한다. 색은 크기·위치를 바꾸지 않는다.
+	 * Requires: convert(model, fixed, sizes, fonts, previous, measurer)의 Requires
+	 *           && colors: 요소 key({@code participant:S}, {@code note:6} 등) → {"bg" 또는 "fg" → UMLet 색 값}. 없으면 null 또는 빈 맵
+	 * Ensures:  colors가 비면 result == convert(model, fixed, sizes, fonts, previous, measurer)
+	 *           && colors[key][k]가 있으면 그 key 요소의 패널 글에 "k=값" 줄이 한 번만 있다. 같은 키 줄이 있었으면 그 자리의 줄을 바꾸고,
+	 *              없었으면 마지막 줄이 "group=seq-"로 시작할 때 그 앞에, 아니면 맨 끝에 더한다
+	 *           && 모든 요소의 key·종류·bounds·추가 속성과 요소 순서는 colors가 없을 때와 같다
+	 *           && 없는 key의 색은 무시한다
+	 * Effects:  measurer로 글 너비와 줄 높이를 읽는다.
+	 * Contract: docs/contracts/layout-comment.md
+	 */
+	public static SequenceLayout convert(SequenceModel model, Map<String, Point> fixed, Map<String, int[]> sizes, Map<String, Integer> fonts,
+			Map<String, Map<String, String>> colors, SequenceLayout previous, TextMeasurer measurer) {
 		Map<String, Point> safeFixed = fixed == null ? Collections.<String, Point> emptyMap() : fixed;
 		Map<String, int[]> manualSizes = sizes == null ? Collections.<String, int[]> emptyMap() : sizes;
 		Map<String, Integer> manualFonts = fonts == null ? Collections.<String, Integer> emptyMap() : fonts;
@@ -135,7 +152,7 @@ public final class SequenceDiagramConverter {
 				specs.add(element);
 			}
 		}
-		return new SequenceLayout(specs, drawing.skipped);
+		return new SequenceLayout(PanelText.withColors(specs, colors), drawing.skipped);
 	}
 
 	static String participantKey(String name) {

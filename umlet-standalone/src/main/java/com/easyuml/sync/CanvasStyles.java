@@ -24,6 +24,8 @@ public final class CanvasStyles {
 		final Map<String, int[]> sizes = new LinkedHashMap<String, int[]>();
 		final Map<String, Map<Aspect, String>> colors = new LinkedHashMap<String, Map<Aspect, String>>();
 		final Map<String, String> fonts = new LinkedHashMap<String, String>();
+		/** 참, colors의 이름이 시퀀스 대상(SequenceStyles.targetOf)이다. 그 색은 `style` 문장이 아니라 `%% @style` 줄로 적는다. */
+		boolean sequenceColors;
 
 		/** Requires: width, height >= 1, 확대 100% 기준 px */
 		public void size(String name, int width, int height) {
@@ -147,6 +149,9 @@ public final class CanvasStyles {
 	 */
 	public static Result write(String source, List<StyleRule> styles, Edits edits) {
 		Objects.requireNonNull(source, "source");
+		if (edits.sequenceColors) {
+			return writeSequence(source, edits);
+		}
 		Map<String, Set<Aspect>> missed = new LinkedHashMap<String, Set<Aspect>>();
 		String result = source;
 
@@ -220,6 +225,88 @@ public final class CanvasStyles {
 			result.put(entry.getKey(), look);
 		}
 		return result;
+	}
+
+	/**
+	 * Purpose:  시퀀스 다이어그램에서 사람이 바꾼 것을 고른다. 크기·글자 크기는 changes와 같고, 요소 색은 SequenceStyles.changes로 고른다.
+	 * Requires: before != null && after != null && colorsBefore != null && colorsAfter != null
+	 *           && 색 맵은 대상(SequenceStyles.targetOf) → {bg|fg → UMLet 색 값}, 기본 색은 키가 없음
+	 * Ensures:  result.aspects()의 크기·글자 크기 부분 == changes(before, after).aspects()
+	 *           && ∀ 대상 t, 속성 p: result가 t의 p 색을 가짐 ⇔ SequenceStyles.changes(colorsBefore, colorsAfter)[t]에 p가 있음, 그 값은 같음
+	 *           && write(source, styles, result)는 그 색을 `%% @style` 줄로 적는다
+	 * Effects:  없음
+	 * Contract: docs/contracts/layout-comment.md
+	 */
+	public static Edits sequenceChanges(Map<String, BoxLook> before, Map<String, BoxLook> after,
+			Map<String, Map<String, String>> colorsBefore, Map<String, Map<String, String>> colorsAfter) {
+		Edits edits = changes(before, after);
+		edits.sequenceColors = true;
+		for (Map.Entry<String, Map<String, String>> entry : SequenceStyles.changes(colorsBefore, colorsAfter).entrySet()) {
+			for (Map.Entry<String, String> color : entry.getValue().entrySet()) {
+				edits.color(entry.getKey(), SequenceStyles.BG.equals(color.getKey()) ? Aspect.BACKGROUND : Aspect.FOREGROUND, color.getValue());
+			}
+		}
+		return edits;
+	}
+
+	/**
+	 * Purpose:  시퀀스 색을 코드에 적은 뒤의 "코드에 적힌 색"을 구한다. 적지 못한 색은 이전 값으로 두어, 캔버스에만 있는 편집으로 남긴다.
+	 * Requires: before != null && after != null && missed != null
+	 * Ensures:  result의 키 == after의 키
+	 *           && before에 없는 대상: result[t] == after[t]
+	 *           && 그 밖: ∀ 속성 p: p ∈ missed[t]이면 result[t]의 p == before[t]의 p(없으면 없음), 아니면 after[t]의 p
+	 * Effects:  없음
+	 */
+	public static Map<String, Map<String, String>> syncedColors(Map<String, Map<String, String>> before,
+			Map<String, Map<String, String>> after, Map<String, Set<Aspect>> missed) {
+		Map<String, Map<String, String>> result = new LinkedHashMap<String, Map<String, String>>();
+		for (Map.Entry<String, Map<String, String>> entry : after.entrySet()) {
+			Map<String, String> colors = new LinkedHashMap<String, String>(entry.getValue());
+			Map<String, String> old = before.get(entry.getKey());
+			Set<Aspect> notWritten = missed.get(entry.getKey());
+			if (old != null && notWritten != null) {
+				for (Aspect aspect : notWritten) {
+					String key = aspect == Aspect.BACKGROUND ? SequenceStyles.BG : SequenceStyles.FG;
+					if (old.containsKey(key)) {
+						colors.put(key, old.get(key));
+					}
+					else {
+						colors.remove(key);
+					}
+				}
+			}
+			result.put(entry.getKey(), colors);
+		}
+		return result;
+	}
+
+	/** Ensures: 색은 SequenceStyles.write로, 크기·글자 크기는 write와 같게 적는다. missed는 둘을 합친 것 */
+	private static Result writeSequence(String source, Edits edits) {
+		Map<String, Map<String, String>> colors = new LinkedHashMap<String, Map<String, String>>();
+		for (Map.Entry<String, Map<Aspect, String>> e : edits.colors.entrySet()) {
+			Map<String, String> props = new LinkedHashMap<String, String>();
+			for (Map.Entry<Aspect, String> c : e.getValue().entrySet()) {
+				props.put(c.getKey() == Aspect.BACKGROUND ? SequenceStyles.BG : SequenceStyles.FG, c.getValue());
+			}
+			colors.put(e.getKey(), props);
+		}
+		Map<String, Set<Aspect>> missed = new LinkedHashMap<String, Set<Aspect>>();
+		SequenceStyles.Result colored = SequenceStyles.write(source, colors);
+		for (Map.Entry<String, Set<String>> m : colored.getMissed().entrySet()) {
+			for (String key : m.getValue()) {
+				add(missed, m.getKey(), SequenceStyles.BG.equals(key) ? Aspect.BACKGROUND : Aspect.FOREGROUND);
+			}
+		}
+		Edits rest = new Edits();
+		rest.sizes.putAll(edits.sizes);
+		rest.fonts.putAll(edits.fonts);
+		Result others = write(colored.getSource(), Collections.<StyleRule> emptyList(), rest);
+		for (Map.Entry<String, Set<Aspect>> m : others.getMissed().entrySet()) {
+			for (Aspect aspect : m.getValue()) {
+				add(missed, m.getKey(), aspect);
+			}
+		}
+		return new Result(others.getSource(), missed);
 	}
 
 	/** Ensures: value가 1 이상 정수 글이면 그 값, 아니면 null */
