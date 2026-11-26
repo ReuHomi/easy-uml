@@ -562,6 +562,38 @@ public class SequenceDiagramConverterTest {
 		assertEquals(280, center(messageFirst, "C") - center(messageFirst, "B"));
 	}
 
+	/** #107 A5: 메시지 없이 activate만 있어도 활성 상자가 생명선 아래로 나오지 않는다. */
+	@Test
+	public void activationWithoutMessagesStaysInsideLifeline() {
+		List<List<SeqStatement>> cases = Arrays.asList(
+				Arrays.asList(activation("activate", "A")),
+				Arrays.asList(activation("activate", "A"), activation("deactivate", "A")),
+				Arrays.asList(activation("activate", "A"), activation("activate", "A")));
+		for (List<SeqStatement> statements : cases) {
+			SequenceLayout l = convert(twoParticipants(statements.toArray(new SeqStatement[0])));
+			Rectangle lifeline = l.find("lifeline:A").getBounds();
+			for (int i = 0; i < statements.size(); i++) {
+				ElementSpec spec = l.find("activation:" + i);
+				if (spec != null) {
+					assertTrue(spec.getBounds() + " / " + lifeline, spec.getBounds().getY2() <= lifeline.getY2());
+				}
+			}
+			assertEquals(lifeline.getY2(), l.find("lifeline:B").getBounds().getY2());
+		}
+	}
+
+	/** #107 A5: 그리지 않는 note(없는 참여자)는 묶음 틀의 가로 범위에 들어가지 않는다. */
+	@Test
+	public void skippedNoteDoesNotNarrowTheFrame() {
+		SequenceLayout l = convert(twoParticipants(block("blockStart", "alt", "x"), note("over", "n", "A", "Z"),
+				block("blockEnd", "alt", null)));
+		assertNull(l.find("note:1"));
+		Rectangle frame = l.find("frame:0").getBounds();
+		Rectangle headA = l.find("participant:A").getBounds();
+		Rectangle headB = l.find("participant:B").getBounds();
+		assertTrue(frame.toString(), frame.getX() <= headA.getX() && frame.getX2() >= headB.getX2());
+	}
+
 	private static SequenceModel twoParticipants(SeqStatement... statements) {
 		return Examples.model(Arrays.asList(Examples.participant("A", "A", "participant"),
 				Examples.participant("B", "B", "participant")), Arrays.asList(statements));

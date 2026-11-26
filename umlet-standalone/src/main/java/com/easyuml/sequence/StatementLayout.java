@@ -32,6 +32,8 @@ final class StatementLayout {
 	private final TextMeasurer measurer;
 	private int y;
 	private Integer lastMessageY;
+	/** 끝난 활성 상자 아래 끝의 최댓값(확대 100% 기준 절대 y). 없으면 Integer.MIN_VALUE */
+	private int activationBottom = Integer.MIN_VALUE;
 
 	private StatementLayout(int size, Map<String, Rectangle> headers, TextMeasurer measurer) {
 		elements = new ElementSpec[size];
@@ -43,7 +45,8 @@ final class StatementLayout {
 	 * Requires: headers는 참여자 이름별 머리 상자 bounds. message의 from·to는 headers에 있음.
 	 *           좌표·크기는 확대 100% 기준 절대 px, statements는 문장 순서.
 	 *           notes는 statements와 같은 길이, 그릴 note 자리만 크기가 계산되어 있음.
-	 * Ensures:  몸통은 머리 상자 아래에서 시작해 마지막 커서 + 20에 끝난다.
+	 * Ensures:  몸통은 머리 상자 아래에서 시작해 max(마지막 커서 + 20, 가장 낮은 활성 상자 아래 끝 + 10)에 끝난다.
+	 *           (활성 상자 아래 끝 <= 몸통 아래 끝)
 	 *           elements[i]는 i번째 문장이 만든 요소 또는 null. skipped는 문장 순서.
 	 * Effects:  measurer로 묶음 이름표의 줄 너비를 읽는다.
 	 */
@@ -71,8 +74,9 @@ final class StatementLayout {
 				layout.finishActivation(activation, layout.y);
 			}
 		}
+		int bottom = Math.max(layout.y + HALF_ROW, layout.activationBottom + SHORT_OFFSET);
 		for (Rectangle body : layout.bodies.values()) {
-			body.setHeight(layout.y + HALF_ROW - body.getY());
+			body.setHeight(bottom - body.getY());
 		}
 		return layout;
 	}
@@ -140,11 +144,11 @@ final class StatementLayout {
 				y += HALF_ROW;
 				return true;
 			case "note":
-				for (String participant : s.getParticipants()) {
-					includeInBlock(headers.get(participant));
-				}
 				if (note == null) {
 					return false;
+				}
+				for (String participant : s.getParticipants()) {
+					includeInBlock(headers.get(participant));
 				}
 				elements[i] = note.draw(i, y + SHORT_OFFSET, bodies);
 				includeInBlock(elements[i].getBounds());
@@ -221,11 +225,12 @@ final class StatementLayout {
 	 * Requires: activation은 열린 막대. bottom은 확대 100% 기준 절대 y.
 	 * Ensures:  막대의 높이 == max(20, bottom − 위), 폭 == 20.
 	 *           막대의 패널 글 == PanelText.withParticipantGroup("bg=#ffffff\nlayer=1", activation.participant).
-	 * Effects:  막대 높이를 정하고 elements의 activate 문장 위치에 명세를 넣는다.
+	 * Effects:  막대 높이를 정하고 elements의 activate 문장 위치에 명세를 넣는다. activationBottom을 갱신한다.
 	 */
 	private void finishActivation(Activation activation, int bottom) {
 		Rectangle bounds = activation.bounds;
 		bounds.setHeight(Math.max(ACTIVATION_MIN_HEIGHT, bottom - bounds.getY()));
+		activationBottom = Math.max(activationBottom, bounds.getY2());
 		String panel = PanelText.withParticipantGroup("bg=#ffffff\nlayer=1", activation.participant);
 		elements[activation.index] = new ElementSpec("activation:" + activation.index, ElementId.UMLGeneric, bounds, panel, "");
 	}
