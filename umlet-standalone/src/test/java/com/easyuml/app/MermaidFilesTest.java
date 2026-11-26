@@ -105,6 +105,58 @@ public class MermaidFilesTest {
 		}
 	}
 
+	/** 이슈 #110 A9: 열 수 없는 크기의 글은 저장하지 않고, 기존 파일과 폴더는 그대로 둔다. */
+	@Test
+	public void writeRefusesTextLargerThanReadAcceptsAndKeepsTheOldFile() throws Exception {
+		Path file = folder.getRoot().toPath().resolve("big.mmd");
+		Files.write(file, "old".getBytes(StandardCharsets.UTF_8));
+		try {
+			MermaidFiles.write(file, repeat('a', MermaidFiles.MAX_BYTES + 1));
+			fail("너무 큰 글을 저장했다");
+		} catch (IOException expected) {
+			assertTrue(expected.getMessage(), expected.getMessage().contains("5MB"));
+		}
+		assertEquals("old", MermaidFiles.read(file));
+		assertEquals("임시 파일이 남으면 안 된다", 1, folder.getRoot().list().length);
+	}
+
+	/** 바이트 수로 잰다: 한글 한 글자는 UTF-8로 3바이트라 글자 수가 한도보다 적어도 거부한다. */
+	@Test
+	public void writeCountsUtf8BytesNotCharacters() throws Exception {
+		Path file = folder.getRoot().toPath().resolve("korean.mmd");
+		String text = repeat('가', MermaidFiles.MAX_BYTES / 3 + 1); // 글자 수는 한도의 1/3, 바이트는 한도 + 2
+		try {
+			MermaidFiles.write(file, text);
+			fail("UTF-8 바이트가 한도를 넘는 글을 저장했다");
+		} catch (IOException expected) {
+			// 거부가 맞다
+		}
+		assertFalse(Files.exists(file));
+	}
+
+	/** 경계: 정확히 MAX_BYTES인 글은 저장되고 다시 열린다. */
+	@Test
+	public void textOfExactlyMaxBytesIsSavedAndReopens() throws Exception {
+		Path file = folder.getRoot().toPath().resolve("edge.mmd");
+		String text = repeat('a', MermaidFiles.MAX_BYTES);
+		MermaidFiles.checkSavable(text);
+		MermaidFiles.write(file, text);
+		assertEquals(MermaidFiles.MAX_BYTES, Files.size(file));
+		assertEquals(text, MermaidFiles.read(file));
+		try {
+			MermaidFiles.checkSavable(text + "a");
+			fail("한도 + 1바이트를 저장할 수 있다고 했다");
+		} catch (IOException expected) {
+			assertTrue(expected.getMessage(), expected.getMessage().contains("5MB"));
+		}
+	}
+
+	private static String repeat(char c, long count) {
+		char[] chars = new char[(int) count];
+		java.util.Arrays.fill(chars, c);
+		return new String(chars);
+	}
+
 	@Test
 	public void writeFailsWhenTheFolderIsMissing() {
 		try {
