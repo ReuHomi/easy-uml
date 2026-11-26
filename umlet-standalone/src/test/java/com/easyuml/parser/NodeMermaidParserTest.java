@@ -108,6 +108,11 @@ public class NodeMermaidParserTest {
 	}
 
 	@Test
+	public void centralConnectionWithoutToIsAcceptedByModelJson() {
+		assertTrue(parser.parse("sequenceDiagram\nAlice->>()John: hi\n").isOk());
+	}
+
+	@Test
 	public void syntaxErrorGivesErrors() {
 		ParseResult result = parser.parse("classDiagram\n  A <|-- \n");
 		assertFalse(result.isOk());
