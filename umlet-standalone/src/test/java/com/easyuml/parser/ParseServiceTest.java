@@ -2,6 +2,7 @@ package com.easyuml.parser;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -13,8 +14,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -158,6 +161,70 @@ public class ParseServiceTest {
 			assertEquals(Collections.singletonList("b"), latest.textSnapshot());
 			assertEquals(FakeParser.resultFor("b"), latest.results.get(0));
 		}
+	}
+
+	@Test
+	public void queuedSupersededResultIsDroppedBeforeListenerCall() throws Exception {
+		final BlockingQueue<Runnable> callbacks = new LinkedBlockingQueue<Runnable>();
+		Executor manualExecutor = new Executor() {
+			@Override
+			public void execute(Runnable command) {
+				callbacks.add(command);
+			}
+		};
+		FakeParser parser = new FakeParser();
+		final AtomicInteger oldCalls = new AtomicInteger();
+		ParseService.Listener oldListener = new ParseService.Listener() {
+			@Override
+			public void onResult(String text, ParseResult result) {
+				oldCalls.incrementAndGet();
+			}
+		};
+		ParseService.Listener ignoredListener = new ParseService.Listener() {
+			@Override
+			public void onResult(String text, ParseResult result) {
+				// The test only drains the superseded callback.
+			}
+		};
+
+		try (ParseService service = new ParseService(parser, 0, manualExecutor, ignoredListener)) {
+			service.submit("old", oldListener);
+			Runnable oldCallback = callbacks.poll(WAIT_S, TimeUnit.SECONDS);
+			assertNotNull("old result was not queued", oldCallback);
+
+			service.submit("new", ignoredListener);
+			oldCallback.run();
+
+			assertEquals("superseded callback must be suppressed", 0, oldCalls.get());
+		}
+	}
+
+	@Test
+	public void queuedResultDoesNotRunAfterClose() throws Exception {
+		final BlockingQueue<Runnable> callbacks = new LinkedBlockingQueue<Runnable>();
+		Executor manualExecutor = new Executor() {
+			@Override
+			public void execute(Runnable command) {
+				callbacks.add(command);
+			}
+		};
+		FakeParser parser = new FakeParser();
+		final AtomicInteger calls = new AtomicInteger();
+		ParseService.Listener listener = new ParseService.Listener() {
+			@Override
+			public void onResult(String text, ParseResult result) {
+				calls.incrementAndGet();
+			}
+		};
+
+		ParseService service = new ParseService(parser, 0, manualExecutor, listener);
+		service.submit("queued", listener);
+		Runnable callback = callbacks.poll(WAIT_S, TimeUnit.SECONDS);
+		assertNotNull("result was not queued", callback);
+
+		service.close();
+		callback.run();
+		assertEquals("callback must not run after close", 0, calls.get());
 	}
 
 	@Test

@@ -177,7 +177,7 @@ public final class ParseService implements Closeable {
 	 * Requires: 작업 스레드에서 불린다
 	 * Ensures:  g != 시작 때 세대 ==> 파서와 listener를 부르지 않는다
 	 *           g != 해석 뒤 세대 || 닫힘 ==> listener를 부르지 않는다
-	 *           그 밖에는 callbackExecutor.execute로 listener.onResult(text, 결과)를 한 번 넘긴다
+	 *           그 밖에는 callbackExecutor.execute로 넘기고, 실행 시점에도 g == generation.get() && !closed.get()일 때만 listener를 부른다
 	 * Effects:  generation, closed를 읽는다. parser를 부른다
 	 */
 	private void parseIfLatest(long g, final String text, final Listener requestListener) {
@@ -192,6 +192,9 @@ public final class ParseService implements Closeable {
 			callbackExecutor.execute(new Runnable() {
 				@Override
 				public void run() {
+					if (g != generation.get() || closed.get()) {
+						return;
+					}
 					requestListener.onResult(text, result);
 				}
 			});
