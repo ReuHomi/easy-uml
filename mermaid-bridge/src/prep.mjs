@@ -7,6 +7,8 @@
 // 우리는 '#'와 ';'를 같은 길이의 사용자 영역 문자 하나씩으로 바꾼다.
 const HASH = '';
 const SEMI = '';
+const HASH_ESCAPE = '';
+const SEMI_ESCAPE = '';
 
 /**
  * Purpose:  고친 문법에 원문을 넣되, 위치가 원문 기준으로 맞게 한다.
@@ -19,6 +21,8 @@ const SEMI = '';
  */
 export function prep(src) {
   let t = src;
+  // 엔티티 표시에 쓰는 글자를 원문에서 먼저 피신시킨다. 한 글자씩 바꿔 위치는 유지한다.
+  t = t.replaceAll(HASH, HASH_ESCAPE).replaceAll(SEMI, SEMI_ESCAPE);
   // 머리말(---)은 지우지 않고 같은 길이의 공백으로 덮는다. 줄바꿈은 남긴다.
   const fm = t.match(/^-{3}[ \t]*\n[\s\S]*?\n-{3}[ \t]*(?=\n|$)/);
   if (fm) t = fm[0].replace(/[^\n]/g, ' ') + t.slice(fm[0].length);
@@ -33,10 +37,12 @@ export function prep(src) {
 
 /**
  * Requires: 없음
- * Ensures:  s가 문자열이면 result == s에서 prep이 넣은 대체 문자를 '#', ';'로 되돌린 글.
+ * Ensures:  s가 문자열이면 prep이 넣은 엔티티 표시를 '#', ';'로, 원문 U+E000/U+E001 대체 글자를 원래 글자로 되돌린 결과
  *           문자열이 아니면 result == s
  * Effects:  없음
  */
 export function unprep(s) {
-  return typeof s === 'string' ? s.replace(//g, '#').replace(//g, ';') : s;
+  return typeof s === 'string'
+    ? s.replace(//g, '#').replace(//g, ';').replace(//g, HASH).replace(//g, SEMI)
+    : s;
 }

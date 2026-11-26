@@ -74,7 +74,7 @@ export function classModel(db, parser, text, ranger) {
       namespace: c.parent || null,
       declared: !!head,
       range: { head, statement: stmt },
-      members: members.map((m) => ({ ...m, text: unprep(m.text) })),
+      members,
     };
   });
 
@@ -102,7 +102,7 @@ export function classModel(db, parser, text, ranger) {
     .filter((e) => ['style', 'cssClass', 'classDef', 'cssClassInline'].includes(e.kind))
     .map((e) => {
       const r = R.fromLoc(e.l);
-      const text = unprep(R.text(r));
+      const text = R.text(r);
       if (e.kind === 'cssClassInline') {
         return { kind: 'cssClass', targets: [baseName(e.key[0])], styleName: String(e.key[1]), text, range: r };
       }
