@@ -32,8 +32,9 @@ public final class ModelJson {
 	/**
 	 * Purpose:  브리지가 돌려준 JSON 글을 다른 영역이 쓰는 모델 객체로 바꾼다.
 	 * Requires: json은 약속 문서 형식의 JSON 글
-	 * Ensures:  결과의 모든 칸이 json의 같은 이름 칸과 같다. schema == 1
-	 *           json이 JSON이 아니거나 형식이 맞지 않거나 schema != 1이면 ModelJsonException을 던진다.
+	 * Ensures:  schema == 1이고 성공 응답의 kind와 필수 목록 칸이 유효하면 결과 칸이 json과 같다.
+	 *           kind가 class·sequence 문자열이 아니거나 필수 목록 칸이 배열이 아니면 "브리지 응답 형식 오류: <field>"인 실패 결과이다.
+	 *           JSON 문법 오류이거나 schema != 1이면 ModelJsonException을 던진다.
 	 * Effects:  없음
 	 * Contract: docs/contracts/model-json.md
 	 */
@@ -51,7 +52,27 @@ public final class ModelJson {
 				return new ParseResult(SCHEMA, false, null, errors, null, null);
 			}
 			JsonElement kind = root.get("kind");
-			String kindText = kind != null && kind.isJsonPrimitive() ? kind.getAsString() : null;
+			if (kind == null || !kind.isJsonPrimitive() || !kind.getAsJsonPrimitive().isString()) {
+				return ParseResult.failure("브리지 응답 형식 오류: kind");
+			}
+			String kindText = kind.getAsString();
+			String[] arrays;
+			switch (kindText) {
+				case "class":
+					arrays = new String[] {"classes", "relations", "namespaces", "styles", "comments", "unsupported"};
+					break;
+				case "sequence":
+					arrays = new String[] {"participants", "statements", "comments", "unsupported"};
+					break;
+				default:
+					return ParseResult.failure("브리지 응답 형식 오류: kind");
+			}
+			for (String field : arrays) {
+				JsonElement value = root.get(field);
+				if (value == null || !value.isJsonArray()) {
+					return ParseResult.failure("브리지 응답 형식 오류: " + field);
+				}
+			}
 			if ("class".equals(kindText)) {
 				ClassModel model = GSON.fromJson(root, ClassModel.class);
 				return new ParseResult(SCHEMA, true, kindText, null, model, null);

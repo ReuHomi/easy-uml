@@ -63,6 +63,7 @@ public class ModelJsonTest {
 			ParseResult result = ModelJson.parse(entry.getValue()[1]);
 			assertNotNull(entry.getKey(), result);
 			assertEquals(entry.getKey(), 1, result.getSchema());
+			assertEquals(entry.getKey(), !entry.getKey().contains("error"), result.isOk());
 		}
 	}
 
@@ -214,6 +215,16 @@ public class ModelJsonTest {
 	}
 
 	@Test
+	public void validatesTopLevelSuccessFieldsAndAcceptsUnknownField() {
+		assertFormatFailure("{\"schema\":1,\"ok\":true,\"kind\":\"class\"}", "classes");
+		assertFormatFailure("{\"schema\":1,\"ok\":true,\"kind\":\"sequence\",\"participants\":[],\"comments\":[],\"unsupported\":[]}", "statements");
+		assertFormatFailure("{\"schema\":1,\"ok\":true,\"kind\":\"other\"}", "kind");
+		String json = examples.get("01-class-basic")[1];
+		String withUnknown = json.substring(0, json.lastIndexOf('}')) + ",\n  \"futureField\": true\n}";
+		assertTrue(ModelJson.parse(withUnknown).isOk());
+	}
+
+	@Test
 	public void rejectsTextThatIsNotJson() {
 		assertRejected("not json");
 	}
@@ -221,6 +232,12 @@ public class ModelJsonTest {
 	@Test
 	public void rejectsOtherSchema() {
 		assertRejected("{\"schema\":2,\"ok\":true,\"kind\":\"class\",\"classes\":[]}");
+	}
+
+	private static void assertFormatFailure(String json, String field) {
+		ParseResult result = ModelJson.parse(json);
+		assertFalse(result.isOk());
+		assertEquals("브리지 응답 형식 오류: " + field, result.getErrors().get(0).getMessage());
 	}
 
 	private static void assertRejected(String json) {
