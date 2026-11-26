@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parse } from '../src/parse.mjs';
+import { assertNoUnintroducedPrivateUse } from './helpers/private-use-output.mjs';
 
 const mermaid = (await import('mermaid')).default;
 
@@ -35,6 +36,7 @@ for (const [kind, file, keyword] of [
     for (const code of list) {
       const off = await officialCounts(kind, code);
       const r = await parse(code);
+      assertNoUnintroducedPrivateUse(code, r, `${kind} fixture`);
       const head = code.split('\n').slice(0, 2).join(' | ');
       if (!r.ok) { failed.push('오류: ' + head + ' → ' + r.errors[0].message); continue; }
       const ours = kind === 'class'

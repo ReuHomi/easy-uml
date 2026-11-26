@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parse } from '../src/parse.mjs';
+import { assertNoUnintroducedPrivateUse } from './helpers/private-use-output.mjs';
 
 const dir = fileURLToPath(new URL('../../docs/contracts/examples/', import.meta.url));
 const names = fs.readdirSync(dir).filter((f) => f.endsWith('.mmd')).map((f) => f.slice(0, -4)).sort();
@@ -16,6 +17,8 @@ for (const name of names) {
   test('예시 ' + name, async () => {
     const src = fs.readFileSync(dir + name + '.mmd', 'utf8');
     const expected = JSON.parse(fs.readFileSync(dir + name + '.json', 'utf8'));
-    assert.deepStrictEqual(await parse(src), expected);
+    const result = await parse(src);
+    assert.deepStrictEqual(result, expected);
+    assertNoUnintroducedPrivateUse(src, result, `contract ${name}`);
   });
 }
