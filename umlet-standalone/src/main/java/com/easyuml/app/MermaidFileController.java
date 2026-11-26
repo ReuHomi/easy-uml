@@ -163,9 +163,11 @@ public final class MermaidFileController {
 	}
 
 	private boolean write(Component tab, File file) {
-		editor.pinBoxPositions(tab); // 다시 열 때 옮기지 않은 상자도 같은 자리에 나오게 한다
-		String text = editor.getText(tab);
+		String text;
 		try {
+			MermaidFiles.checkSavable(editor.getText(tab)); // 저장 못 할 크기면 위치 주석도 적지 않아 코드창 글을 그대로 둔다
+			editor.pinBoxPositions(tab); // 다시 열 때 옮기지 않은 상자도 같은 자리에 나오게 한다
+			text = editor.getText(tab);
 			MermaidFiles.write(file.toPath(), text);
 		} catch (IOException e) {
 			dialogs.showError("파일을 저장할 수 없습니다: " + file.getName() + "\n" + reason(e));

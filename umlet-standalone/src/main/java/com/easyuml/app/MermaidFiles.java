@@ -71,12 +71,31 @@ public final class MermaidFiles {
 	 * Purpose:  코드창 글을 그대로 저장한다. 쓰는 도중 실패해도 기존 파일이 반쯤 덮이지 않게 한다.
 	 * Requires: file != null && text != null
 	 * Ensures:  정상 반환이면 file 내용 == text의 UTF-8 바이트(BOM 없음) && read(file) == normalize(text)
+	 *           text의 UTF-8 바이트 수 > MAX_BYTES이면 IOException(read와 같은 뜻의 한국어 이유)이고 임시 파일도 만들지 않는다.
 	 *           실패하면 IOException이고 기존 file은 그대로다.
 	 * Effects:  file과 같은 폴더에 임시 파일을 만들었다가 file 자리로 옮긴다.
 	 */
 	public static void write(Path file, String text) throws IOException {
 		final byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+		requireSavable(bytes.length);
 		replace(file, temp -> Files.write(temp, bytes));
+	}
+
+	/**
+	 * Purpose:  저장하기 전에(위치 주석을 적기 전에) 저장할 수 있는 크기인지 본다.
+	 * Requires: text != null
+	 * Ensures:  text의 UTF-8 바이트 수 <= MAX_BYTES이면 정상 반환, 아니면 write와 같은 IOException
+	 * Effects:  없음
+	 */
+	public static void checkSavable(String text) throws IOException {
+		requireSavable(text.getBytes(StandardCharsets.UTF_8).length);
+	}
+
+	/** read가 거부하는 크기는 저장하지 않는다. 저장하면 다시 열 수 없는 파일이 된다. */
+	private static void requireSavable(long bytes) throws IOException {
+		if (bytes > MAX_BYTES) {
+			throw new IOException("코드가 너무 큽니다(5MB 초과). 5MB를 넘는 파일은 다시 열 수 없어 저장하지 않았습니다.");
+		}
 	}
 
 	/** Writes the content of a temporary file. */

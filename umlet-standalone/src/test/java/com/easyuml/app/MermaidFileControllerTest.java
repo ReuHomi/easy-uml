@@ -334,6 +334,29 @@ public class MermaidFileControllerTest {
 		});
 	}
 
+	/** 이슈 #110 A9: 5MB를 넘는 코드는 저장을 거부하고 이유를 보이며, 기존 파일과 코드창 글은 그대로 둔다. */
+	@Test
+	public void savingCodeLargerThanFiveMegabytesShowsAnErrorAndKeepsEverything() throws Exception {
+		final File file = write("large.mmd", CODE);
+		char[] filler = new char[(int) MermaidFiles.MAX_BYTES + 1 - CODE.length()];
+		java.util.Arrays.fill(filler, 'a');
+		final String big = CODE + new String(filler); // UTF-8로 MAX_BYTES + 1바이트
+		onEdt(() -> {
+			assertTrue(controller.open(file));
+			editor.getCodeArea().setText(big);
+			assertFalse(controller.save());
+			assertEquals(1, dialogs.errors.size());
+			assertTrue(dialogs.errors.get(0), dialogs.errors.get(0).startsWith("파일을 저장할 수 없습니다: large.mmd"));
+			assertTrue(dialogs.errors.get(0), dialogs.errors.get(0).contains("5MB"));
+			assertEquals("기존 파일은 그대로", CODE, MermaidFiles.read(file.toPath()));
+			assertEquals("코드창 글은 그대로", big, editor.getCodeText());
+			assertTrue("저장하지 못했으니 바뀐 상태", editor.isModified(first));
+			assertEquals(file.getAbsoluteFile(), editor.getFile(first));
+			assertEquals("임시 파일이 남으면 안 된다", 1, folder.getRoot().list().length);
+			return null;
+		});
+	}
+
 	@Test
 	public void savedCodeOpensAgainWithTheSameTextInAFreshWindow() throws Exception {
 		final File file = new File(folder.getRoot(), "roundtrip.mmd");
