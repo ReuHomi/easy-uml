@@ -30,7 +30,8 @@ const UNSUPPORTED = {
  *           && ranger == makeRanger(src, prep(src).lineOffset)
  * Ensures:  result.ok == true && result.kind == 'sequence'
  *           && statements는 코드 순서 && 모든 range는 원문(src) 기준
- *           && participant label과 message text의 표시 문자는 marks로 복원
+ *           && participant·statement의 모든 이름은 marks로 복원
+ *           && participant label과 message text의 표시 문자도 marks로 복원
  * Effects:  db(loc, apply 포함)와 parser.yy를 바꾼다
  * Contract: docs/contracts/model-json.md
  */
@@ -64,7 +65,7 @@ export function sequenceModel(db, parser, text, ranger, marks) {
   parser.parse(text);
 
   const participants = [...db.state.records.actors.values()].map((a) => ({
-    name: a.name,
+    name: unprep(a.name, marks),
     label: unprep(typeof a.description === 'string' ? a.description : a.description?.text ?? a.name, marks),
     type: a.type,
     declared: !!a.declared,
@@ -80,12 +81,12 @@ export function sequenceModel(db, parser, text, ranger, marks) {
     if (t === NOTE) {
       statements.push({
         type: 'note', placement: PLACEMENT[m.placement] ?? null,
-        participants: [...new Set([m.from, m.to].filter(Boolean))], text: msg, range: r,
+        participants: [...new Set([m.from, m.to].filter(Boolean).map((name) => unprep(name, marks)))], text: msg, range: r,
       });
       continue;
     }
     if (t === ACTIVE_START || t === ACTIVE_END) {
-      statements.push({ type: t === ACTIVE_START ? 'activate' : 'deactivate', participant: m.from, range: r });
+      statements.push({ type: t === ACTIVE_START ? 'activate' : 'deactivate', participant: unprep(m.from, marks), range: r });
       continue;
     }
     // 블록 줄은 문장 위치가 블록 전체를 덮으므로, 그 블록의 첫 줄·끝 줄만 범위로 준다.
@@ -101,7 +102,10 @@ export function sequenceModel(db, parser, text, ranger, marks) {
       statements.push({ type: 'blockEnd', block: BLOCK_END[t], range: R.lineRange(r.end.line) });
       continue;
     }
-    statements.push({ type: 'message', from: m.from, to: m.to, lineType: LT[t] ?? 'type_' + t, text: msg, range: r });
+    statements.push({
+      type: 'message', from: unprep(m.from, marks), to: unprep(m.to, marks),
+      lineType: LT[t] ?? 'type_' + t, text: msg, range: r,
+    });
   }
 
   return {

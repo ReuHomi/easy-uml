@@ -31,7 +31,7 @@ function detect(text) {
  * Purpose:  Jison 오류를 약속 문서 7절의 오류 결과로 바꾼다.
  * Requires: e는 Jison parse 예외(e.hash가 있을 수 있음). ranger, lineOffset, marks는 parse와 같은 값
  * Ensures:  result.ok == false && result.errors.length == 1
- *           && 메시지의 줄 번호와 range는 원문 기준
+ *           && message·expected·found의 표시 문자는 marks로 복원 && range는 원문 기준
  * Effects:  없음
  * Contract: docs/contracts/model-json.md
  */
@@ -45,8 +45,8 @@ function errorResult(e, ranger, lineOffset, marks) {
   return failure(
     message,
     range,
-    (h.expected || []).map((x) => x.replace(/^'|'$/g, '')),
-    h.token ? String(h.token).replace(/^'|'$/g, '') : null,
+    (h.expected || []).map((x) => unprep(x.replace(/^'|'$/g, ''), marks)),
+    h.token ? unprep(String(h.token).replace(/^'|'$/g, ''), marks) : null,
   );
 }
 

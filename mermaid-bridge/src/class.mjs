@@ -29,7 +29,8 @@ function toMember(range, raw) {
  *           && ranger == makeRanger(src, prep(src).lineOffset)
  * Ensures:  result.ok == true && result.kind == 'class'
  *           && 모든 range는 원문(src) 기준 (줄 1부터, 칸 0부터, offset UTF-16, 끝 미포함)
- *           && class·relation label의 표시 문자는 marks로 복원 && member·style text는 원문 그대로
+ *           && DB에서 온 class·namespace·relation·style 이름은 marks로 복원
+ *           && label도 marks로 복원 && 원문 범위에서 얻은 member·style text는 그대로
  *           && relations[i].index == i
  *           && styles는 코드 순서(range.start.offset 오름차순)
  *           && lollipop 관계의 from·to는 Mermaid 내부 id(interfaceN)가 아니라 코드에 적힌 이름
@@ -69,11 +70,11 @@ export function classModel(db, parser, text, ranger, marks) {
     }
     members.sort((a, b) => a.range.start.offset - b.range.start.offset);
     return {
-      name: c.id,
+      name: unprep(c.id, marks),
       label: unprep(c.label, marks),
-      generic: c.type || null,
-      annotations: [...(c.annotations || [])],
-      namespace: c.parent || null,
+      generic: unprep(c.type || null, marks),
+      annotations: [...(c.annotations || [])].map((name) => unprep(name, marks)),
+      namespace: unprep(c.parent || null, marks),
       declared: !!head,
       range: { head, statement: stmt },
       members,
@@ -87,8 +88,8 @@ export function classModel(db, parser, text, ranger, marks) {
 
   const relations = db.getRelations().map((x, i) => ({
     index: i,
-    from: nm(x.id1),
-    to: nm(x.id2),
+    from: unprep(nm(x.id1), marks),
+    to: unprep(nm(x.id2), marks),
     fromEnd: REL[x.relation.type1] ?? 'none',
     toEnd: REL[x.relation.type2] ?? 'none',
     line: x.relation.lineType === 1 ? 'dotted' : 'solid',
@@ -106,17 +107,21 @@ export function classModel(db, parser, text, ranger, marks) {
       const r = R.fromLoc(e.l);
       const text = R.text(r);
       if (e.kind === 'cssClassInline') {
-        return { kind: 'cssClass', targets: [baseName(e.key[0])], styleName: String(e.key[1]), text, range: r };
+        return {
+          kind: 'cssClass', targets: [unprep(baseName(e.key[0]), marks)],
+          styleName: unprep(String(e.key[1]), marks), text, range: r,
+        };
       }
-      const targets = Array.isArray(e.key)
+      const rawTargets = Array.isArray(e.key)
         ? e.key
         : String(e.key).replace(/^"|"$/g, '').split(',').map((s) => s.trim());
-      const styleName = e.kind === 'cssClass' ? text.split(/\s+/).pop() : null;
+      const targets = rawTargets.map((name) => unprep(name, marks));
+      const styleName = e.kind === 'cssClass' ? unprep(text.split(/\s+/).pop(), marks) : null;
       return { kind: e.kind, targets, styleName, text, range: r };
     })
     .sort((a, b) => a.range.start.offset - b.range.start.offset);
 
-  const namespaces = by('namespace').map((e) => ({ name: String(e.key), range: R.fromLoc(e.l) }));
+  const namespaces = by('namespace').map((e) => ({ name: unprep(String(e.key), marks), range: R.fromLoc(e.l) }));
 
   const dirEv = by('direction')[0];
   const direction = dirEv ? (String(dirEv.key).match(/direction\s+(TB|BT|RL|LR)/) || [])[1] || null : null;
