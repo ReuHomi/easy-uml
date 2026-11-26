@@ -40,7 +40,7 @@ export function checkGrammar(name, grammarDir) {
     const target = join(targetDir, `${name}.jison`);
     copyFileSync(upstream, target);
 
-    const git = spawnSync('git', ['apply', patch], { cwd: work, encoding: 'utf8' });
+    const git = spawnSync('git', ['-c', 'core.autocrlf=false', 'apply', patch], { cwd: work, encoding: 'utf8' });
     if (git.error || git.status !== 0) {
       const output = git.error ? git.error.message : (git.stderr || git.stdout).trim();
       return { status: 'ERROR', detail: `git apply 실패: ${output}` };
