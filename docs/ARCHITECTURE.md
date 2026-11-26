@@ -29,7 +29,7 @@ Mermaid 문법 코드 ↔ UMLet 캔버스 쌍방향 UML 편집기. 규칙과 맥
 - `src/db.mjs`: 공식 mermaid 12.0.0과 수정본 파서 준비, 빈 공식 DB 생성
 - `src/class.mjs`, `src/sequence.mjs`: 공식 DB + 위치 → 모델 JSON
 - `src/parse.mjs`: 입구 `parse(text)`. 문법 오류는 `ok: false` 결과
-- `test/*.test.mjs`: Node 회귀 테스트. 전처리·위치 범위, 패치 검사, 공식 예제·프로토콜 검증
+- `test/*.test.mjs`: Node 회귀 테스트. 전처리·위치 범위, 패치 검사(autocrlf=true 자식 프로세스 포함), 공식 예제·프로토콜 검증
 - `src/server.mjs`, `src/main.mjs`: 한 줄 JSON 요청·응답 보조 프로그램. 실행 방법과 형식은 `docs/parser/bridge-protocol.md`
 - 외부 연결: 공식 ClassDB·SequenceDB(npm mermaid 12.0.0)를 파서의 `yy`로 사용. 날것 위치는 줄 1부터, 칸 0부터
 - 출력 형식: `docs/contracts/model-json.md`(초안, schema 1). 정답 예시 11쌍은 `docs/contracts/examples/`. lollipop 관계의 인터페이스 쪽 이름은 원래 이름으로 넘기고 `classes`에는 넣지 않음

@@ -26,13 +26,15 @@ const UNSUPPORTED = {
 /**
  * Purpose:  시퀀스 코드 → 모델 JSON. 문법 오류는 예외로 던진다(parse.mjs가 오류 결과로 바꾼다).
  * Requires: db는 freshDb('sequence'). parser는 dist/sequenceParser.cjs의 parser.
- *           text == prep(src).text && ranger == makeRanger(src, prep(src).lineOffset)
+ *           text == prep(src).text && marks == prep(src).marks
+ *           && ranger == makeRanger(src, prep(src).lineOffset)
  * Ensures:  result.ok == true && result.kind == 'sequence'
  *           && statements는 코드 순서 && 모든 range는 원문(src) 기준
+ *           && participant label과 message text의 표시 문자는 marks로 복원
  * Effects:  db(loc, apply 포함)와 parser.yy를 바꾼다
  * Contract: docs/contracts/model-json.md
  */
-export function sequenceModel(db, parser, text, ranger) {
+export function sequenceModel(db, parser, text, ranger, marks) {
   const R = ranger;
   const unsupported = [];
 
@@ -63,7 +65,7 @@ export function sequenceModel(db, parser, text, ranger) {
 
   const participants = [...db.state.records.actors.values()].map((a) => ({
     name: a.name,
-    label: unprep(typeof a.description === 'string' ? a.description : a.description?.text ?? a.name),
+    label: unprep(typeof a.description === 'string' ? a.description : a.description?.text ?? a.name, marks),
     type: a.type,
     declared: !!a.declared,
     range: R.fromLoc(a.loc),
@@ -73,7 +75,7 @@ export function sequenceModel(db, parser, text, ranger) {
   for (const m of db.state.records.messages) {
     const r = R.fromLoc(m.loc);
     const t = m.type;
-    const msg = typeof m.message === 'string' ? unprep(m.message) : '';
+    const msg = typeof m.message === 'string' ? unprep(m.message, marks) : '';
     if (t === AUTONUMBER) continue;
     if (t === NOTE) {
       statements.push({

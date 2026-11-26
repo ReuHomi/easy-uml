@@ -41,7 +41,8 @@ for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.mmd')).sort()) {
 
 test('prep은 글자 수와 줄 길이를 바꾸지 않는다', () => {
   const src = '\n\n---\ntitle: T\n---\nclassDiagram\n  class A\n  A : +f(#35;x) int\n  style A fill:#f9f;\n';
-  const { text, lineOffset } = prep(src);
+  const { text, lineOffset, marks } = prep(src);
+  assert.deepEqual(marks, { hash: '\uE000', semi: '\uE001' });
   assert.equal(lineOffset, 2);
   const a = src.split('\n').slice(lineOffset);
   const b = text.split('\n');

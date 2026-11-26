@@ -45,6 +45,7 @@ public final class ParseService implements Closeable {
 	/**
 	 * Purpose:  인자를 저장하고 작업 스레드("easyuml-parse", 데몬) 하나를 준비한다. 파서는 부르지 않는다.
 	 * Requires: parser != null && callbackExecutor != null && listener != null && quietMs >= 0
+	 *           && callbackExecutor는 작업을 한 번에 하나씩 순서대로 실행한다(EDT 등)
 	 *           (어기면 IllegalArgumentException)
 	 * Effects:  작업 스레드 풀을 만든다.
 	 */

@@ -29,19 +29,19 @@ function detect(text) {
 
 /**
  * Purpose:  Jison 오류를 약속 문서 7절의 오류 결과로 바꾼다.
- * Requires: e는 Jison parse 예외(e.hash가 있을 수 있음). ranger, lineOffset은 parse와 같은 값
+ * Requires: e는 Jison parse 예외(e.hash가 있을 수 있음). ranger, lineOffset, marks는 parse와 같은 값
  * Ensures:  result.ok == false && result.errors.length == 1
  *           && 메시지의 줄 번호와 range는 원문 기준
  * Effects:  없음
  * Contract: docs/contracts/model-json.md
  */
-function errorResult(e, ranger, lineOffset) {
+function errorResult(e, ranger, lineOffset, marks) {
   const h = e.hash || {};
   let range = null;
   // '->>-' 토큰 오류는 위치 대신 그 줄 전체를 범위로 준다(약속 예시를 만든 시험용 브리지와 같은 동작).
   if (h.loc && h.text !== '->>-') range = ranger.fromLoc(h.loc);
   else if (typeof h.line === 'number') range = ranger.lineRange(h.line + 1 + lineOffset);
-  const message = unprep(String(e.message).split('\n')[0]).replace(/on line (\d+)/, (m, n) => 'on line ' + (+n + lineOffset));
+  const message = unprep(String(e.message).split('\n')[0], marks).replace(/on line (\d+)/, (m, n) => 'on line ' + (+n + lineOffset));
   return failure(
     message,
     range,
@@ -56,14 +56,20 @@ function errorResult(e, ranger, lineOffset) {
  * Ensures:  result.schema == SCHEMA
  *           && (result.ok == true  => result.kind ∈ {'class','sequence'})
  *           && (result.ok == false => result.errors.length >= 1)
- *           && src에 '\r'이 있으면 result.ok == false && result.errors[0].range == null
+ *           && src에 '\r' 또는 사용 가능한 사용자 영역 표시 문자 부족이 있으면 result.ok == false
  *           && 모든 range는 src 기준 (줄 1부터, 칸 0부터, offset UTF-16, 끝 미포함)
  * Effects:  mermaid 내부 상태를 읽는다. 호출마다 새 DB를 쓴다
  * Contract: docs/contracts/model-json.md
  */
 export async function parse(src) {
   if (src.includes('\r')) return failure('줄바꿈은 \\n만 허용한다', null, [], null);
-  const { text, lineOffset } = prep(src);
+  let prepared;
+  try {
+    prepared = prep(src);
+  } catch (e) {
+    return failure(e instanceof Error ? e.message : String(e), null, [], null);
+  }
+  const { text, lineOffset, marks } = prepared;
   const ranger = makeRanger(src, lineOffset);
   const kind = detect(text);
   if (!kind) return failure('지원하지 않는 다이어그램 종류', null, ['classDiagram', 'sequenceDiagram'], null);
@@ -71,9 +77,9 @@ export async function parse(src) {
   const parsers = loadParsers();
   try {
     return kind === 'class'
-      ? classModel(db, parsers.class, text, ranger)
-      : sequenceModel(db, parsers.sequence, text, ranger);
+      ? classModel(db, parsers.class, text, ranger, marks)
+      : sequenceModel(db, parsers.sequence, text, ranger, marks);
   } catch (e) {
-    return errorResult(e, ranger, lineOffset);
+    return errorResult(e, ranger, lineOffset, marks);
   }
 }
