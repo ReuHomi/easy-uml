@@ -63,6 +63,15 @@ public class ManualSizeAndFontTest {
 		assertEquals(natural.getHeight(), box.getHeight());
 	}
 
+	/** #105 B8: `%% @size A 2147483647 30`이 기본 크기로 돌아가지 않고 최대값으로 제한된다. */
+	@Test
+	public void aHugeManualSizeIsCappedNotLost() {
+		ClassModel m = model("01-class-basic");
+		Map<String, int[]> sizes = Collections.singletonMap("Animal", new int[] { Integer.MAX_VALUE, 30 });
+		ClassLayout layout = ClassDiagramConverter.convert(m, null, sizes, null, null, LayoutTestSupport.FAKE);
+		assertEquals(BoxSizer.MAX_SIDE, layout.find("class:Animal").getBounds().getWidth());
+	}
+
 	@Test
 	public void manualSizesAreRoundedUpToTheGrid() {
 		ClassModel m = model("01-class-basic");

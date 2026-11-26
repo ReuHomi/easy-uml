@@ -10,6 +10,18 @@ public class BoxSizerTest {
 
 	private static final TextMeasurer M = LayoutTestSupport.FAKE;
 
+	/** #105 B8: 아주 큰 값에서 int overflow로 음수가 되지 않는다. */
+	@Test
+	public void hugeValuesDoNotOverflow() {
+		assertEquals(2147483640, BoxSizer.ceil10(Integer.MAX_VALUE));
+		assertEquals(-2147483640, BoxSizer.ceil10(Integer.MIN_VALUE));
+		assertEquals(310, BoxSizer.ceil10(301));
+		int side = BoxSizer.manualSide(Integer.MAX_VALUE);
+		assertTrue(side > 0);
+		assertTrue(side <= BoxSizer.MAX_SIDE);
+		assertEquals(310, BoxSizer.manualSide(301));
+	}
+
 	@Test
 	public void nameOnlyBoxIsMinimum() {
 		// 높이: 5 + 1·19 - 3 + 5 = 26 → 30

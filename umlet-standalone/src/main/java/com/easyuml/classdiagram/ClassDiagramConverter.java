@@ -62,7 +62,8 @@ public final class ClassDiagramConverter {
 	 * Ensures:  sizes와 fonts가 비면 result == convert(model, fixed, previous, measurer)
 	 *           && fonts[n]이 있으면 상자 n의 패널 글 == ClassTextBuilder.panelText(그 클래스, 색 줄 ++ ["fontsize=" + fonts[n]])
 	 *              이고 필요 크기는 ScaledTextMeasurer.of(measurer, fonts[n])로 잰 BoxSizer.size
-	 *           && sizes[n]이 있으면 상자 n의 너비 == max(올림10(sizes[n][0]), 필요 너비), 높이 == max(올림10(sizes[n][1]), 필요 높이).
+	 *           && sizes[n]이 있으면 상자 n의 너비 == max(BoxSizer.manualSide(sizes[n][0]), 필요 너비), 높이 == max(BoxSizer.manualSide(sizes[n][1]), 필요 높이)
+	 *              (manualSide: 올림10 후 BoxSizer.MAX_SIDE로 제한).
 	 *              previous의 너비는 쓰지 않는다(손으로 줄인 크기를 지키기 위함)
 	 *           && 그 밖은 convert(model, fixed, previous, measurer)의 Ensures와 같다
 	 * Effects:  없음
@@ -109,7 +110,7 @@ public final class ClassDiagramConverter {
 			int[] size = BoxSizer.size(panel, ScaledTextMeasurer.of(measurer, font));
 			int[] manual = manualSizes.get(name);
 			if (manual != null) {
-				size = new int[] { Math.max(BoxSizer.ceil10(manual[0]), size[0]), Math.max(BoxSizer.ceil10(manual[1]), size[1]) };
+				size = new int[] { Math.max(BoxSizer.manualSide(manual[0]), size[0]), Math.max(BoxSizer.manualSide(manual[1]), size[1]) };
 			}
 			names.add(name);
 			panels.put(name, panel);

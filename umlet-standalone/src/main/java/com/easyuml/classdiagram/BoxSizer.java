@@ -8,6 +8,8 @@ public final class BoxSizer {
 
 	static final int MIN_WIDTH = 80;
 	static final int MIN_HEIGHT = 30;
+	/** 손으로 정한 상자 한 변(`%% @size`)의 최댓값. 좌표 합이 int를 넘지 않게 한다. */
+	static final int MAX_SIDE = 10000;
 
 	/** UMLet DrawHandler.getDistanceBorderToText(), getDistanceBetweenTextLines(), SeparatorLineFacet.Y_SPACE */
 	private static final double BORDER_TO_TEXT = 5;
@@ -50,7 +52,25 @@ public final class BoxSizer {
 		return line.startsWith("bg=") || line.startsWith("fg=") || line.startsWith("fontsize=");
 	}
 
+	/**
+	 * Requires: 없음
+	 * Ensures:  value를 10의 배수로 올린 값. int 범위를 넘으면 그 범위 안의 가장 가까운 10의 배수
+	 *           (Integer.MAX_VALUE 쪽 2147483640, Integer.MIN_VALUE 쪽 -2147483640)
+	 * Effects:  없음
+	 */
 	static int ceil10(double value) {
-		return (int) Math.ceil(value / 10 - 1e-9) * 10;
+		long tens = (long) Math.ceil(value / 10 - 1e-9);
+		long limit = Integer.MAX_VALUE / 10;
+		return (int) (Math.max(-limit, Math.min(limit, tens)) * 10);
+	}
+
+	/**
+	 * Purpose:  손으로 정한 상자 한 변(`%% @size`)을 상자 크기 계산에 쓸 값으로 바꾼다.
+	 * Requires: 없음
+	 * Ensures:  result == min(ceil10(side), MAX_SIDE) (10의 배수, MAX_SIDE 이하)
+	 * Effects:  없음
+	 */
+	static int manualSide(int side) {
+		return Math.min(ceil10(side), MAX_SIDE);
 	}
 }
