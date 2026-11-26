@@ -6,6 +6,8 @@ package com.easyuml.classdiagram;
  */
 public final class PanelText {
 
+	private static final String VISIBILITY = "+-#~";
+
 	private PanelText() {}
 
 	/**
@@ -38,6 +40,7 @@ public final class PanelText {
 
 	/**
 	 * Purpose:  Mermaid 제네릭 표기 `~T~`를 화면 표기 `<T>`로 바꾼다. 중첩(`List~List~int~~`)을 지원한다.
+	 *           멤버 맨 앞의 package 가시성 `~`는 구분하지 않으므로, 멤버 글은 memberLine이 가시성을 뗀 뒤 넘긴다.
 	 * Requires: text != null
 	 * Ensures:  result에 `~`가 없음 (짝이 맞지 않는 마지막 `~`도 `<`로 바뀜)
 	 *           && 그 밖의 글자는 순서와 값이 그대로
@@ -74,10 +77,13 @@ public final class PanelText {
 	/**
 	 * Purpose:  멤버 글(model-json `members[].text`) 하나를 패널 글 한 줄로 옮긴다.
 	 *           끝의 `$`(static)는 밑줄, `*`(abstract)는 기울임으로 바꾼다.
+	 *           맨 앞의 가시성 표시(`+ - # ~`)는 제네릭 변환에서 뺀다. `~int count`의 `~`는 package 가시성이다.
 	 * Requires: memberText != null && memberText == memberText.trim() && !memberText.isEmpty()
 	 * Ensures:  memberText가 `$`로 끝나면 result == "_" + body + "_",
 	 *           `*`로 끝나면 result == "/" + body + "/", 아니면 result == body.
-	 *           body == escapeQuotes(convertGenerics(끝 표시를 뺀 memberText의 trim))
+	 *           core == 끝 표시를 뺀 memberText의 trim,
+	 *           core[0] ∈ {+,-,#,~}이면 body == escapeQuotes(core[0] + convertGenerics(core[1..])),
+	 *           아니면 body == escapeQuotes(convertGenerics(core))
 	 * Effects:  없음
 	 * Contract: docs/contracts/model-json.md
 	 */
@@ -85,7 +91,8 @@ public final class PanelText {
 		char last = memberText.charAt(memberText.length() - 1);
 		String wrap = last == '$' ? "_" : last == '*' ? "/" : "";
 		String core = wrap.isEmpty() ? memberText : memberText.substring(0, memberText.length() - 1).trim();
-		return wrap + escapeQuotes(convertGenerics(core)) + wrap;
+		String visibility = !core.isEmpty() && VISIBILITY.indexOf(core.charAt(0)) >= 0 ? core.substring(0, 1) : "";
+		return wrap + escapeQuotes(visibility + convertGenerics(core.substring(visibility.length()))) + wrap;
 	}
 
 	/**

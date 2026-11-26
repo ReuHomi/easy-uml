@@ -80,12 +80,18 @@ public final class ClassColors {
 
 	/**
 	 * Purpose:  `style Dog fill:#f9f` · `classDef warm fill:#fdd` 원문에서 속성 부분을 떼어 bg·fg로 고친다.
+	 *           문장 끝의 `;`(`style A fill:#111;`)는 브리지가 받아들이지만 색 값이 아니므로 뗀다.
 	 * Requires: text == "<키워드> <대상> <속성 목록>" (공백으로 나뉨)
-	 * Ensures:  result == ColorText.colorSettings(속성 목록)을 "bg"/"fg" → 값으로 모은 것 (같은 키는 나중 값)
+	 * Ensures:  rest == text의 trim에서 끝의 `;` 하나와 그 앞 공백을 뺀 것,
+	 *           result == ColorText.colorSettings(rest의 속성 목록)을 "bg"/"fg" → 값으로 모은 것 (같은 키는 나중 값)
 	 * Effects:  없음
 	 */
 	static Map<String, String> properties(String text) {
-		String[] parts = text.trim().split("\\s+", 3);
+		String body = text.trim();
+		if (body.endsWith(";")) {
+			body = body.substring(0, body.length() - 1).trim();
+		}
+		String[] parts = body.split("\\s+", 3);
 		Map<String, String> result = new HashMap<String, String>();
 		if (parts.length < 3) {
 			return result;

@@ -46,6 +46,17 @@ public class PanelTextTest {
 		assertEquals("-Map<K,List<int\\>> m", PanelText.memberLine("-Map~K,List~int~~ m"));
 	}
 
+	/** #105 A1: 맨 앞 `~`는 package 가시성이다. 제네릭 시작으로 보지 않는다. */
+	@Test
+	public void memberLineKeepsPackageVisibility() {
+		assertEquals("~int count", PanelText.memberLine("~int count"));
+		assertEquals("~getCount() int", PanelText.memberLine("~getCount() int"));
+		assertEquals("List<int> items", PanelText.memberLine("List~int~ items"));
+		assertEquals("~List<int> items", PanelText.memberLine("~List~int~ items"));
+		assertEquals("_~int count_", PanelText.memberLine("~int count$"));
+		assertEquals("/~List<int> run()/", PanelText.memberLine("~List~int~ run()*"));
+	}
+
 	@Test
 	public void memberLineRendersAsOriginalAfterUmletReplacement() {
 		String line = PanelText.memberLine("-Map~K,List~int~~ m");
