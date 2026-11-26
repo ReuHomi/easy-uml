@@ -124,6 +124,14 @@ public class PanelBuilderExamplesTest {
 		return ClassColors.resolve(Arrays.asList(rules)).get("Dog");
 	}
 
+	/** #105 A2: 문장 끝 `;`는 색 값에 들어가지 않는다. */
+	@Test
+	public void trailingSemicolonIsNotPartOfColor() {
+		assertEquals(Arrays.asList("bg=#111111"), dogColors(style("Dog", "fill:#111;")));
+		assertEquals(Arrays.asList("bg=#111111", "fg=#333333"), dogColors(style("Dog", "fill:#111,stroke:#333 ;")));
+		assertEquals(Arrays.asList("bg=#ffdddd"), dogColors(cssClass("warm", "Dog"), classDef("warm", "fill:#fdd;")));
+	}
+
 	// 아래 기대값은 Mermaid 11.16.1로 같은 글을 그려 Dog 상자의 fill·stroke를 읽은 결과와 같다.
 
 	@Test
