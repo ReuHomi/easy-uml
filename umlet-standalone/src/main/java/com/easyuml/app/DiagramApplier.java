@@ -1048,6 +1048,22 @@ final class DiagramApplier {
 		return drawnStyles;
 	}
 
+	/**
+	 * Purpose:  저장이 주석 줄을 넣거나 앞 편집을 아직 해석하지 않아 style 문장 위치가 지금 글과 다를 때,
+	 *           다시 그리지 않고 새로 해석한 위치만 받는다(#109 B1).
+	 * Requires: EDT && styles는 지금 코드 글을 해석한 클래스 모델의 styles
+	 * Ensures:  drawnStyles() == styles. 그 밖의 기준(코드에 적힌 꾸밈 등)과 캔버스는 그대로
+	 * Effects:  drawnStyles를 바꾼다.
+	 */
+	void useStyles(List<StyleRule> styles) {
+		drawnStyles = styles;
+	}
+
+	/** Ensures: 마지막으로 그린 것이 시퀀스다(색을 `%% @style` 줄로 적으므로 style 문장 위치를 쓰지 않는다). */
+	boolean drawsSequence() {
+		return sequenceDrawn;
+	}
+
 	/** Ensures: top-left of element at 100% zoom, absolute (origin compensated), like CanvasMoves.toLayoutPoint. */
 	private Point position(GridElement element) {
 		java.awt.Point origin = handler.getDrawPanel().getOriginAtDefaultZoom();

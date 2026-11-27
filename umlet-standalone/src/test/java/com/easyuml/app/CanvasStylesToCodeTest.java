@@ -466,6 +466,115 @@ public class CanvasStylesToCodeTest {
 		});
 	}
 
+	/** #109 B1: 저장이 @layout 줄을 넣어 style 줄 위치가 밀려도, 저장 뒤 캔버스에서 바꾼 색이 코드에 들어가고 다시 그려도 남는다. */
+	@Test
+	public void colorAfterSaveUsesCurrentRanges() throws Exception {
+		final Window window = onEdt(() -> new Window());
+		onEdt(() -> {
+			window.editor.getCodeArea().setText("classDiagram\nclass A\nstyle A fill:red\n");
+			return null;
+		});
+		List<String> shown = awaitCanvas(window.tab, null);
+		final File file = new File(folder.getRoot(), "red.mmd");
+		final String saved = onEdt(() -> {
+			window.dialogs.next = file;
+			assertTrue(window.controller.save());
+			return window.code();
+		});
+		assertTrue("저장이 @layout 줄을 넣는다: " + saved, saved.contains("%% @layout A "));
+		onEdt(() -> {
+			execute(window, new ChangeElementSetting("bg", "BLUE", Collections.singletonList(window.element(0))));
+			return null;
+		});
+		String code = awaitCode(window, c -> !c.equals(saved));
+		assertEquals(saved.replace("fill:red", "fill:blue"), code);
+		shown = awaitCanvas(window.tab, shown);
+		assertTrue(shown.get(0), shown.get(0).contains("bg=blue"));
+		assertFalse(onEdt(() -> window.editor.hasCanvasOnlyEdits(window.tab)));
+
+		onEdt(() -> {
+			window.editor.getCodeArea().setText(window.code() + "class B\n");
+			return null;
+		});
+		shown = awaitCanvas(window.tab, shown);
+		assertTrue("코드를 고쳐 다시 그려도 A는 파랑: " + shown.get(0), shown.get(0).contains("bg=blue"));
+	}
+
+	/** #109 B1: style 줄이 없는 클래스의 색은 마지막 style 줄 다음에 새 줄로 들어간다. 저장으로 밀린 위치에 끼어들지 않는다. */
+	@Test
+	public void aNewStyleLineAfterSaveGoesAfterTheLastStyleLine() throws Exception {
+		final Window window = onEdt(() -> new Window());
+		onEdt(() -> {
+			window.editor.getCodeArea().setText("classDiagram\nclass A\nclass B\nstyle B fill:red\n");
+			return null;
+		});
+		List<String> shown = awaitCanvas(window.tab, null);
+		final File file = new File(folder.getRoot(), "b.mmd");
+		final String saved = onEdt(() -> {
+			window.dialogs.next = file;
+			assertTrue(window.controller.save());
+			return window.code();
+		});
+		onEdt(() -> {
+			execute(window, new ChangeElementSetting("bg", "BLUE", Collections.singletonList(window.element(0))));
+			return null;
+		});
+		String code = awaitCode(window, c -> !c.equals(saved));
+		assertEquals(saved + "style A fill:blue\n", code);
+		shown = awaitCanvas(window.tab, shown);
+		assertTrue(shown.get(0), shown.get(0).contains("bg=blue"));
+		assertTrue(shown.get(1), shown.get(1).contains("bg=red"));
+	}
+
+	/** #109 B1: 앞 색 편집을 아직 해석하기 전에 다른 상자의 색을 바꿔도 두 색이 모두 코드에 들어간다. */
+	@Test
+	public void rapidColorEditsUseCurrentRanges() throws Exception {
+		final Window window = onEdt(() -> new Window());
+		onEdt(() -> {
+			window.editor.getCodeArea().setText("classDiagram\nclass A\nclass B\nstyle A fill:red\n");
+			return null;
+		});
+		List<String> shown = awaitCanvas(window.tab, null);
+		onEdt(() -> {
+			execute(window, new ChangeElementSetting("bg", "YELLOW", Collections.singletonList(window.element(0))));
+			SwingUtilities.invokeLater(() -> execute(window, new ChangeElementSetting("bg", "BLUE", Collections.singletonList(window.element(1)))));
+			return null;
+		});
+		String code = awaitCode(window, c -> c.contains("style B fill:blue"));
+		assertEquals("classDiagram\nclass A\nclass B\nstyle A fill:yellow\nstyle B fill:blue\n", code);
+		shown = awaitCanvas(window.tab, shown);
+		assertTrue(shown.get(0), shown.get(0).contains("bg=yellow"));
+		assertTrue(shown.get(1), shown.get(1).contains("bg=blue"));
+		assertFalse(onEdt(() -> window.editor.hasCanvasOnlyEdits(window.tab)));
+	}
+
+	/** #109 B1: 미뤄 둔 색이 있는 채로 다시 저장해도 코드가 깨지지 않고, 그 색은 이어서 코드에 들어간다. */
+	@Test
+	public void savingAgainWhileAColorWaitsKeepsTheCodeValid() throws Exception {
+		final Window window = onEdt(() -> new Window());
+		onEdt(() -> {
+			window.editor.getCodeArea().setText("classDiagram\nclass A\nclass B\nstyle B fill:red\n");
+			return null;
+		});
+		awaitCanvas(window.tab, null);
+		final File file = new File(folder.getRoot(), "twice.mmd");
+		onEdt(() -> {
+			window.dialogs.next = file;
+			assertTrue(window.controller.save());
+			// 색을 바꾸고 해석이 오기 전에 바로 다시 저장한다
+			execute(window, new ChangeElementSetting("bg", "BLUE", Collections.singletonList(window.element(0))));
+			window.element(1).setLocation(window.element(1).getRectangle().x + 40, window.element(1).getRectangle().y);
+			assertTrue(window.controller.save());
+			return null;
+		});
+		String savedFile = MermaidFiles.read(file.toPath());
+		assertTrue("두 번째 저장은 옮긴 위치를 적는다: " + savedFile, savedFile.contains("%% @layout B 200 20"));
+		assertTrue("style 줄은 그대로다: " + savedFile, savedFile.endsWith("class A\nclass B\nstyle B fill:red\n"));
+		String code = awaitCode(window, c -> c.contains("style A fill:blue"));
+		assertEquals(savedFile + "style A fill:blue\n", code);
+		assertTrue("저장 뒤 코드가 바뀌었으므로 저장할 것이 있다", onEdt(() -> window.editor.isModified(window.tab)));
+	}
+
 	/** 시퀀스 참여자 머리 상자의 크기·글자 크기도 코드에 적히고, 저장 → 다시 열기 하면 같은 그림이다. */
 	@Test
 	public void participantHeadSizeAndFontGoIntoTheCodeAndReopenTheSame() throws Exception {
