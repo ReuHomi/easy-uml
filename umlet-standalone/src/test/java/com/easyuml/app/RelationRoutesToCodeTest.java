@@ -322,6 +322,48 @@ public class RelationRoutesToCodeTest {
 	}
 
 	/** "선 자동 경로로" 메뉴는 @route 줄을 지우고 곧은 자동 경로로 다시 그린다. */
+	/**
+	 * #109 B6: 격자에 맞지 않는 @layout 좌표는 UMLet이 격자에 맞춰 그리지만, 연결선은 그려진 상자에 붙고,
+	 * 옮기지 않은 상자의 좌표는 저장해도 사람이 쓴 그대로 남으며, 다시 열면 같은 그림이다.
+	 */
+	@Test
+	public void anOffGridLayoutIsKeptOnSaveAndLinesStayOnTheBoxes() throws Exception {
+		final String code = "classDiagram\n%% @layout Animal 123 87\n%% @layout Dog 301 263\nclass Animal\nclass Dog\nAnimal --> Dog\n";
+		final Window window = open(code);
+		final List<String> shown = awaitCanvas(window.tab, null);
+		onEdt(() -> {
+			assertEquals("Rectangle [x=120, y=80, width=80, height=30]", boxBounds(window, 0).toString());
+			List<Point> points = absolutePoints(window, relation(window));
+			assertTrue("시작점이 Animal 테두리에 있다: " + points, onBorder(boxBounds(window, 0), points.get(0)));
+			assertTrue("끝점이 Dog 테두리에 있다: " + points, onBorder(boxBounds(window, 1), points.get(points.size() - 1)));
+			assertFalse(window.editor.hasCanvasOnlyEdits(window.tab));
+			return null;
+		});
+		final File file = new File(folder.getRoot(), "offgrid.mmd");
+		onEdt(() -> {
+			window.dialogs.next = file;
+			assertTrue(window.controller.save());
+			assertEquals("옮기지 않은 상자의 좌표는 그대로다", code, window.code());
+			return null;
+		});
+		assertEquals(code, MermaidFiles.read(file.toPath()));
+		final Window second = onEdt(() -> new Window());
+		onEdt(() -> {
+			assertTrue(second.controller.open(file));
+			return null;
+		});
+		assertEquals("다시 연 그림 == 저장한 그림", shown, awaitCanvas(second.tab, null));
+
+		onEdt(() -> {
+			GridElement animal = window.element(0);
+			animal.setLocation(animal.getRectangle().x + 20, animal.getRectangle().y + 30);
+			release(animal);
+			return null;
+		});
+		String moved = awaitCode(window, c -> !c.equals(code));
+		assertEquals("옮긴 상자는 그려진 위치를 적는다", code.replace("%% @layout Animal 123 87", "%% @layout Animal 140 110"), moved);
+	}
+
 	@Test
 	public void theResetMenuGoesBackToTheAutomaticRoute() throws Exception {
 		final Window window = open(CODE + "%% @route " + ID + " right:20 400,60 top:40\n");

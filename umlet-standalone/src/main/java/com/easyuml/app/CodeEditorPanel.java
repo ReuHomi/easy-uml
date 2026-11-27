@@ -581,7 +581,7 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		if (closed || state == null || state.applier == null || !state.text.equals(state.lastParsedText)) {
 			return;
 		}
-		Map<String, Point> positions = state.applier.boxPositions();
+		Map<String, Point> positions = state.applier.positionsToPin();
 		if (positions.isEmpty()) {
 			return;
 		}
