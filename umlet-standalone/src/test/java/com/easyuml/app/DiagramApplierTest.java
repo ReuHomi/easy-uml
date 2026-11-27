@@ -303,6 +303,20 @@ public class DiagramApplierTest {
 		assertEquals(after.length(), CodeEditorPanel.caretAfterEdit(before, after, before.length()));
 	}
 
+	/** #109 B6: @layout 좌표를 UMLet이 그릴 격자 칸으로 내린다(음수도 내림). */
+	@Test
+	public void layoutPositionsAreFlooredToTheGridUmletDrawsOn() {
+		Map<String, Point> positions = new LinkedHashMap<String, Point>();
+		positions.put("A", new Point(123, 87));
+		positions.put("B", new Point(120, 80));
+		positions.put("C", new Point(-14, -10));
+		Map<String, Point> grid = DiagramApplier.onGrid(positions);
+		assertEquals(new Point(120, 80), grid.get("A"));
+		assertEquals(new Point(120, 80), grid.get("B"));
+		assertEquals(new Point(-20, -10), grid.get("C"));
+		assertEquals(positions.keySet(), grid.keySet());
+	}
+
 	@Test
 	public void keepsTheLastSuccessfulCanvasWhenTheNextParseFails() throws Exception {
 		final ParseResult successfulResult = example("01-class-basic");
