@@ -51,27 +51,35 @@ public class OutputHandler {
 
 	private OutputHandler() {} // private constructor to avoid instantiation
 
+	/**
+	 * easy-uml(#110 B4): 실패해도 파일을 닫는다. 열린 채 두면 Windows에서 그 파일(내보내기 임시 파일)을 지울 수 없다.
+	 * 원래 예외는 그대로 던진다(닫다가 난 예외는 suppressed로 붙는다).
+	 */
 	public static void createAndOutputToFile(String extension, File file, DiagramHandler handler) throws Exception {
-		OutputStream ostream = new FileOutputStream(file);
-		createToStream(extension, ostream, handler);
-		ostream.close();
+		try (OutputStream ostream = new FileOutputStream(file)) {
+			createToStream(extension, ostream, handler);
+		}
 	}
 
+	/**
+	 * easy-uml(#110 B4): 내보내는 동안 확대를 기본 크기로 바꿨다가, 실패해도 원래 확대로 되돌린다.
+	 */
 	public static void createToStream(String extension, OutputStream ostream, DiagramHandler handler) throws Exception {
 
 		int oldZoom = handler.getGridSize();
 		handler.setGridAndZoom(Constants.DEFAULTGRIDSIZE, false); // Zoom to the defaultGridsize before execution
+		try {
+			// if some GridElements are selected, only export them
+			Collection<GridElement> elementsToDraw = handler.getDrawPanel().getSelector().getSelectedElements();
+			// if nothing is selected, draw everything
+			if (elementsToDraw.isEmpty()) {
+				elementsToDraw = handler.getDrawPanel().getGridElements();
+			}
 
-		// if some GridElements are selected, only export them
-		Collection<GridElement> elementsToDraw = handler.getDrawPanel().getSelector().getSelectedElements();
-		// if nothing is selected, draw everything
-		if (elementsToDraw.isEmpty()) {
-			elementsToDraw = handler.getDrawPanel().getGridElements();
+			OutputHandler.exportToOutputStream(extension, ostream, elementsToDraw, handler.getFontHandler());
+		} finally {
+			handler.setGridAndZoom(oldZoom, false); // Zoom back to the oldGridsize after execution
 		}
-
-		OutputHandler.exportToOutputStream(extension, ostream, elementsToDraw, handler.getFontHandler());
-
-		handler.setGridAndZoom(oldZoom, false); // Zoom back to the oldGridsize after execution
 	}
 
 	private static void exportToOutputStream(String extension, OutputStream ostream, Collection<GridElement> entities, FontHandler diagramFont) throws IOException {
