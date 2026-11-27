@@ -88,6 +88,47 @@ public class SequenceStylesTest {
 		assertEquals(Collections.singletonMap("S", colors("red", null)), SequenceStyles.readSource(code));
 	}
 
+	/** #106 B9: UMLet이 못 읽는 색의 줄은 이기지 않는다. 뒤의 올바른 줄이 쓰이고, 두 읽기 함수의 결과가 같다. */
+	@Test
+	public void aLineWithAnInvalidColorDoesNotHideALaterValidLine() {
+		String code = "sequenceDiagram\n%% @style S fill:notacolor\n%% @style S fill:yellow\nparticipant S\n";
+		Map<String, Map<String, String>> raw = SequenceStyles.readSource(code);
+		assertEquals(Collections.singletonMap("S", colors("yellow", null)), raw);
+		List<Comment> comments = new ArrayList<Comment>();
+		comments.add(new Comment("%% @style S fill:notacolor", null));
+		comments.add(new Comment("%% @style S fill:yellow", null));
+		assertEquals(raw, SequenceStyles.read(comments));
+
+		String mixed = BASE + "%% @style S fill:notacolor,stroke:red\n%% @style S fill:blue\n";
+		assertEquals("한 줄에 섞이면 읽는 값만 쓴다", colors(null, "red"), SequenceStyles.readSource(mixed).get("S"));
+		String unknownCss = BASE + "%% @style S fill:purple\n%% @style S fill:#abc\n";
+		assertEquals("UMLet에 없는 CSS 이름도 못 읽는 색", colors("#aabbcc", null), SequenceStyles.readSource(unknownCss).get("S"));
+		assertFalse(SequenceStyles.readSource(BASE + "%% @style S fill:notacolor,stroke:#fffffffff\n").containsKey("S"));
+	}
+
+	@Test
+	public void onlyColorsUmletReadsAreValid() {
+		for (String value : Arrays.asList("red", "RED", "yellow", "dark_gray", "light_gray", "transparent", "none", "#ff0000", "#abc", "0xff00ff")) {
+			assertTrue(value, SequenceStyles.isUmletColor(value));
+		}
+		for (String value : Arrays.asList("notacolor", "purple", "darkgray", "#gggggg", "#fffffffff", "", " ")) {
+			assertFalse(value, SequenceStyles.isUmletColor(value));
+		}
+		assertFalse(SequenceStyles.isUmletColor(null));
+	}
+
+	/** #106 B9: 못 읽는 색의 줄만 있으면 새 줄을 더하고, 올바른 줄이 뒤에 있으면 그 줄을 고친다. 되돌리면 못 읽는 값도 지운다. */
+	@Test
+	public void writingSkipsLinesWithInvalidColors() {
+		String onlyInvalid = BASE + "%% @style S fill:notacolor\n";
+		String written = SequenceStyles.write(onlyInvalid, edit("S", "BLUE", null)).getSource();
+		assertEquals(colors("blue", null), SequenceStyles.readSource(written).get("S"));
+
+		String both = BASE + "%% @style S fill:notacolor\n%% @style S fill:yellow\n";
+		assertEquals(BASE + "%% @style S fill:notacolor\n%% @style S fill:green\n", SequenceStyles.write(both, edit("S", "GREEN", null)).getSource());
+		assertEquals("되돌리면 같은 속성의 줄을 모두 지운다", BASE, SequenceStyles.write(both, editReset("S", SequenceStyles.BG)).getSource());
+	}
+
 	@Test
 	public void aspectsThatDoNotApplyAreIgnored() {
 		String code = BASE + "%% @style message:0 fill:red,stroke:blue\n%% @style divider:2 fill:red\n%% @style note:4 fill:red\n";
