@@ -89,6 +89,8 @@ final class DiagramApplier {
 	/** 관계 index → 코드에 적힌(그릴 때 화면의) 경로. 끝점은 변·거리, 꺾임점은 절대 좌표. */
 	private Map<Integer, RelationRoute> drawnRoutes = new LinkedHashMap<Integer, RelationRoute>();
 	private final RouteSink onRoutesChanged;
+	/** handler controller에 단 listener. dispose에서 뗀다. */
+	private final Runnable commandListener;
 	/** 오른쪽 단추 메뉴(RouteMenu)가 캔버스로 applier를 찾는다. */
 	private static final Map<DiagramHandler, DiagramApplier> APPLIERS = new WeakHashMap<DiagramHandler, DiagramApplier>();
 
@@ -140,7 +142,7 @@ final class DiagramApplier {
 		this.onBoxesMoved = onBoxesMoved;
 		this.onBoxesRestyled = onBoxesRestyled;
 		this.onRoutesChanged = onRoutesChanged;
-		handler.getController().addCommandListener(() -> {
+		commandListener = () -> {
 			if (!pressed) {
 				// 색·글자 크기 메뉴, 되돌리기 등. 명령이 끝난 뒤 화면 값을 읽는다
 				SwingUtilities.invokeLater(() -> {
@@ -148,9 +150,27 @@ final class DiagramApplier {
 					reportRoutes(null);
 				});
 			}
-		});
+		};
+		handler.getController().addCommandListener(commandListener);
 		synchronized (APPLIERS) {
 			APPLIERS.put(handler, this);
+		}
+	}
+
+	/**
+	 * Purpose:  탭을 닫을 때 부른다. 등록부(APPLIERS)의 값인 이 applier가 handler를 강하게 잡고 있어서,
+	 *           빼지 않으면 WeakHashMap 키가 풀리지 않아 닫은 캔버스 전체가 메모리에 남는다(이슈 #110 B3).
+	 * Requires: EDT
+	 * Ensures:  of(handler) != this && handler의 command listener 목록에 이 applier의 listener가 없다.
+	 *           같은 handler에 더 나중에 만든 applier가 있으면 그 등록은 그대로 둔다. 두 번 불러도 된다.
+	 * Effects:  APPLIERS와 handler controller의 listener 목록을 바꾼다. 캔버스와 코드는 바꾸지 않는다.
+	 */
+	void dispose() {
+		handler.getController().removeCommandListener(commandListener);
+		synchronized (APPLIERS) {
+			if (APPLIERS.get(handler) == this) {
+				APPLIERS.remove(handler);
+			}
 		}
 	}
 

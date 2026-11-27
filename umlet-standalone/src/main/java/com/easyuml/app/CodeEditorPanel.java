@@ -7,10 +7,13 @@ import java.awt.Font;
 import java.awt.event.ActionEvent;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.ContainerAdapter;
+import java.awt.event.ContainerEvent;
 import java.awt.event.KeyEvent;
 import java.io.File;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -38,6 +41,7 @@ import javax.swing.undo.CompoundEdit;
 import javax.swing.undo.UndoManager;
 import javax.swing.undo.UndoableEdit;
 
+import com.baselet.control.HandlerElementMap;
 import com.baselet.control.basics.geom.Point;
 import com.baselet.control.constants.SystemInfo;
 import com.baselet.control.enums.Os;
@@ -327,6 +331,15 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		}
 		diagramTabs = tabs;
 		tabs.addChangeListener(event -> onTabChanged());
+		// 탭을 닫으면 그 캔버스를 메모리에서 풀리게 한다(#110 B3). 선택되지 않은 탭을 닫으면 선택이 그대로라
+		// 위 감지가 오지 않으므로 여기서도 본다. 같은 작업 안에서 다시 넣는 경우를 위해 한 차례 미룬다.
+		tabs.addContainerListener(new ContainerAdapter() {
+			@Override
+			public void componentRemoved(ContainerEvent event) {
+				Component removed = event.getChild();
+				SwingUtilities.invokeLater(() -> onTabRemoved(removed));
+			}
+		});
 		try {
 			if (testParser != null) {
 				parseService = new ParseService(testParser, quietMillis, SwingUtilities::invokeLater, (text, result) -> {});
@@ -350,11 +363,7 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 	}
 
 	private void onTabChanged() {
-		Set<Component> openTabs = Collections.newSetFromMap(new IdentityHashMap<Component, Boolean>());
-		for (int i = 0; i < diagramTabs.getTabCount(); i++) {
-			openTabs.add(diagramTabs.getComponentAt(i));
-		}
-		states.keySet().retainAll(openTabs);
+		forgetClosedTabs();
 
 		Component selected = diagramTabs.getSelectedComponent();
 		if (activeTab == selected) {
@@ -379,6 +388,48 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		if (parseService != null && current != null && !current.text.trim().isEmpty()
 				&& !current.text.equals(current.lastParsedText)) {
 			submitParse(selected, current);
+		}
+	}
+
+	/**
+	 * Purpose:  탭 묶음에서 빠진 탭의 상태를 지우고 그 applier를 dispose한다. 남겨 두면 닫은 캔버스가 메모리에 남는다(#110 B3).
+	 * Requires: EDT && connectTabs 이후
+	 * Ensures:  states의 키 ⊆ 지금 diagramTabs에 있는 탭 && 지운 상태의 applier는 dispose됨
+	 * Effects:  states를 바꾼다. 닫힌 뒤(closed)에는 아무것도 하지 않는다.
+	 *           activeTab은 바꾸지 않는다(선택 변경 처리 onTabChanged가 맡는다).
+	 */
+	private void forgetClosedTabs() {
+		if (closed) {
+			return;
+		}
+		Set<Component> openTabs = Collections.newSetFromMap(new IdentityHashMap<Component, Boolean>());
+		for (int i = 0; i < diagramTabs.getTabCount(); i++) {
+			openTabs.add(diagramTabs.getComponentAt(i));
+		}
+		for (Iterator<Map.Entry<Component, TabState>> it = states.entrySet().iterator(); it.hasNext();) {
+			Map.Entry<Component, TabState> entry = it.next();
+			if (!openTabs.contains(entry.getKey())) {
+				dispose(entry.getValue());
+				it.remove();
+			}
+		}
+	}
+
+	/**
+	 * Purpose:  닫은 탭의 캔버스를 잡고 있는 것을 놓는다. 우리 상태·applier 등록(forgetClosedTabs)과
+	 *           UMLet의 요소 → 캔버스 정적 맵(HandlerElementMap)이다. 둘 중 하나라도 남으면 캔버스 전체가 메모리에 남는다.
+	 * Requires: EDT && removed는 diagramTabs에서 빠진 component
+	 * Ensures:  removed가 지금 diagramTabs에 없고 캔버스 탭이면 HandlerElementMap에 그 캔버스의 요소가 없다.
+	 *           다시 들어와 있으면 아무것도 하지 않는다.
+	 * Effects:  states, APPLIERS, HandlerElementMap을 바꾼다. 편집기를 닫은 뒤에도 탭이 닫히면 맵을 정리한다.
+	 */
+	private void onTabRemoved(Component removed) {
+		if (diagramTabs.indexOfComponent(removed) >= 0) {
+			return;
+		}
+		forgetClosedTabs();
+		if (removed instanceof JScrollPane && ((JScrollPane) removed).getViewport().getView() instanceof DrawPanel) {
+			HandlerElementMap.removeHandler(UmletTabs.handlerOf(removed));
 		}
 	}
 
@@ -788,7 +839,17 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		if (parseService != null) {
 			parseService.close();
 		}
+		for (TabState state : states.values()) {
+			dispose(state);
+		}
 		states.clear();
+	}
+
+	private static void dispose(TabState state) {
+		if (state.applier != null) {
+			state.applier.dispose();
+			state.applier = null;
+		}
 	}
 
 	/**
