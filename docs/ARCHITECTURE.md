@@ -128,6 +128,7 @@ Windows 실행 묶음은 `scripts/package-windows.mjs`가 별도로 만든다(#5
 - 현황: MMD·UXF 열기 통합 — 구현 완료. 열기 하나(Ctrl+O)로 `.mmd`·`.uxf`를 고르고, 최근 파일·끌어 놓기·우클릭 열기도 확장자로 나눠 엶. `.uxf` 탭 상태 줄 안내. `SwingDialogsTest`·`CodeEditorPanelTest` 추가, 로컬 `clean install -P checks` 통과; CI와 실제 화면 검수 남음
 - 현황: PNG·JPG 내보내기(#43) — 구현 완료. `ImageExportTest`의 캔버스 전체 내보내기·파일 재읽기와 main CI 통과. #43에 흰 배경·필터 전환 수동 확인 보고 있음
 - 현황: macOS 코드창 Cmd+C/V/X/A(#57) — 구현 완료. `CodeEditorPanelTest.cmdShortcutsGoToTheCodeAreaNotTheMenu`와 main CI 통과; 기본 테마의 실제 단축키 회귀 검수 남음
+- 현황: macOS 코드창 이동·선택·단어 지우기 키(#75) — 구현 완료. 맥에서만 Cmd+←/→/↑/↓, Option+←/→, 각 Shift 선택, Option+Backspace/Delete(14개). `CodeEditorPanelTest`가 Metal 테마·바깥 바인딩 경쟁으로 14개를 모두 재현하고, `macEditingKeysAreAllTested`가 묶은 키와 테스트 표를 대조함. 결정: Cmd+Backspace 안 만듦, Ctrl+A/E·Option+→ 위치 그대로, 메뉴 우선 키는 Cmd+S/O/N/W/E/P/G, 키 처리 통합은 발표 뒤. 실제 맥 키보드 확인 남음
 - 현황: 코드창 되돌리기·다시 하기 — 구현 완료. Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z·Y. 같은 EDT 작업의 편집을 한 번에 되돌림, 탭 전환·파일 열기 때 기록 비움. 캔버스 기록이 비면 편집 메뉴 되돌리기도 코드 기록을 씀(상자 이동 되돌리기). `CodeEditorPanelTest` 2건 추가; CI와 실제 화면 검수 남음
 - 현황: 데스크톱 화면 정리(#58) — 구현 완료. 코드창·캔버스 유지, 오른쪽 패널 숨김, easy-uml 이름·로고·글자 크기 메뉴를 적용함. `ApplicationNameTest`·`FontSizeMenuTest`와 main CI 통과; OS별 화면 배치·메뉴 수동 검수 남음
 - 현황: 글자 크기 메뉴 32까지(fix/app/font-size-32) — 구현 완료. 메뉴에 28·32 추가, `@font`·`fontsize=` 읽기·쓰기와 상자 크기 계산에는 32보다 작은 상한이 없어 그대로 둠. `FontSize32Test`의 메뉴 값·클래스·시퀀스 상자 크기·저장·다시 열기 검증 통과; CI와 노트북 실제 화면(28·32 글 잘림, PNG 내보내기) 검수 남음
