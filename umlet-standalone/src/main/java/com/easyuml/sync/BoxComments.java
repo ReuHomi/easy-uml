@@ -116,9 +116,9 @@ public final class BoxComments {
 		}
 		String[] lines = source.split("\n", -1);
 		for (int i = 0; i < lines.length; i++) {
-			Matcher m = SIZE.matcher(lines[i]);
+			Matcher m = SIZE.matcher(CommentSpace.edgesToAscii(lines[i]));
 			if (m.matches() && parseSize(m) != null && name.equals(m.group(2))) {
-				lines[i] = m.group(1) + m.group(2) + m.group(3) + width + m.group(5) + height + m.group(7);
+				lines[i] = lines[i].substring(0, m.start(4)) + width + lines[i].substring(m.end(4), m.start(6)) + height + lines[i].substring(m.end(6));
 				return String.join("\n", lines);
 			}
 		}
@@ -148,7 +148,7 @@ public final class BoxComments {
 			StringBuilder kept = new StringBuilder(source.length());
 			boolean first = true;
 			for (String line : lines) {
-				Matcher m = FONT.matcher(line);
+				Matcher m = FONT.matcher(CommentSpace.edgesToAscii(line));
 				if (m.matches() && parseFont(m) != null && name.equals(m.group(2))) {
 					continue;
 				}
@@ -161,9 +161,9 @@ public final class BoxComments {
 			return kept.toString();
 		}
 		for (int i = 0; i < lines.length; i++) {
-			Matcher m = FONT.matcher(lines[i]);
+			Matcher m = FONT.matcher(CommentSpace.edgesToAscii(lines[i]));
 			if (m.matches() && parseFont(m) != null && name.equals(m.group(2))) {
-				lines[i] = m.group(1) + m.group(2) + m.group(3) + size + m.group(5);
+				lines[i] = lines[i].substring(0, m.start(4)) + size + lines[i].substring(m.end(4));
 				return String.join("\n", lines);
 			}
 		}
@@ -186,7 +186,7 @@ public final class BoxComments {
 			if ((same == SIZE && size) || (same == FONT && font)) {
 				lastSame = i;
 			}
-			if (size || font || LAYOUT.matcher(lines[i]).matches()) {
+			if (size || font || LAYOUT.matcher(CommentSpace.edgesToAscii(lines[i])).matches()) {
 				lastAny = i;
 			}
 			if (header < 0 && HEADER.matcher(lines[i]).matches()) {
@@ -197,7 +197,7 @@ public final class BoxComments {
 	}
 
 	private static boolean isValid(Pattern pattern, String line) {
-		Matcher m = pattern.matcher(line);
+		Matcher m = pattern.matcher(CommentSpace.edgesToAscii(line));
 		if (!m.matches()) {
 			return false;
 		}
@@ -222,7 +222,7 @@ public final class BoxComments {
 	}
 
 	private static void addSize(Map<String, int[]> sizes, String line) {
-		Matcher m = SIZE.matcher(line);
+		Matcher m = SIZE.matcher(CommentSpace.edgesToAscii(line));
 		if (m.matches()) {
 			int[] size = parseSize(m);
 			if (size != null && !sizes.containsKey(m.group(2))) {
@@ -232,7 +232,7 @@ public final class BoxComments {
 	}
 
 	private static void addFont(Map<String, Integer> fonts, String line) {
-		Matcher m = FONT.matcher(line);
+		Matcher m = FONT.matcher(CommentSpace.edgesToAscii(line));
 		if (m.matches()) {
 			Integer font = parseFont(m);
 			if (font != null && !fonts.containsKey(m.group(2))) {

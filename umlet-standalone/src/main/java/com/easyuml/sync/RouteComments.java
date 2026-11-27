@@ -104,9 +104,9 @@ public final class RouteComments {
 		String text = key + " " + format(route);
 		for (int i = 0; i < lines.size(); i++) {
 			if (key.equals(validId(lines.get(i)))) {
-				Matcher m = ROUTE.matcher(lines.get(i));
+				Matcher m = ROUTE.matcher(CommentSpace.edgesToAscii(lines.get(i)));
 				m.matches();
-				lines.set(i, m.group(1) + text);
+				lines.set(i, lines.get(i).substring(0, m.end(1)) + text);
 				return String.join("\n", lines);
 			}
 		}
@@ -117,7 +117,7 @@ public final class RouteComments {
 			if (validId(lines.get(i)) != null) {
 				lastRoute = i;
 			}
-			if (OTHER_BOX_COMMENT.matcher(lines.get(i)).matches()) {
+			if (OTHER_BOX_COMMENT.matcher(CommentSpace.edgesToAscii(lines.get(i))).matches()) {
 				lastOther = i;
 			}
 			if (header < 0 && HEADER.matcher(lines.get(i)).matches()) {
@@ -158,7 +158,7 @@ public final class RouteComments {
 	}
 
 	private static String[] tokens(String line) {
-		Matcher m = ROUTE.matcher(line);
+		Matcher m = ROUTE.matcher(CommentSpace.edgesToAscii(line));
 		if (!m.matches() || m.group(2).trim().isEmpty()) {
 			return null;
 		}

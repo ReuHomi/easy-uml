@@ -86,14 +86,14 @@ public final class LayoutComments {
 		int header = -1;
 
 		for (int i = 0; i < lines.length; i++) {
-			Matcher matcher = LAYOUT.matcher(lines[i]);
+			Matcher matcher = LAYOUT.matcher(CommentSpace.edgesToAscii(lines[i]));
 			if (matcher.matches() && parsePoint(matcher) != null) {
 				lastLayout = i;
 				if (name.equals(matcher.group(2))) {
-					lines[i] = matcher.group(1) + matcher.group(2)
-							+ matcher.group(3) + position.getX()
-							+ matcher.group(5) + position.getY()
-							+ matcher.group(7);
+					// 숫자만 바꾼다. 앞뒤 공백(U+00A0 등)을 포함한 나머지 글자는 원문 그대로다
+					lines[i] = lines[i].substring(0, matcher.start(4)) + position.getX()
+							+ lines[i].substring(matcher.end(4), matcher.start(6)) + position.getY()
+							+ lines[i].substring(matcher.end(6));
 					return String.join("\n", lines);
 				}
 			}
@@ -125,7 +125,7 @@ public final class LayoutComments {
 	}
 
 	private static void addFirst(Map<String, Point> positions, String line) {
-		Matcher matcher = LAYOUT.matcher(line);
+		Matcher matcher = LAYOUT.matcher(CommentSpace.edgesToAscii(line));
 		if (matcher.matches()) {
 			Point point = parsePoint(matcher);
 			String name = matcher.group(2);
