@@ -84,6 +84,10 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		String lastParsedText;
 		long requestVersion;
 		DiagramApplier applier;
+		/** applier가 가진 style 문장(drawnStyles)을 해석한 글. 지금 글과 다르면 그 위치로는 style 줄을 고칠 수 없다(#109 B1). */
+		String stylesText;
+		/** 위치가 맞지 않아 적지 못한 캔버스 꾸밈이 있다. 다음 해석 결과로 적는다(flushPendingStyles). */
+		boolean stylesPending;
 		/** The .mmd file this tab was opened from or saved to; null for a new, never saved tab. */
 		File file;
 		/** Text as last opened or saved; the tab is modified while text differs from it. */
@@ -377,7 +381,7 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		}
 		forgetUndoHistory(); // 기록은 이전 탭 글의 위치를 가리키므로 새 탭에서는 쓸 수 없다
 		if (parseService != null && current != null && !current.text.trim().isEmpty()
-				&& !current.text.equals(current.lastParsedText)) {
+				&& (!current.text.equals(current.lastParsedText) || current.stylesPending)) {
 			submitParse(selected, current);
 		}
 	}
@@ -429,6 +433,7 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 			return;
 		}
 		state.applier.clear();
+		state.stylesPending = false;
 		state.lastParsedText = state.text;
 		tabStateListener.accept(tab);
 	}
@@ -455,7 +460,11 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 					state.applier = new DiagramApplier(panel.getHandler(), moves -> onBoxesMoved(tab, moves),
 							(edits, styles) -> onBoxesRestyled(tab, edits, styles), routes -> onRoutesChanged(tab, routes));
 				}
+				if (state.stylesPending && flushPendingStyles(tab, state, text, result)) {
+					return;
+				}
 				state.applier.apply(result);
+				state.stylesText = text;
 				state.status = " ";
 				state.lastParsedText = text;
 				tabStateListener.accept(tab);
@@ -513,7 +522,15 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		if (closed || activeTab != tab || !states.containsKey(tab)) {
 			return edits.aspects();
 		}
+		TabState state = states.get(tab);
 		String before = codeArea.getText();
+		if (stylesAreStale(state, before) && hasColor(edits)) {
+			// 저장이 넣은 주석 줄이나 아직 해석하지 않은 앞 편집 때문에 style 문장 위치가 지금 글과 다르다(#109 B1).
+			// 지금 글을 다시 해석해 위치를 받은 뒤 적는다(flushPendingStyles). 그때까지는 캔버스에만 있는 편집이다.
+			state.stylesPending = true;
+			submitParse(tab, state);
+			return edits.aspects();
+		}
 		CanvasStyles.Result written;
 		try {
 			written = CanvasStyles.write(before, styles, edits);
@@ -529,6 +546,39 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 			codeArea.setCaretPosition(caretAfterEdit(before, after, caret));
 		}
 		return written.getMissed();
+	}
+
+	/**
+	 * Purpose:  #109 B1. style 문장 위치가 맞지 않아 미뤄 둔 캔버스 꾸밈을, 지금 글을 새로 해석한 위치로 적는다.
+	 * Requires: EDT && state.stylesPending && result.isOk() && text == state.text == 코드창 글 && state.applier != null
+	 * Ensures:  !state.stylesPending. 결과가 클래스이고 마지막으로 그린 것도 클래스이면
+	 *           state.applier.drawnStyles() == 결과의 styles && state.stylesText == text이고, reportStyles로 아직 적지 않은 꾸밈을 적는다.
+	 *           result == (코드 글이 바뀌었음(바뀐 글을 다시 해석해 그린다) || text == state.lastParsedText(이미 그린 글이라 다시 그리지 않는다))
+	 * Effects:  코드 글을 바꿀 수 있다(그러면 onTextChanged가 해석을 다시 요청한다).
+	 */
+	private boolean flushPendingStyles(Component tab, TabState state, String text, ParseResult result) {
+		state.stylesPending = false;
+		if (result.getClassModel() == null || state.applier.drawsSequence()) {
+			return false;
+		}
+		state.applier.useStyles(result.getClassModel().getStyles());
+		state.stylesText = text;
+		state.applier.reportStyles();
+		return !codeArea.getText().equals(text) || text.equals(state.lastParsedText);
+	}
+
+	/** Ensures: result == 클래스를 그렸고, 그 style 문장을 해석한 글(stylesText)이 글 text와 다르다. */
+	private static boolean stylesAreStale(TabState state, String text) {
+		return state.applier != null && !state.applier.drawsSequence() && state.stylesText != null && !state.stylesText.equals(text);
+	}
+
+	private static boolean hasColor(CanvasStyles.Edits edits) {
+		for (Set<BoxLook.Aspect> aspects : edits.aspects().values()) {
+			if (aspects.contains(BoxLook.Aspect.BACKGROUND) || aspects.contains(BoxLook.Aspect.FOREGROUND)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -588,11 +638,22 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		String before = state.text;
 		CanvasStyles.Edits looks = state.applier.stylesToPin();
 		Map<String, RelationRoute> routes = state.applier.routesToPin();
-		CanvasStyles.Result styled;
+		// style 문장 위치가 지금 글과 다르면(#109 B1) 꾸밈은 이번에 적지 않고 다음 해석 결과로 적는다
+		boolean stale = stylesAreStale(state, before) && hasColor(looks);
+		String styledSource;
+		Map<String, Set<BoxLook.Aspect>> missed;
 		String after;
 		try {
-			styled = CanvasStyles.write(before, state.applier.drawnStyles(), looks);
-			after = RouteComments.writeAll(CanvasMoves.writeAll(styled.getSource(), positions), routes);
+			if (stale) {
+				styledSource = before;
+				missed = looks.aspects();
+			}
+			else {
+				CanvasStyles.Result styled = CanvasStyles.write(before, state.applier.drawnStyles(), looks);
+				styledSource = styled.getSource();
+				missed = styled.getMissed();
+			}
+			after = RouteComments.writeAll(CanvasMoves.writeAll(styledSource, positions), routes);
 		} catch (RuntimeException e) {
 			log.warn("상자 위치·꾸밈을 코드에 적지 못해 코드만 저장합니다", e);
 			return;
@@ -602,7 +663,7 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		}
 		// 화면 값을 그대로 적을 뿐이므로 다시 그리지 않는다. 다시 그리면 캔버스에서만 바꾼 글·선 꺾임이 지워진다.
 		state.applier.rememberPinned(positions);
-		state.applier.rememberStyled(looks, styled.getMissed());
+		state.applier.rememberStyled(looks, missed);
 		state.applier.rememberRoutes(routes);
 		if (tab == activeTab) {
 			int caret = codeArea.getCaretPosition();
@@ -617,6 +678,11 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		state.text = after;
 		state.lastParsedText = after;
 		state.requestVersion++; // 아직 오지 않은 이전 해석 결과는 버린다
+		if (state.stylesPending || stale) {
+			// 버린 해석이 미뤄 둔 꾸밈을 적을 차례였다. 저장한 글을 다시 해석해 이어서 적는다
+			state.stylesPending = true;
+			submitParse(tab, state);
+		}
 		tabStateListener.accept(tab);
 	}
 
