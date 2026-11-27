@@ -48,9 +48,14 @@ jobs:
         if counts['tests'] < 5 or any(counts[key] for key in ('skipped', 'failures', 'errors')):
             raise SystemExit('Java-Node integration tests must run without skips or failures')
         PY
+    # The ZIP must be built on every run. Missing ZIP fails the build here, not in the upload step below.
+    - name: Verify standalone ZIP was built
+      run: ls umlet-standalone/target/umlet-standalone-*.zip
     # Upload the ZIP only from main pushes and keep it 7 days, so the Actions storage quota is not filled by PR runs.
+    # The artifact quota is shared by all private repos of the owner account; a full quota must not turn a passing build red.
     - uses: actions/upload-artifact@v4
       if: github.event_name == 'push'
+      continue-on-error: true
       with:
         name: Umlet Standalone
         path: umlet-standalone/target/*.zip
