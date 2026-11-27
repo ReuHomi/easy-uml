@@ -10,16 +10,13 @@ public class BoxSizerTest {
 
 	private static final TextMeasurer M = LayoutTestSupport.FAKE;
 
-	/** #105 B8: 아주 큰 값에서 int overflow로 음수가 되지 않는다. */
+	/** #105 B8: 아주 큰 `@size`도 int overflow 없이 MAX_SIDE로 제한된다. 공용 ceil10은 그대로 둔다. */
 	@Test
-	public void hugeValuesDoNotOverflow() {
-		assertEquals(2147483640, BoxSizer.ceil10(Integer.MAX_VALUE));
-		assertEquals(-2147483640, BoxSizer.ceil10(Integer.MIN_VALUE));
-		assertEquals(310, BoxSizer.ceil10(301));
-		int side = BoxSizer.manualSide(Integer.MAX_VALUE);
-		assertTrue(side > 0);
-		assertTrue(side <= BoxSizer.MAX_SIDE);
+	public void manualSideIsCappedWithoutOverflow() {
+		assertEquals(BoxSizer.MAX_SIDE, BoxSizer.manualSide(Integer.MAX_VALUE));
 		assertEquals(310, BoxSizer.manualSide(301));
+		assertEquals(300, BoxSizer.manualSide(300));
+		assertEquals(BoxSizer.MAX_SIDE, BoxSizer.manualSide(BoxSizer.MAX_SIDE));
 	}
 
 	@Test

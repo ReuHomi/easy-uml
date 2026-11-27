@@ -8,7 +8,7 @@ public final class BoxSizer {
 
 	static final int MIN_WIDTH = 80;
 	static final int MIN_HEIGHT = 30;
-	/** 손으로 정한 상자 한 변(`%% @size`)의 최댓값. 좌표 합이 int를 넘지 않게 한다. */
+	/** 상자 한 변의 최댓값(글 측정, `%% @size` 모두). 아주 큰 `@font`·`@size`에서 배치 좌표 합이 int를 넘지 않게 한다. */
 	static final int MAX_SIDE = 10000;
 
 	/** UMLet DrawHandler.getDistanceBorderToText(), getDistanceBetweenTextLines(), SeparatorLineFacet.Y_SPACE */
@@ -25,8 +25,8 @@ public final class BoxSizer {
 	 *           세로는 UMLet TextPrintFacet·SeparatorLineFacet의 줄 위치 계산을 따른다.
 	 * Requires: panelText는 ClassTextBuilder.panelText의 결과 && measurer != null
 	 * Ensures:  n = 글 줄 수("--"·"bg="·"fg="·"fontsize=" 줄 제외), s = "--" 줄 수, wMax = 글 줄 너비의 최댓값일 때
-	 *           result[0] == max(80, ceil10(wMax + 2·5 + 10)),
-	 *           result[1] == max(30, ceil10(5 + n·(lineHeight + 3) + 5·s - 3 + 5))
+	 *           result[0] == max(80, ceil10(min(MAX_SIDE, wMax + 2·5 + 10))),
+	 *           result[1] == max(30, ceil10(min(MAX_SIDE, 5 + n·(lineHeight + 3) + 5·s - 3 + 5)))
 	 *           (result[0]: 너비, result[1]: 높이, 확대 100% 기준 px, 10의 배수)
 	 * Effects:  없음
 	 */
@@ -45,32 +45,25 @@ public final class BoxSizer {
 		}
 		double width = maxWidth + 2 * BORDER_TO_TEXT + WIDTH_SLACK;
 		double height = BORDER_TO_TEXT + textLines * (measurer.lineHeight() + BETWEEN_LINES) + separators * SEPARATOR_SPACE - BETWEEN_LINES + BORDER_TO_TEXT;
-		return new int[] { Math.max(MIN_WIDTH, ceil10(width)), Math.max(MIN_HEIGHT, ceil10(height)) };
+		return new int[] { Math.max(MIN_WIDTH, ceil10(Math.min(MAX_SIDE, width))), Math.max(MIN_HEIGHT, ceil10(Math.min(MAX_SIDE, height))) };
 	}
 
 	private static boolean isSetting(String line) {
 		return line.startsWith("bg=") || line.startsWith("fg=") || line.startsWith("fontsize=");
 	}
 
-	/**
-	 * Requires: 없음
-	 * Ensures:  value를 10의 배수로 올린 값. int 범위를 넘으면 그 범위 안의 가장 가까운 10의 배수
-	 *           (Integer.MAX_VALUE 쪽 2147483640, Integer.MIN_VALUE 쪽 -2147483640)
-	 * Effects:  없음
-	 */
 	static int ceil10(double value) {
-		long tens = (long) Math.ceil(value / 10 - 1e-9);
-		long limit = Integer.MAX_VALUE / 10;
-		return (int) (Math.max(-limit, Math.min(limit, tens)) * 10);
+		return (int) Math.ceil(value / 10 - 1e-9) * 10;
 	}
 
 	/**
 	 * Purpose:  손으로 정한 상자 한 변(`%% @size`)을 상자 크기 계산에 쓸 값으로 바꾼다.
 	 * Requires: 없음
-	 * Ensures:  result == min(ceil10(side), MAX_SIDE) (10의 배수, MAX_SIDE 이하)
+	 * Ensures:  result == min(side를 10의 배수로 올린 값, MAX_SIDE) (int overflow 없이 계산, MAX_SIDE 이하)
 	 * Effects:  없음
 	 */
 	static int manualSide(int side) {
-		return Math.min(ceil10(side), MAX_SIDE);
+		long rounded = (long) Math.ceil(side / 10.0 - 1e-9) * 10;
+		return (int) Math.min(rounded, MAX_SIDE);
 	}
 }

@@ -27,12 +27,13 @@ public final class RelationRouter {
 	 * Purpose:  두 상자 사이 직선의 끝점. 같은 두 상자 사이 k번째(0부터) 선을 n개 중에서
 	 *           선과 수직으로 (k - (n-1)/2)·20px 벌린다. 벌린 중심이 상자 밖으로 나가지 않게 줄인다.
 	 *           reversed는 이 선이 묶음 기준과 반대 방향(b → a 기준)일 때 true. 방향이 달라도 같은 쪽으로 벌어지게 한다.
-	 *           두 상자의 중심이 같으면(같은 @layout) 오른쪽 방향(+x)을 쓴다.
+	 *           두 상자의 중심이 같으면(같은 @layout) 묶음 기준 +x 방향을 쓴다(reversed면 −x). 그래서 같은 위치의
+	 *           A → B와 B → A도 서로 벌어진다. 중심이 다르면 계산은 이 대체 방향이 생기기 전과 같다.
 	 * Requires: a, b는 상자(절대 좌표) && 0 <= k < n. 중심이 다르면 서로 겹치지 않음
 	 * Ensures:  result == [from 끝점, to 끝점] (절대 좌표, 정수)
 	 *           && 각 끝점과 자기 상자 테두리의 거리 < 1
 	 *           && n == 1이고 중심이 다르면 두 끝점은 두 상자 중심을 잇는 선 위
-	 *           && 중심이 같고 n == 1이면 from == a의 오른쪽 변 가운데, to == b의 왼쪽 변 가운데
+	 *           && 중심이 같고 n == 1, !reversed이면 from == a의 오른쪽 변 가운데, to == b의 왼쪽 변 가운데
 	 * Effects:  없음
 	 */
 	public static List<Point> straight(Rectangle a, Rectangle b, int k, int n, boolean reversed) {
@@ -40,12 +41,18 @@ public final class RelationRouter {
 		double ay = a.getY() + a.getHeight() / 2.0;
 		double bx = b.getX() + b.getWidth() / 2.0;
 		double by = b.getY() + b.getHeight() / 2.0;
-		double len = Math.hypot(bx - ax, by - ay);
-		double ux = len > 0 ? (bx - ax) / len : 1;
-		double uy = len > 0 ? (by - ay) / len : 0;
+		double dx = bx - ax;
+		double dy = by - ay;
+		double len = Math.hypot(dx, dy);
+		boolean coincident = len == 0;
+		if (coincident) {
+			dx = reversed ? -1 : 1;
+			dy = 0;
+			len = 1;
+		}
 		if (n > 1) {
-			double nx = -uy;
-			double ny = ux;
+			double nx = -dy / len;
+			double ny = dx / len;
 			double limit = Math.min(halfExtent(a, nx, ny), halfExtent(b, nx, ny)) - 2;
 			double offset = (k - (n - 1) / 2.0) * PARALLEL_GAP * (reversed ? -1 : 1);
 			offset = Math.max(-limit, Math.min(limit, offset));
@@ -55,8 +62,13 @@ public final class RelationRouter {
 			by += ny * offset;
 		}
 		List<Point> points = new ArrayList<Point>();
-		points.add(exit(a, ax, ay, ux, uy));
-		points.add(exit(b, bx, by, -ux, -uy));
+		if (coincident) {
+			points.add(exit(a, ax, ay, dx, dy));
+			points.add(exit(b, bx, by, -dx, -dy));
+		} else {
+			points.add(exit(a, ax, ay, bx - ax, by - ay));
+			points.add(exit(b, bx, by, ax - bx, ay - by));
+		}
 		return points;
 	}
 
