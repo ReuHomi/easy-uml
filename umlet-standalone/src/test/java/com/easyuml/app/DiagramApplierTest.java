@@ -162,6 +162,54 @@ public class DiagramApplierTest {
 		});
 	}
 
+	/** #109 A10: 빈 곳 끌기(모든 요소를 같은 만큼 옮기는 명령)는 상자 이동이 아니다. 그 뒤 끈 상자만 알린다. */
+	@Test
+	public void panningTheCanvasIsNotABoxMove() throws Exception {
+		final ParseResult classResult = example("01-class-basic");
+		onEdt(new Callable<Void>() {
+			@Override
+			public Void call() {
+				DiagramHandler handler = DiagramHandler.forExport(null);
+				DrawPanel panel = handler.getDrawPanel();
+				final List<Map<String, Point>> reports = new ArrayList<Map<String, Point>>();
+				DiagramApplier applier = new DiagramApplier(handler, moves -> reports.add(new LinkedHashMap<String, Point>(moves)));
+				ClassLayout classLayout = ClassDiagramConverter.convert(classResult.getClassModel(), null, null, new FontTextMeasurer());
+				applier.apply(classResult);
+
+				pan(handler, 40, 0);
+				pan(handler, 0, 20);
+				applier.reportMoves();
+				assertTrue("화면 이동은 알리지 않는다: " + reports, reports.isEmpty());
+
+				GridElement animal = panel.getGridElements().get(indexOf(classLayout, "class:Animal"));
+				animal.setLocation(animal.getRectangle().x + 30, animal.getRectangle().y + 20);
+				applier.reportMoves();
+				assertEquals(1, reports.size());
+				assertEquals("끈 상자만 알린다: " + reports, java.util.Collections.singleton("Animal"), reports.get(0).keySet());
+				assertEquals(absoluteX(animal, panel, handler), reports.get(0).get("Animal").getX());
+				assertEquals(absoluteY(animal, panel, handler), reports.get(0).get("Animal").getY());
+				return null;
+			}
+		});
+	}
+
+	@Test
+	public void onlyAnEqualNonZeroMoveOfEveryBoxIsAWholeShift() {
+		Map<String, Point> before = new LinkedHashMap<String, Point>();
+		before.put("A", new Point(20, 20));
+		before.put("B", new Point(200, 20));
+		Map<String, Point> after = new LinkedHashMap<String, Point>();
+		after.put("A", new Point(60, 10));
+		after.put("B", new Point(240, 10));
+		assertEquals(new Point(40, -10).toString(), String.valueOf(DiagramApplier.wholeShift(before, after)));
+		after.put("B", new Point(250, 10));
+		assertEquals("하나라도 다르게 움직이면 아니다", null, DiagramApplier.wholeShift(before, after));
+		assertEquals("움직이지 않았으면 아니다", null, DiagramApplier.wholeShift(before, before));
+		after.remove("B");
+		assertEquals("상자가 바뀌었으면 아니다", null, DiagramApplier.wholeShift(before, after));
+		assertEquals(null, DiagramApplier.wholeShift(new LinkedHashMap<String, Point>(), new LinkedHashMap<String, Point>()));
+	}
+
 	@Test
 	public void movingABoxWritesALayoutCommentIntoTheCode() throws Exception {
 		final ParseResult successfulResult = example("01-class-basic");
@@ -276,6 +324,22 @@ public class DiagramApplierTest {
 	private static ParseResult example(String name) {
 		Map<String, String[]> examples = ExampleFiles.load(ExampleFiles.locateDirectory());
 		return ModelJson.parse(examples.get(name)[1]);
+	}
+
+	/** 빈 곳을 끈 한 단계와 같다(UniversalListener.dragDiagram: 모든 요소를 옮기는 Move 명령 묶음). 확대 100% px. */
+	private static void pan(DiagramHandler handler, int dx, int dy) {
+		java.util.Vector<com.baselet.gui.command.Command> moves = new java.util.Vector<com.baselet.gui.command.Command>();
+		for (GridElement element : handler.getDrawPanel().getGridElements()) {
+			moves.add(new com.baselet.gui.command.Move(java.util.Collections.<com.baselet.control.enums.Direction> emptySet(), element, dx, dy,
+					new Point(0, 0), false, false, true, com.baselet.element.sticking.StickableMap.EMPTY_MAP));
+		}
+		com.baselet.gui.BaseGUI previous = com.baselet.gui.CurrentGui.getInstance().getGui();
+		com.baselet.gui.CurrentGui.getInstance().setGui(new NoOpGui());
+		try {
+			handler.getController().executeCommand(new com.baselet.gui.command.Macro(moves));
+		} finally {
+			com.baselet.gui.CurrentGui.getInstance().setGui(previous);
+		}
 	}
 
 	private static int indexOf(ClassLayout layout, String key) {

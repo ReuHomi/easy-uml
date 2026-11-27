@@ -60,6 +60,8 @@ final class DiagramApplier {
 	private final Consumer<Map<String, Point>> onBoxesMoved;
 	private final MoveListener moveListener = new MoveListener();
 	private Map<String, Point> shownPositions = new LinkedHashMap<String, Point>();
+	/** 마지막 명령 뒤의 상자 위치(shownBoxPositions와 같은 좌표). 명령 하나가 모든 상자를 같은 만큼 옮겼는지 보는 데 쓴다. */
+	private Map<String, Point> seenPositions = new LinkedHashMap<String, Point>();
 	/** What each generated element looked like when drawn: panel text, extra attributes and size at 100%. */
 	private final Map<GridElement, String> drawnLooks = new IdentityHashMap<GridElement, String>();
 	/** Where each generated element was drawn (100%, absolute); boxes are tracked by shownPositions instead. */
@@ -142,6 +144,8 @@ final class DiagramApplier {
 		this.onRoutesChanged = onRoutesChanged;
 		handler.getController().addCommandListener(() -> {
 			if (!pressed) {
+				// 빈 곳 끌기(화면 이동)는 모든 요소를 같은 만큼 옮기는 명령이다. 상자 이동으로 보지 않게 기준 위치도 같이 옮긴다
+				absorbWholeMove();
 				// 색·글자 크기 메뉴, 되돌리기 등. 명령이 끝난 뒤 화면 값을 읽는다
 				SwingUtilities.invokeLater(() -> {
 					reportStyles();
@@ -161,6 +165,54 @@ final class DiagramApplier {
 		}
 	}
 
+	/**
+	 * Purpose:  빈 곳을 끌어 캔버스 전체를 옮긴 것(UMLet은 모든 요소를 같은 만큼 옮기는 명령으로 한다)을 상자 이동으로 세지 않는다(#109 A10).
+	 *           그러지 않으면 그 뒤 상자를 클릭만 해도 reportMoves가 모든 상자를 옮긴 것으로 보고 @layout을 적는다.
+	 * Requires: EDT && 명령 하나가 막 끝났고 생성 요소 위에서 마우스를 누르고 있지 않음
+	 * Ensures:  d == wholeShift(seenPositions, 지금 위치)가 있으면 shownPositions의 모든 위치가 d만큼 옮겨진다.
+	 *           seenPositions == 지금 위치(확대 100%, 원점 보정한 절대 px)
+	 * Effects:  캔버스를 읽고 seenPositions·shownPositions를 바꾼다. 코드는 바꾸지 않는다.
+	 * Contract: docs/contracts/layout-comment.md
+	 */
+	private void absorbWholeMove() {
+		Map<String, Point> now = shownBoxPositions();
+		Point shift = wholeShift(seenPositions, now);
+		seenPositions = now;
+		if (shift == null) {
+			return;
+		}
+		Map<String, Point> shifted = new LinkedHashMap<String, Point>();
+		for (Map.Entry<String, Point> entry : shownPositions.entrySet()) {
+			Point p = entry.getValue();
+			shifted.put(entry.getKey(), new Point(p.getX() + shift.getX(), p.getY() + shift.getY()));
+		}
+		shownPositions = shifted;
+	}
+
+	/**
+	 * Requires: before, after는 이름 → 상자 위치(같은 좌표 기준)
+	 * Ensures:  before와 after의 이름이 같고 비어 있지 않으며 모든 상자가 같은 (dx, dy) != (0, 0)만큼 움직였으면 result == (dx, dy),
+	 *           그 밖에는 null
+	 * Effects:  없음
+	 */
+	static Point wholeShift(Map<String, Point> before, Map<String, Point> after) {
+		if (after.isEmpty() || !before.keySet().equals(after.keySet())) {
+			return null;
+		}
+		Point shift = null;
+		for (Map.Entry<String, Point> entry : after.entrySet()) {
+			Point old = before.get(entry.getKey());
+			Point d = new Point(entry.getValue().getX() - old.getX(), entry.getValue().getY() - old.getY());
+			if (shift == null) {
+				shift = d;
+			}
+			else if (shift.getX() != d.getX() || shift.getY() != d.getY()) {
+				return null;
+			}
+		}
+		return shift.getX() == 0 && shift.getY() == 0 ? null : shift;
+	}
+
 	/** Marks the listener this applier adds to generated element components. */
 	final class MoveListener extends MouseAdapter {
 		@Override
@@ -178,6 +230,7 @@ final class DiagramApplier {
 				reportStyles();
 				reportRoutes(source);
 				reportMoves();
+				seenPositions = shownBoxPositions(); // 끈 상자는 reportMoves가 적었다. 다음 명령의 화면 이동 판정 기준
 			});
 		}
 	}
@@ -312,6 +365,7 @@ final class DiagramApplier {
 			}
 		}
 		shownPositions = shownBoxPositions();
+		seenPositions = shownPositions;
 		codeLooks = shownBoxLooks();
 		sequenceDrawn = nextSequence != null;
 		styledColors = nextStyled;
@@ -356,6 +410,7 @@ final class DiagramApplier {
 		drawnLooks.clear();
 		drawnPositions.clear();
 		shownPositions = new LinkedHashMap<String, Point>();
+		seenPositions = shownPositions;
 		codeLooks = new LinkedHashMap<String, BoxLook>();
 		codeColors = new LinkedHashMap<String, Map<String, String>>();
 		styledColors = new LinkedHashMap<String, Map<String, String>>();

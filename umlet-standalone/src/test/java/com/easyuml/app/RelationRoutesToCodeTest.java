@@ -39,11 +39,18 @@ import com.baselet.control.basics.geom.Point;
 import com.baselet.control.basics.geom.Rectangle;
 import com.baselet.control.config.Config;
 import com.baselet.control.constants.Constants;
+import com.baselet.control.enums.Direction;
 import com.baselet.control.enums.Program;
 import com.baselet.control.enums.RuntimeType;
 import com.baselet.diagram.DiagramHandler;
 import com.baselet.diagram.DrawPanel;
 import com.baselet.element.interfaces.GridElement;
+import com.baselet.element.sticking.StickableMap;
+import com.baselet.gui.BaseGUI;
+import com.baselet.gui.CurrentGui;
+import com.baselet.gui.command.Command;
+import com.baselet.gui.command.Macro;
+import com.baselet.gui.command.Move;
 import com.easyuml.parser.NodeMermaidParser;
 
 /**
@@ -531,6 +538,40 @@ public class RelationRoutesToCodeTest {
 		assertFalse(onEdt(() -> window.editor.hasCanvasOnlyEdits(window.tab)));
 	}
 
+	/** #109 A10: 빈 곳을 끌어 캔버스 전체를 옮긴 뒤 상자를 클릭만 하면 코드가 그대로다. 그 뒤 실제로 끈 상자만 @layout에 적힌다. */
+	@Test
+	public void clickingABoxAfterPanningTheCanvasChangesNothing() throws Exception {
+		final String code = "classDiagram\nclass A\nclass B\n";
+		final Window window = open(code);
+		awaitCanvas(window.tab, null);
+		final Rectangle panned = onEdt(() -> {
+			// UMLet은 빈 곳을 끄는 동안 끌기 단계마다 모든 요소를 같은 만큼 옮기는 명령을 실행한다
+			pan(window, 20, 0);
+			pan(window, 20, 0);
+			return boxBounds(window, box(window, "B"));
+		});
+		Thread.sleep(800);
+		assertEquals("화면 이동만으로는 코드가 바뀌지 않는다", code, onEdt(() -> window.code()));
+		onEdt(() -> {
+			release(window.element(box(window, "A")));
+			return null;
+		});
+		Thread.sleep(800);
+		assertEquals("상자를 클릭만 했으므로 코드는 그대로다", code, onEdt(() -> window.code()));
+		assertFalse(onEdt(() -> window.editor.hasCanvasOnlyEdits(window.tab)));
+
+		final Rectangle dragged = onEdt(() -> {
+			GridElement a = window.element(box(window, "A"));
+			drag(a, 30, 20);
+			return boxBounds(window, box(window, "A"));
+		});
+		String after = awaitCode(window, c -> c.contains("%% @layout A "));
+		assertTrue(after, after.contains("%% @layout A " + dragged.getX() + " " + dragged.getY() + "\n"));
+		assertFalse("끌지 않은 B는 적지 않는다: " + after, after.contains("@layout B"));
+		awaitCanvas(window.tab, null);
+		assertEquals("B는 옮긴 화면 위치 그대로다", panned.toString(), onEdt(() -> boxBounds(window, box(window, "B"))).toString());
+	}
+
 	private Window open(final String code) throws Exception {
 		final Window window = onEdt(() -> new Window());
 		onEdt(() -> {
@@ -633,6 +674,46 @@ public class RelationRoutesToCodeTest {
 				listener.mouseReleased(event);
 			}
 		}
+	}
+
+	/** 빈 곳을 끈 한 단계와 같다(UniversalListener.dragDiagram: 모든 요소를 옮기는 Move 명령 묶음). 확대 100% px. */
+	private static void pan(Window window, int dx, int dy) {
+		java.util.Vector<Command> moves = new java.util.Vector<Command>();
+		for (GridElement element : window.handler().getDrawPanel().getGridElements()) {
+			moves.add(new Move(Collections.<Direction> emptySet(), element, dx, dy, new Point(0, 0), false, false, true, StickableMap.EMPTY_MAP));
+		}
+		BaseGUI previous = CurrentGui.getInstance().getGui();
+		CurrentGui.getInstance().setGui(new NoOpGui());
+		try {
+			window.handler().getController().executeCommand(new Macro(moves));
+		} finally {
+			CurrentGui.getInstance().setGui(previous);
+		}
+	}
+
+	/** 그 요소를 눌러 (dx, dy) 옮기고 놓은 것과 같다. 확대 100% px. */
+	private static void drag(GridElement element, int dx, int dy) {
+		Component component = (Component) element.getComponent();
+		MouseEvent event = new MouseEvent(component, MouseEvent.MOUSE_PRESSED, 0, 0, 0, 0, 1, false);
+		for (MouseListener listener : component.getMouseListeners()) {
+			if (listener instanceof DiagramApplier.MoveListener) {
+				listener.mousePressed(event);
+				Rectangle r = element.getRectangle();
+				element.setLocation(r.x + dx, r.y + dy);
+				listener.mouseReleased(event);
+			}
+		}
+	}
+
+	/** Ensures: 패널 글 첫 줄이 굵은 name(*name*)인 요소의 순번 */
+	private static int box(Window window, String name) {
+		List<GridElement> elements = window.handler().getDrawPanel().getGridElements();
+		for (int i = 0; i < elements.size(); i++) {
+			if (elements.get(i).getPanelAttributes().split("\n")[0].trim().equals("*" + name + "*")) {
+				return i;
+			}
+		}
+		throw new AssertionError("상자가 없다: " + name);
 	}
 
 	private static String awaitCode(final Window window, Predicate<String> condition) throws Exception {
