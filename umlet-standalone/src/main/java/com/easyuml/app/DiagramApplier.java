@@ -334,6 +334,20 @@ final class DiagramApplier {
 	}
 
 	/**
+	 * Purpose:  비운 탭에 다른 파일을 열 때 부른다. clear는 같은 다이어그램을 되살릴 때 같은 자리에 그리려고 이전 배치를 남기는데,
+	 *           다른 파일이면 그 배치가 같은 이름 상자의 위치로 쓰인다(이슈 #110 B5).
+	 * Requires: EDT
+	 * Ensures:  previousClass == null && previousSequence == null && previousComments가 비어 있다.
+	 *           그래서 다음 apply는 코드의 @layout 줄과 지금 캔버스에 있는 생성 요소만으로 위치를 정한다.
+	 * Effects:  이전 배치 기록만 지운다. 캔버스와 코드는 바꾸지 않는다.
+	 */
+	void forgetLayout() {
+		previousComments = new LinkedHashMap<String, Point>();
+		previousClass = null;
+		previousSequence = null;
+	}
+
+	/**
 	 * Purpose: 코드창을 비우면 캔버스도 비운다. 저장한 빈 코드를 다시 열었을 때와 같은 그림이 되게 한다.
 	 * Requires: EDT
 	 * Ensures: 이 applier가 만든 요소가 캔버스에 없다 && 손으로 넣은 요소는 그대로다

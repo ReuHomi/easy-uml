@@ -655,7 +655,7 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 	 * Ensures:  getText(tab) == text && getFile(tab) == file && !isModified(tab)
 	 *           tab이 지금 선택된 탭이면 코드창 글 == text, 커서는 맨 앞이고, text가 공백만이 아니면 해석을 요청한다.
 	 *           선택된 탭이 아니면 그 탭이 선택될 때 해석한다(onTabChanged).
-	 * Effects:  탭 상태를 바꾸고 상태 듣는 쪽을 부른다. 이전 해석 결과는 버린다.
+	 * Effects:  탭 상태를 바꾸고 상태 듣는 쪽을 부른다. 이전 해석 결과와 이 탭의 이전 배치 기록(DiagramApplier.forgetLayout)은 버린다.
 	 * Contract: docs/contracts/parser-invocation.md
 	 */
 	public void load(Component tab, String text, File file) {
@@ -664,6 +664,9 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 			throw new IllegalArgumentException("줄바꿈이 \\n만 있는 글이 필요하다");
 		}
 		TabState state = stateFor(tab);
+		if (state.applier != null) {
+			state.applier.forgetLayout(); // 다른 파일이므로 이 탭에서 전에 그린 상자 위치를 쓰지 않는다(#110 B5)
+		}
 		state.text = text;
 		state.savedText = text;
 		state.file = file;
