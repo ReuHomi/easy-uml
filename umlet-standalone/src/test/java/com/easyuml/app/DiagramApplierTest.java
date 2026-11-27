@@ -258,6 +258,41 @@ public class DiagramApplierTest {
 		}
 	}
 
+	/** #109 B2: 코드에 적지 못한 이동은 기준 위치를 바꾸지 않아 다음에 다시 적어 보고, 적을 때까지 캔버스 편집으로 센다. */
+	@Test
+	public void aMoveThatWasNotWrittenIsTriedAgainAndCountsAsACanvasEdit() throws Exception {
+		final ParseResult classResult = example("01-class-basic");
+		onEdt(new Callable<Void>() {
+			@Override
+			public Void call() {
+				DiagramHandler handler = DiagramHandler.forExport(null);
+				DrawPanel panel = handler.getDrawPanel();
+				final List<Map<String, Point>> reports = new ArrayList<Map<String, Point>>();
+				final AtomicBoolean writes = new AtomicBoolean(false);
+				DiagramApplier applier = new DiagramApplier(handler, moves -> reports.add(new LinkedHashMap<String, Point>(moves)) && writes.get());
+				ClassLayout classLayout = ClassDiagramConverter.convert(classResult.getClassModel(), null, null, new FontTextMeasurer());
+				applier.apply(classResult);
+				GridElement animal = panel.getGridElements().get(indexOf(classLayout, "class:Animal"));
+				animal.setLocation(animal.getRectangle().x + 30, animal.getRectangle().y + 20);
+
+				applier.reportMoves();
+				assertEquals(1, reports.size());
+				assertTrue("적지 못한 이동은 캔버스 편집이다", applier.hasCanvasOnlyEdits());
+				applier.reportMoves();
+				assertEquals("다음에 놓을 때 같은 이동을 다시 적어 본다", 2, reports.size());
+				assertEquals(reports.get(0), reports.get(1));
+
+				writes.set(true);
+				applier.reportMoves();
+				assertEquals(3, reports.size());
+				assertFalse("적은 뒤에는 캔버스 편집이 아니다", applier.hasCanvasOnlyEdits());
+				applier.reportMoves();
+				assertEquals("적은 이동은 다시 알리지 않는다", 3, reports.size());
+				return null;
+			}
+		});
+	}
+
 	@Test
 	public void caretStaysOnTheSameTextAfterACommentIsInserted() {
 		String before = "classDiagram\nclass A\n";

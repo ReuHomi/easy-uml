@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
-import java.util.function.Consumer;
 
 import javax.swing.SwingUtilities;
 
@@ -57,7 +56,7 @@ final class DiagramApplier {
 	private Map<String, Point> previousComments = new LinkedHashMap<String, Point>();
 	private ClassLayout previousClass;
 	private SequenceLayout previousSequence;
-	private final Consumer<Map<String, Point>> onBoxesMoved;
+	private final MoveSink onBoxesMoved;
 	private final MoveListener moveListener = new MoveListener();
 	private Map<String, Point> shownPositions = new LinkedHashMap<String, Point>();
 	/** 마지막 명령 뒤의 상자 위치(shownBoxPositions와 같은 좌표). 명령 하나가 모든 상자를 같은 만큼 옮겼는지 보는 데 쓴다. */
@@ -81,6 +80,8 @@ final class DiagramApplier {
 	private final StyleSink onBoxesRestyled;
 	/** 생성 요소 위에서 마우스 단추를 누르고 있음. 끄는 중의 크기 변경 명령은 놓을 때 한 번에 적는다. */
 	private boolean pressed;
+	/** 옮겼지만 코드에 적지 못한 상자 이름(#109 B2). 그 상자의 기준 위치는 옮기기 전 그대로 두어 다음에 놓을 때 다시 적어 본다. */
+	private final Set<String> unwrittenMoves = new HashSet<String>();
 	/** 마지막으로 그린 클래스 모델과 글자 크기(자동 경로 계산용). 시퀀스면 null. */
 	private ClassModel drawnModel;
 	private Map<String, Integer> drawnFonts = Collections.emptyMap();
@@ -95,6 +96,15 @@ final class DiagramApplier {
 	private final Runnable commandListener;
 	/** 오른쪽 단추 메뉴(RouteMenu)가 캔버스로 applier를 찾는다. */
 	private static final Map<DiagramHandler, DiagramApplier> APPLIERS = new WeakHashMap<DiagramHandler, DiagramApplier>();
+
+	/** 캔버스에서 옮긴 상자 위치를 코드에 적는 쪽(app 호출부). */
+	interface MoveSink {
+		/**
+		 * Requires: EDT && moves가 비어 있지 않음 && 키는 모델 이름, 값은 상자 왼쪽 위(확대 100%, 원점 보정한 절대 px)
+		 * Ensures:  result == 모든 이동이 코드에 있음(%% @layout). 적지 못했으면 false
+		 */
+		boolean write(Map<String, Point> moves);
+	}
 
 	/** 캔버스에서 바꾼 연결선 경로를 코드에 적는 쪽(app 호출부). */
 	interface RouteSink {
@@ -122,7 +132,7 @@ final class DiagramApplier {
 	 * Requires: handler != null. onBoxesMoved may be null (moves are then only tracked).
 	 * Effects: none until apply is called.
 	 */
-	DiagramApplier(DiagramHandler handler, Consumer<Map<String, Point>> onBoxesMoved) {
+	DiagramApplier(DiagramHandler handler, MoveSink onBoxesMoved) {
 		this(handler, onBoxesMoved, null);
 	}
 
@@ -130,7 +140,7 @@ final class DiagramApplier {
 	 * Requires: handler != null. onBoxesMoved, onBoxesRestyled may be null (changes are then only tracked).
 	 * Effects: handler의 명령 실행·되돌리기 뒤 reportStyles를 부르도록 등록한다(마우스를 누르고 있지 않을 때, EDT 다음 차례).
 	 */
-	DiagramApplier(DiagramHandler handler, Consumer<Map<String, Point>> onBoxesMoved, StyleSink onBoxesRestyled) {
+	DiagramApplier(DiagramHandler handler, MoveSink onBoxesMoved, StyleSink onBoxesRestyled) {
 		this(handler, onBoxesMoved, onBoxesRestyled, null);
 	}
 
@@ -139,7 +149,7 @@ final class DiagramApplier {
 	 * Effects: handler의 명령 실행·되돌리기 뒤 reportStyles·reportRoutes를 부르도록 등록한다(마우스를 누르고 있지 않을 때, EDT 다음 차례).
 	 *          RouteMenu가 찾을 수 있게 handler → this를 기억한다.
 	 */
-	DiagramApplier(DiagramHandler handler, Consumer<Map<String, Point>> onBoxesMoved, StyleSink onBoxesRestyled, RouteSink onRoutesChanged) {
+	DiagramApplier(DiagramHandler handler, MoveSink onBoxesMoved, StyleSink onBoxesRestyled, RouteSink onRoutesChanged) {
 		this.handler = handler;
 		this.onBoxesMoved = onBoxesMoved;
 		this.onBoxesRestyled = onBoxesRestyled;
@@ -397,6 +407,7 @@ final class DiagramApplier {
 		relationIds = nextIds;
 		routedIds = nextRouted;
 		drawnRoutes = shownRoutes();
+		unwrittenMoves.clear(); // 다시 그려도 화면 위치는 그대로이고, 저장할 때 모두 적는다
 		previousComments = comments;
 		previousClass = nextClass;
 		previousSequence = nextSequence;
@@ -427,6 +438,7 @@ final class DiagramApplier {
 			}
 		}
 		generated.clear();
+		unwrittenMoves.clear();
 		drawnLooks.clear();
 		drawnPositions.clear();
 		shownPositions = new LinkedHashMap<String, Point>();
@@ -478,13 +490,20 @@ final class DiagramApplier {
 		if (!codeLooks.equals(shownBoxLooks()) || !codeColors.equals(shownColors())) {
 			return true;
 		}
+		Map<String, Point> boxes = shownBoxPositions();
+		for (String name : unwrittenMoves) {
+			// 코드에 적지 못한 이동. 상자가 하나뿐이면 아래 상대 위치 비교로는 화면 이동과 구별되지 않는다(#109 B2)
+			Point before = shownPositions.get(name);
+			if (before == null || !before.equals(boxes.get(name))) {
+				return true;
+			}
+		}
 		for (GridElement element : drawnLooks.keySet()) {
 			if (!now.contains(element)) {
 				return true;
 			}
 		}
 		Point shift = null; // 모든 요소에 공통인 이동량. 하나라도 다르면 배치가 바뀐 것이다
-		Map<String, Point> boxes = shownBoxPositions();
 		for (Map.Entry<String, GridElement> entry : generated.entrySet()) {
 			String box = CanvasMoves.layoutName(entry.getKey());
 			Point before = box != null ? shownPositions.get(box) : drawnPositions.get(entry.getValue());
@@ -1051,18 +1070,28 @@ final class DiagramApplier {
 	/**
 	 * Purpose: finds the boxes a person moved since the last apply or report and hands them to onBoxesMoved.
 	 * Requires: EDT
-	 * Ensures: onBoxesMoved receives CanvasMoves.moved(previously shown, now shown) when that is not empty;
+	 * Ensures: onBoxesMoved receives moved == CanvasMoves.moved(previously shown, now shown) when that is not empty;
 	 *          names are model names, points are box top-left at 100% zoom, absolute (layout-comment.md 2).
+	 *          If it wrote them (or there is no onBoxesMoved), the remembered positions become the shown positions.
+	 *          If it could not (#109 B2), the moved boxes keep their previous remembered positions, so the next report
+	 *          tries again, and hasCanvasOnlyEdits() counts them until they are written or the diagram is redrawn.
 	 * Effects: reads live element positions; updates the remembered positions; calls onBoxesMoved at most once.
 	 * Contract: docs/contracts/layout-comment.md
 	 */
 	void reportMoves() {
 		Map<String, Point> now = shownBoxPositions();
 		Map<String, Point> moved = CanvasMoves.moved(shownPositions, now);
-		shownPositions = now;
-		if (!moved.isEmpty() && onBoxesMoved != null) {
-			onBoxesMoved.accept(Collections.unmodifiableMap(moved));
+		if (moved.isEmpty() || onBoxesMoved == null || onBoxesMoved.write(Collections.unmodifiableMap(moved))) {
+			shownPositions = now;
+			unwrittenMoves.removeAll(moved.keySet());
+			return;
 		}
+		Map<String, Point> kept = new LinkedHashMap<String, Point>(now);
+		for (String name : moved.keySet()) {
+			kept.put(name, shownPositions.get(name));
+		}
+		shownPositions = kept;
+		unwrittenMoves.addAll(moved.keySet());
 	}
 
 	/**

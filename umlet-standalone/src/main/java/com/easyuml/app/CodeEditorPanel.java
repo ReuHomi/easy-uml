@@ -526,14 +526,14 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 	 * Purpose: writes boxes moved on the canvas back into the code as layout comments.
 	 * Requires: EDT; moves maps model names to box top-left at 100% zoom, absolute (layout-comment.md 2).
 	 * Ensures: when tab is the active tab, the code text becomes CanvasMoves.writeAll(previous text, moves)
-	 *          and the caret stays on the same text; otherwise nothing changes.
-	 *          If writing fails the code is unchanged and the status line shows the reason.
+	 *          and the caret stays on the same text, and result == true; otherwise nothing changes and result == false.
+	 *          If writing fails the code is unchanged, the status line shows the reason and result == false.
 	 * Effects: replaces the code text, which triggers the usual parse and canvas update.
 	 * Contract: docs/contracts/layout-comment.md
 	 */
-	void onBoxesMoved(Component tab, Map<String, Point> moves) {
+	boolean onBoxesMoved(Component tab, Map<String, Point> moves) {
 		if (closed || activeTab != tab || !states.containsKey(tab)) {
-			return;
+			return false;
 		}
 		String before = codeArea.getText();
 		String after;
@@ -542,14 +542,15 @@ public final class CodeEditorPanel extends JPanel implements AutoCloseable {
 		} catch (RuntimeException e) {
 			states.get(tab).status = "옮긴 위치를 코드에 적지 못했다: " + e.getMessage();
 			status.setText(states.get(tab).status);
-			return;
+			return false;
 		}
 		if (after.equals(before)) {
-			return;
+			return true;
 		}
 		int caret = codeArea.getCaretPosition();
 		codeArea.setText(after);
 		codeArea.setCaretPosition(caretAfterEdit(before, after, caret));
+		return true;
 	}
 
 	/**
