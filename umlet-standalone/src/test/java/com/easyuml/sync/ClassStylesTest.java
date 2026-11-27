@@ -1,6 +1,7 @@
 package com.easyuml.sync;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -152,6 +153,69 @@ public class ClassStylesTest {
 		String source = write("classDiagram\nclass Dog\n", "Dog", ClassStyles.FILL, ClassStyles.toMermaidColor("DARK_GRAY")).getSource();
 		assertTrue(source.contains("style Dog fill:darkgray"));
 		assertColors(source, "Dog", "bg=dark_gray");
+	}
+
+	/** #106 A3: 문법이 style 대상으로 받지 않는 이름(한글 등)은 새 style 줄을 쓰지 않고 missed로 돌려준다. */
+	@Test
+	public void aNameTheStyleLineCannotTargetIsNotWritten() {
+		String source = "classDiagram\nclass 동물\n";
+		ClassStyles.Result result = write(source, "동물", ClassStyles.FILL, "red");
+		assertEquals(source, result.getSource());
+		assertEquals(Collections.singleton(ClassStyles.FILL), result.getMissed().get("동물"));
+
+		String withAnchor = "classDiagram\nclass 동물\nclass B\nstyle B fill:red\n";
+		Map<String, Map<String, String>> edits = new LinkedHashMap<String, Map<String, String>>();
+		edits.put("동물", Collections.singletonMap(ClassStyles.STROKE, "blue"));
+		edits.put("B", Collections.singletonMap(ClassStyles.FILL, "green"));
+		result = ClassStyles.write(withAnchor, rules(withAnchor), edits);
+		assertEquals("같이 바꾼 영문 클래스는 그대로 적는다", "classDiagram\nclass 동물\nclass B\nstyle B fill:green\n", result.getSource());
+		assertEquals(Collections.singleton(ClassStyles.STROKE), result.getMissed().get("동물"));
+		assertNull(result.getMissed().get("B"));
+	}
+
+	@Test
+	public void onlyAsciiWordsThatAreNotKeywordsAreStyleTargets() {
+		for (String name : Arrays.asList("A", "Dog", "A1", "_a", "123", "a_b", "classes", "styleX", "end", "direction", "interface", "x")) {
+			assertTrue(name, ClassStyles.isStyleTarget(name));
+		}
+		for (String name : Arrays.asList("동물", "Café", "A동물", "Foo Bar", "A-B", "List~T~", "", "style", "class", "classDef", "classDiagram",
+				"namespace", "call", "cssClass", "callback", "link", "click", "note", "href", "_self", "_blank", "_parent", "_top", "o")) {
+			assertFalse(name, ClassStyles.isStyleTarget(name));
+		}
+	}
+
+	/** #106 A4: 파일 끝에 이어진 style 줄들을 함께 지운다. 끝의 두 줄이 같은 줄바꿈을 지우려다 겹치지 않는다. */
+	@Test
+	public void adjacentStyleLinesAtTheEndAreRemovedTogether() {
+		String base = "classDiagram\nclass A";
+		ClassStyles.Result two = write(base + "\nstyle A fill:red\nstyle A fill:blue", "A", ClassStyles.FILL, null);
+		assertEquals(base, two.getSource());
+		assertTrue(two.getMissed().isEmpty());
+
+		ClassStyles.Result newline = write(base + "\nstyle A fill:red\nstyle A fill:blue\n", "A", ClassStyles.FILL, null);
+		assertEquals(base + "\n", newline.getSource());
+		assertTrue(newline.getMissed().isEmpty());
+
+		ClassStyles.Result three = write(base + "\nstyle A fill:red\nstyle A fill:blue\nstyle A fill:green", "A", ClassStyles.FILL, null);
+		assertEquals(base, three.getSource());
+		assertTrue(three.getMissed().isEmpty());
+
+		ClassStyles.Result gap = write(base + "\nstyle A fill:red\n\nstyle A fill:blue", "A", ClassStyles.FILL, null);
+		assertEquals("빈 줄로 떨어진 줄은 따로 지운다", base + "\n", gap.getSource());
+
+		ClassStyles.Result middle = write(base + "\nstyle A fill:red\nstyle A fill:blue\nclass B", "A", ClassStyles.FILL, null);
+		assertEquals("중간의 이어진 줄", base + "\nclass B", middle.getSource());
+
+		String only = "style A fill:red\nstyle A fill:blue";
+		assertEquals("원문 전체가 지울 줄이면 빈 글", "", write(only, "A", ClassStyles.FILL, null).getSource());
+	}
+
+	@Test
+	public void onlyLinesSeparatedByOneNewlineAreJoined() {
+		List<int[]> joined = ClassStyles.joinAdjacent(Arrays.asList(new int[] { 20, 30 }, new int[] { 0, 9 }, new int[] { 10, 19 }, new int[] { 32, 40 }));
+		assertEquals(2, joined.size());
+		assertEquals("[0, 30]", Arrays.toString(joined.get(0)));
+		assertEquals("[32, 40]", Arrays.toString(joined.get(1)));
 	}
 
 	private static ClassStyles.Result write(String source, String name, String key, String value) {
