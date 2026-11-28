@@ -9,6 +9,11 @@
   - `DiagramDeclarationTest` 5건: 선언 줄 판정(한 줄 선언·공백·`%%`·앞 주석 줄), 선언이 아닌 글, 네 쓰기 함수의 첫 주석 위치, 경로 주석, 이어지는 주석 위치
   - `InlineDeclarationBridgeTest`(새 파일, 진짜 파서) 2건: 이슈 테스트(`@style`·`@layout`)와 `@size`·`@font`를 세 가지 한 줄 선언으로, `note over S: sequenceDiagram`
 
+## 리뷰 반영 (ReuHomi, 13:47)
+- 맨 앞 머리말(`---` … `---`)이 있으면 첫 줄 `---`에서 선언이 아니라고 끝나, 머리말 있는 파일의 캔버스 편집이 코드에 안 들어가던 회귀를 고침
+- `DiagramDeclaration.frontMatterEnd`: 브리지 `prep.mjs`와 같은 기준(0번 줄과 닫는 줄이 `-{3}[ \t]*`, 닫는 줄이 없으면 머리말 아님)으로 머리말 다음 줄부터 찾음
+- `DiagramDeclarationTest.frontMatterBeforeTheDeclarationIsSkipped`: class·sequence 머리말, 닫는 줄 뒤 공백, 닫는 줄 없음, 맨 앞이 아닌 `---`, `@layout` 위치
+
 ## 남은 일
 - 없음
 

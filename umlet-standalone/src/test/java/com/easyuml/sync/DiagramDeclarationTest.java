@@ -50,6 +50,22 @@ public class DiagramDeclarationTest {
 		assertEquals(-1, find("", false));
 	}
 
+	/** 맨 앞의 머리말(`---` … `---`)은 브리지(prep.mjs)처럼 건너뛴다. 머리말이 있어도 주석은 선언 줄 다음에 들어간다. */
+	@Test
+	public void frontMatterBeforeTheDeclarationIsSkipped() {
+		String sequence = "---\ntitle: Demo\n---\nsequenceDiagram\nparticipant S";
+		String klass = "---\ntitle: Demo\n---\nclassDiagram\nclass A";
+		assertEquals(3, find(sequence, true));
+		assertEquals(3, find(klass, false));
+		assertEquals("닫는 줄 뒤에 공백·탭이 있어도 된다", 4, find("---\ntitle: Demo\n--- \t\n\nsequenceDiagram;participant S", true));
+		assertEquals("닫는 줄이 없으면 머리말이 아니다", -1, find("---\ntitle: Demo\nsequenceDiagram", true));
+		assertEquals("머리말은 맨 앞에서만 인정한다", -1, find("\n---\ntitle: Demo\n---\nsequenceDiagram", true));
+		assertEquals("---\ntitle: Demo\n---\nsequenceDiagram\n%% @layout S 140 80\nparticipant S",
+				CanvasMoves.writeAll(sequence, Collections.singletonMap("S", new Point(140, 80))));
+		assertEquals("---\ntitle: Demo\n---\nclassDiagram\n%% @layout A 20 30\nclass A",
+				CanvasMoves.writeAll(klass, Collections.singletonMap("A", new Point(20, 30))));
+	}
+
 	/** 이슈의 재현: 색·위치·크기·글자 크기 주석을 선언 줄 다음에 넣고 선언 줄은 그대로 둔다. */
 	@Test
 	public void writersPutTheFirstCommentAfterAnInlineDeclaration() {
