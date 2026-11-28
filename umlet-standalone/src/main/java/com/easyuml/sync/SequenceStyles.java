@@ -244,7 +244,7 @@ public final class SequenceStyles {
 	}
 
 	private static void addFirst(Map<String, Map<String, String>> result, String line) {
-		Matcher m = STYLE.matcher(line);
+		Matcher m = STYLE.matcher(CommentSpace.edgesToAscii(line));
 		if (!m.matches() || result.containsKey(m.group(2))) {
 			return;
 		}
@@ -283,7 +283,7 @@ public final class SequenceStyles {
 		List<Integer> own = new ArrayList<Integer>();
 		int first = -1;
 		for (int i = 0; i < lines.size(); i++) {
-			Matcher m = STYLE.matcher(lines.get(i));
+			Matcher m = STYLE.matcher(CommentSpace.edgesToAscii(lines.get(i)));
 			if (m.matches() && target.equals(m.group(2))) {
 				own.add(i);
 				if (first < 0 && !colorsOf(target, m.group(4)).isEmpty()) {
@@ -298,7 +298,7 @@ public final class SequenceStyles {
 
 		TreeMap<Integer, String> changed = new TreeMap<Integer, String>(); // 줄 번호 → 새 줄, null이면 지움
 		for (int i : own) {
-			Matcher m = STYLE.matcher(lines.get(i));
+			Matcher m = STYLE.matcher(CommentSpace.edgesToAscii(lines.get(i)));
 			m.matches();
 			boolean hadProps = m.group(4) != null && !m.group(4).isEmpty();
 			if (!hadProps) {
@@ -312,7 +312,8 @@ public final class SequenceStyles {
 				}
 			}
 			String props = text.substring(head.length()).trim();
-			String line = props.isEmpty() ? null : m.group(1) + target + m.group(3) + props + m.group(5);
+			String original = lines.get(i);
+			String line = props.isEmpty() ? null : original.substring(0, m.end(1)) + target + m.group(3) + props + original.substring(m.start(5));
 			if (line == null || !line.equals(lines.get(i))) {
 				changed.put(i, line);
 			}
@@ -349,12 +350,12 @@ public final class SequenceStyles {
 		int header = -1;
 		for (int i = 0; i < lines.size(); i++) {
 			String line = lines.get(i);
-			Matcher m = STYLE.matcher(line);
+			Matcher m = STYLE.matcher(CommentSpace.edgesToAscii(line));
 			boolean style = m.matches() && !colorsOf(m.group(2), m.group(4)).isEmpty();
 			if (style) {
 				lastStyle = i;
 			}
-			if (style || LAYOUT.matcher(line).matches() || SIZE_OR_FONT.matcher(line).matches()) {
+			if (style || LAYOUT.matcher(CommentSpace.edgesToAscii(line)).matches() || SIZE_OR_FONT.matcher(CommentSpace.edgesToAscii(line)).matches()) {
 				lastAny = i;
 			}
 			if (header < 0 && HEADER.matcher(line).matches()) {
