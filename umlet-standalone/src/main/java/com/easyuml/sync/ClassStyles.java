@@ -1,8 +1,10 @@
 package com.easyuml.sync;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -31,6 +33,11 @@ public final class ClassStyles {
 	private static final Pattern HEX = Pattern.compile("#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})");
 	private static final Pattern NAME = Pattern.compile("[A-Za-z][A-Za-z_]*");
 	private static final Pattern STYLE_TEXT = Pattern.compile("^(style\\s+\\S+)(\\s+)(.*)$", Pattern.DOTALL);
+	/** 문법의 style 대상 토큰 ALPHA(`\w+`, ASCII). mermaid-bridge/grammar/patched/classDiagram.jison의 styleStatement */
+	private static final Pattern STYLE_TARGET = Pattern.compile("[A-Za-z0-9_]+");
+	/** ALPHA와 길이가 같아 앞 규칙이 먼저 가져가는 낱말. 같은 문법 파일의 어휘 규칙(`"style"`, `"call"[\s]+`, `\s*o` 등) */
+	private static final Set<String> NOT_STYLE_TARGETS = new HashSet<String>(Arrays.asList("style", "classDef", "classDiagram", "namespace", "class",
+			"cssClass", "callback", "link", "click", "note", "href", "call", "_self", "_blank", "_parent", "_top", "o"));
 
 	private ClassStyles() {}
 
@@ -83,6 +90,7 @@ public final class ClassStyles {
 	 * Purpose:  클래스마다 바꾼 색을 `style` 줄에 적는다. 그 클래스의 마지막 `style` 줄을 고쳐서 색이 되면 그렇게 하고,
 	 *           뒤의 classDef 등에 가려지면 마지막 `style`·`classDef` 문장 다음 줄에 새 `style` 줄을 더한다.
 	 *           기본 색으로 되돌리면 그 클래스의 모든 `style` 문장에서 그 속성을 빼고, 속성이 없어진 문장은 지운다.
+	 *           이름이 `style` 대상으로 해석되지 않으면(예: 한글 `동물`, #106 A3) 새 `style` 줄을 쓰지 않고 missed로 돌려준다.
 	 * Requires: source != null && 줄바꿈은 LF
 	 *           && styles == source를 해석한 결과의 styles (range의 offset은 source 기준 UTF-16, 끝 미포함)
 	 *           && edits: 클래스 이름 → (FILL|STROKE → CSS 색, null이면 기본 색으로 되돌림). 빠진 속성은 그대로 둠
@@ -90,6 +98,8 @@ public final class ClassStyles {
 	 * Ensures:  쓴 문장의 range 원문이 rule.text와 다르면(원문이 해석 뒤에 바뀜) IllegalStateException
 	 *           && ClassColors.resolve(result를 해석한 styles)에서 ∀ 이름 n, 속성 p ∉ missed[n]:
 	 *              edits[n][p] != null이면 그 색 == ColorText.toUmletColor(edits[n][p]), null이면 그 색이 없다
+	 *           && 새로 더한 `style` 줄의 대상 n은 isStyleTarget(n)
+	 *           && 이어진 여러 줄을 지워도 줄바꿈 하나를 두 번 지우지 않는다(#106 A4)
 	 *           && edits에 없는 클래스의 색과 그 밖의 원문 줄은 그대로
 	 * Effects:  없음
 	 * Contract: docs/contracts/layout-comment.md
@@ -154,7 +164,12 @@ public final class ClassStyles {
 				inPlace.put(last, text);
 				notDone = unmet(name, props, simulate(styles, inPlace, null));
 			}
-			if (notDone == null || containsSet(notDone, props)) {
+			if ((notDone == null || containsSet(notDone, props)) && !isStyleTarget(name)) {
+				// 새 style 줄이 필요하지만 문법이 이 이름을 대상으로 받지 않는다: 코드를 깨지 않도록 쓰지 않는다(#106 A3)
+				inPlace = removals;
+				notDone = unmet(name, props, simulate(styles, inPlace, null));
+			}
+			else if (notDone == null || containsSet(notDone, props)) {
 				// 고친 자리 뒤의 classDef에 가려지거나 style 줄이 없다: 맨 뒤에 새 style 줄을 더한다
 				StringBuilder line = new StringBuilder("style ").append(name).append(' ');
 				boolean first = true;
@@ -219,6 +234,17 @@ public final class ClassStyles {
 		}
 		String joined = String.join(",", items);
 		return joined.trim().isEmpty() ? head : head + space + joined;
+	}
+
+	/**
+	 * Purpose:  `style 이름 ...` 줄의 이름 자리에 쓸 수 있는지. 브리지 문법은 ALPHA(`\w+`, ASCII)만 받고,
+	 *           같은 길이로 맞는 예약어는 앞 어휘 규칙이 가져가므로 해석이 실패한다(#106 A3). 한글 대상 지원은 #111 C1
+	 * Requires: name != null
+	 * Ensures:  result == name이 [A-Za-z0-9_]+에 맞고 NOT_STYLE_TARGETS에 없음
+	 * Effects:  없음
+	 */
+	static boolean isStyleTarget(String name) {
+		return STYLE_TARGET.matcher(name).matches() && !NOT_STYLE_TARGETS.contains(name);
 	}
 
 	/** Ensures: text가 속성 없는 `style 이름`이면 true */
@@ -321,6 +347,7 @@ public final class ClassStyles {
 			indent = last[2] == 1 ? "" : indentOf(source, last[0]);
 		}
 		boolean inserted = added.isEmpty();
+		List<int[]> deletedLines = new ArrayList<int[]>(); // {줄 시작, 줄 끝(줄바꿈 앞)}
 
 		for (Map.Entry<Integer, String> entry : changed.entrySet()) {
 			StyleRule rule = styles.get(entry.getKey());
@@ -344,10 +371,14 @@ public final class ClassStyles {
 				inserted = true;
 			}
 			else {
-				// 줄과 그 줄바꿈을 지운다. 마지막 줄이면 앞의 줄바꿈을 지운다
-				spans.add(to < source.length() ? new int[] { from, to + 1, replacements.size() } : new int[] { Math.max(0, from - 1), to, replacements.size() });
-				replacements.add("");
+				deletedLines.add(new int[] { from, to });
 			}
+		}
+		for (int[] block : joinAdjacent(deletedLines)) {
+			// 줄과 그 줄바꿈을 지운다. 원문 끝까지 이어지면 앞의 줄바꿈을 지운다.
+			// 이어진 줄은 한 덩이로 지워야 끝의 두 줄이 같은 줄바꿈을 함께 지우려다 겹치지 않는다(#106 A4)
+			spans.add(block[1] < source.length() ? new int[] { block[0], block[1] + 1, replacements.size() } : new int[] { Math.max(0, block[0] - 1), block[1], replacements.size() });
+			replacements.add("");
 		}
 		if (!inserted) {
 			spans.add(new int[] { insertAt, insertAt, replacements.size() });
@@ -365,6 +396,27 @@ public final class ClassStyles {
 			limit = span[0];
 		}
 		return result.toString();
+	}
+
+	/**
+	 * Requires: lines의 각 항목 == {줄 시작, 줄 끝(줄바꿈 앞)} (원문 offset, 끝 미포함), 서로 다른 줄
+	 * Ensures:  result == 줄바꿈 하나로만 떨어진 줄들을 {첫 줄 시작, 마지막 줄 끝}으로 합친 목록(시작 순)
+	 * Effects:  없음
+	 */
+	static List<int[]> joinAdjacent(List<int[]> lines) {
+		List<int[]> sorted = new ArrayList<int[]>(lines);
+		Collections.sort(sorted, (a, b) -> Integer.compare(a[0], b[0]));
+		List<int[]> result = new ArrayList<int[]>();
+		for (int[] line : sorted) {
+			int[] last = result.isEmpty() ? null : result.get(result.size() - 1);
+			if (last != null && line[0] == last[1] + 1) {
+				last[1] = line[1];
+			}
+			else {
+				result.add(new int[] { line[0], line[1] });
+			}
+		}
+		return result;
 	}
 
 	private static String joinLines(String indent, List<String> lines) {

@@ -575,6 +575,26 @@ public class CanvasStylesToCodeTest {
 		assertTrue("저장 뒤 코드가 바뀌었으므로 저장할 것이 있다", onEdt(() -> window.editor.isModified(window.tab)));
 	}
 
+	/** #106 A3: 한글 클래스의 색을 바꿔도 코드는 해석 가능한 채로 남고, 캔버스 전용 편집으로 센다. */
+	@Test
+	public void aKoreanClassColorStaysOnTheCanvasAndKeepsTheCodeParseable() throws Exception {
+		final Window window = onEdt(() -> new Window());
+		final String code = "classDiagram\nclass 동물\n";
+		onEdt(() -> {
+			window.editor.getCodeArea().setText(code);
+			return null;
+		});
+		awaitCanvas(window.tab, null);
+		onEdt(() -> {
+			execute(window, new ChangeElementSetting("bg", "RED", Collections.singletonList(window.element(0))));
+			return null;
+		});
+		Thread.sleep(800);
+		assertEquals(code, onEdt(() -> window.code()));
+		assertTrue("해석 오류가 없다", onEdt(() -> window.editor.getStatusText()).trim().isEmpty());
+		assertTrue(onEdt(() -> window.editor.hasCanvasOnlyEdits(window.tab)));
+	}
+
 	/** 시퀀스 참여자 머리 상자의 크기·글자 크기도 코드에 적히고, 저장 → 다시 열기 하면 같은 그림이다. */
 	@Test
 	public void participantHeadSizeAndFontGoIntoTheCodeAndReopenTheSame() throws Exception {
