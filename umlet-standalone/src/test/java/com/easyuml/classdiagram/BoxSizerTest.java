@@ -10,6 +10,15 @@ public class BoxSizerTest {
 
 	private static final TextMeasurer M = LayoutTestSupport.FAKE;
 
+	/** #105 B8: 아주 큰 `@size`도 int overflow 없이 MAX_SIDE로 제한된다. 공용 ceil10은 그대로 둔다. */
+	@Test
+	public void manualSideIsCappedWithoutOverflow() {
+		assertEquals(BoxSizer.MAX_SIDE, BoxSizer.manualSide(Integer.MAX_VALUE));
+		assertEquals(310, BoxSizer.manualSide(301));
+		assertEquals(300, BoxSizer.manualSide(300));
+		assertEquals(BoxSizer.MAX_SIDE, BoxSizer.manualSide(BoxSizer.MAX_SIDE));
+	}
+
 	@Test
 	public void nameOnlyBoxIsMinimum() {
 		// 높이: 5 + 1·19 - 3 + 5 = 26 → 30

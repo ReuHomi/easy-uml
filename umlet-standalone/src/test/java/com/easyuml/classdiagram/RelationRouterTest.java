@@ -27,6 +27,47 @@ public class RelationRouterTest {
 		assertTrue(LayoutTestSupport.umletSticks(B, p.get(1)));
 	}
 
+	/** #105 B8: 같은 위치의 두 상자. 끝점이 공통 중심이 아니라 각 상자 변 위에 있다. */
+	@Test
+	public void coincidentBoxesStillEndOnBorders() {
+		Rectangle a = new Rectangle(100, 100, 80, 30);
+		Rectangle b = new Rectangle(100, 100, 80, 30);
+		List<Point> p = RelationRouter.straight(a, b, 0, 1, false);
+		assertEquals("(180,115)", "(" + p.get(0).getX() + "," + p.get(0).getY() + ")");
+		assertEquals("(100,115)", "(" + p.get(1).getX() + "," + p.get(1).getY() + ")");
+		for (int k = 0; k < 2; k++) {
+			List<Point> q = RelationRouter.straight(a, b, k, 2, false);
+			assertTrue(LayoutTestSupport.distanceToBorder(a, q.get(0)) < 1);
+			assertTrue(LayoutTestSupport.distanceToBorder(b, q.get(1)) < 1);
+			assertTrue(LayoutTestSupport.umletSticks(a, q.get(0)));
+			assertTrue(LayoutTestSupport.umletSticks(b, q.get(1)));
+		}
+	}
+
+	/** #105 B8 리뷰: 겹치지 않는 상자의 끝점 반올림이 대체 방향 추가 전과 같다. */
+	@Test
+	public void separateBoxesKeepTheirEndpointsExactly() {
+		Rectangle a = new Rectangle(0, 0, 80, 30);
+		Rectangle b = new Rectangle(-115, 50, 80, 30);
+		List<Point> p = RelationRouter.straight(a, b, 0, 1, false);
+		assertEquals("(6,30)", "(" + p.get(0).getX() + "," + p.get(0).getY() + ")");
+		assertEquals("(-40,50)", "(" + p.get(1).getX() + "," + p.get(1).getY() + ")");
+	}
+
+	/** #105 B8 리뷰: 같은 위치의 A → B와 B → A가 서로 다른 경로로 벌어진다. */
+	@Test
+	public void coincidentOppositeRelationsDoNotOverlap() {
+		Rectangle a = new Rectangle(100, 100, 80, 30);
+		Rectangle b = new Rectangle(100, 100, 80, 30);
+		List<Point> ab = RelationRouter.straight(a, b, 0, 2, false);
+		List<Point> ba = RelationRouter.straight(b, a, 1, 2, true);
+		assertTrue(ab.get(0).getY() != ba.get(1).getY());
+		for (List<Point> q : Arrays.asList(ab, ba)) {
+			assertTrue(LayoutTestSupport.distanceToBorder(a, q.get(0)) < 1);
+			assertTrue(LayoutTestSupport.distanceToBorder(b, q.get(1)) < 1);
+		}
+	}
+
 	@Test
 	public void verticalNeighboursMeetAtMiddles() {
 		Rectangle top = new Rectangle(20, 20, 80, 40);

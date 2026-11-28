@@ -63,6 +63,30 @@ public class ManualSizeAndFontTest {
 		assertEquals(natural.getHeight(), box.getHeight());
 	}
 
+	/** #105 B8 리뷰: 아주 큰 `@font`(`%% @font Animal 2147483647`)에서 상자 크기가 제한되고 배치 좌표가 넘치지 않는다. */
+	@Test
+	public void aHugeFontDoesNotOverflowTheLayout() {
+		ClassModel m = model("01-class-basic");
+		Map<String, Integer> fonts = Collections.singletonMap("Animal", Integer.MAX_VALUE);
+		ClassLayout layout = ClassDiagramConverter.convert(m, null, null, fonts, null, LayoutTestSupport.FAKE);
+		Rectangle animal = layout.find("class:Animal").getBounds();
+		Rectangle dog = layout.find("class:Dog").getBounds();
+		assertTrue(animal.toString(), animal.getWidth() > 0 && animal.getWidth() <= BoxSizer.MAX_SIDE);
+		assertTrue(animal.toString(), animal.getHeight() > 0 && animal.getHeight() <= BoxSizer.MAX_SIDE);
+		assertTrue(dog.toString(), dog.getX() >= 0 && dog.getY() >= 0);
+		assertTrue(dog + " / " + animal, dog.getY() >= animal.getY() + animal.getHeight() || dog.getX() >= animal.getX() + animal.getWidth()
+				|| dog.getY() + dog.getHeight() <= animal.getY() || dog.getX() + dog.getWidth() <= animal.getX());
+	}
+
+	/** #105 B8: `%% @size A 2147483647 30`이 기본 크기로 돌아가지 않고 최대값으로 제한된다. */
+	@Test
+	public void aHugeManualSizeIsCappedNotLost() {
+		ClassModel m = model("01-class-basic");
+		Map<String, int[]> sizes = Collections.singletonMap("Animal", new int[] { Integer.MAX_VALUE, 30 });
+		ClassLayout layout = ClassDiagramConverter.convert(m, null, sizes, null, null, LayoutTestSupport.FAKE);
+		assertEquals(BoxSizer.MAX_SIDE, layout.find("class:Animal").getBounds().getWidth());
+	}
+
 	@Test
 	public void manualSizesAreRoundedUpToTheGrid() {
 		ClassModel m = model("01-class-basic");

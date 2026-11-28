@@ -112,6 +112,26 @@ public class ClassDiagramConverterTest {
 		}
 	}
 
+	/** #105 B8: `@layout`이 같은 두 상자(같은 크기)의 연결선 끝점이 각 상자 변 위에 있다. */
+	@Test
+	public void relationBetweenBoxesAtTheSamePlaceStillSticks() {
+		ClassModel m = model("01-class-basic");
+		Rectangle natural = convert("01-class-basic").find("class:Animal").getBounds();
+		Map<String, int[]> sizes = new HashMap<String, int[]>();
+		sizes.put("Animal", new int[] { natural.getWidth(), natural.getHeight() });
+		sizes.put("Dog", new int[] { natural.getWidth(), natural.getHeight() });
+		Map<String, Point> fixed = new HashMap<String, Point>();
+		fixed.put("Animal", new Point(100, 100));
+		fixed.put("Dog", new Point(100, 100));
+		ClassLayout layout = ClassDiagramConverter.convert(m, fixed, sizes, null, null, LayoutTestSupport.FAKE);
+		assertEquals(layout.find("class:Animal").getBounds().toString(), layout.find("class:Dog").getBounds().toString());
+		for (Relation r : m.getRelations()) {
+			List<Point> points = LayoutTestSupport.absolutePoints(layout.find("relation:" + r.getIndex()));
+			assertEnd("same place", layout, r.getFrom(), r.getFromEnd(), points.get(0));
+			assertEnd("same place", layout, r.getTo(), r.getToEnd(), points.get(points.size() - 1));
+		}
+	}
+
 	private static void assertEnd(String ex, ClassLayout layout, String name, String end, Point p) {
 		ElementSpec box = layout.find("class:" + name);
 		if ("lollipop".equals(end)) {
