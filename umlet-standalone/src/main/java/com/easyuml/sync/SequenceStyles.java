@@ -13,6 +13,7 @@ import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.baselet.diagram.draw.helper.theme.Theme.PredefinedColors;
 import com.easyuml.classdiagram.ColorText;
 import com.easyuml.parser.model.Comment;
 
@@ -120,8 +121,9 @@ public final class SequenceStyles {
 	 * Requires: comments != null && 모든 comment.text != null && comments는 원문 줄 순서
 	 * Ensures:  result[대상][BG|FG] == 그 대상의 첫 유효한 `%% @style` 줄의 fill·stroke 값을 UMLet 색으로 바꾼 것
 	 *              (ColorText.toUmletColor: 3자리 16진은 6자리, CSS 회색 이름은 UMLet 이름)
-	 *           && 유효한 줄 == 형식에 맞고 그 대상에 적용되는 속성(aspectsOf)에 값이 있는 fill·stroke가 하나 이상 있는 줄
-	 *           && 형식에 맞지 않는 줄, 같은 대상의 둘째 줄부터, 적용되지 않는 속성은 결과에 영향을 주지 않음
+	 *           && 유효한 줄 == 형식에 맞고 그 대상에 적용되는 속성(aspectsOf)에 UMLet이 읽는 색(isUmletColor) 값이 있는
+	 *              fill·stroke가 하나 이상 있는 줄. 한 줄에 읽는 값과 못 읽는 값이 섞이면 읽는 값만 쓴다(#106 B9)
+	 *           && 형식에 맞지 않는 줄, 유효한 값이 없는 줄, 같은 대상의 둘째 유효한 줄부터, 적용되지 않는 속성은 결과에 영향을 주지 않음
 	 * Effects:  없음
 	 * Contract: docs/contracts/layout-comment.md
 	 */
@@ -252,7 +254,10 @@ public final class SequenceStyles {
 		}
 	}
 
-	/** Ensures: props(`fill:#f3dfaf,stroke:#333`)에서 target에 적용되는 값 있는 fill·stroke만 UMLet 색으로 모은 맵. 속성이 없으면 빈 맵 */
+	/**
+	 * Ensures: props(`fill:#f3dfaf,stroke:#333`)에서 target에 적용되고 UMLet이 읽는 색(isUmletColor)인 fill·stroke만
+	 *          UMLet 색으로 모은 맵. 그런 속성이 없으면 빈 맵
+	 */
 	private static Map<String, String> colorsOf(String target, String props) {
 		Map<String, String> result = new LinkedHashMap<String, String>();
 		if (props == null) {
@@ -263,7 +268,7 @@ public final class SequenceStyles {
 			int eq = setting.indexOf('=');
 			String key = setting.substring(0, eq);
 			String value = setting.substring(eq + 1);
-			if (allowed.contains(key) && !value.isEmpty()) {
+			if (allowed.contains(key) && isUmletColor(value)) {
 				result.put(key, value);
 			}
 		}
@@ -357,6 +362,31 @@ public final class SequenceStyles {
 			}
 		}
 		return lastStyle >= 0 ? lastStyle : lastAny >= 0 ? lastAny : header;
+	}
+
+	/**
+	 * Purpose:  UMLet이 `bg=`·`fg=` 값으로 읽는 색인지. 못 읽는 값(예: `notacolor`)은 UMLet이 버려 색이 없어지므로,
+	 *           그런 줄이 같은 대상의 뒤 줄을 가리지 않게 한다(#106 B9)
+	 * Requires: 없음
+	 * Ensures:  result == value가 Theme.PredefinedColors 이름(대소문자 무시)이거나 Integer.decode가 읽는 수(예: `#ff0000`).
+	 *           Theme.forString과 같은 기준
+	 * Effects:  없음
+	 */
+	static boolean isUmletColor(String value) {
+		if (value == null || value.isEmpty()) {
+			return false;
+		}
+		for (PredefinedColors color : PredefinedColors.values()) {
+			if (color.name().equalsIgnoreCase(value)) {
+				return true;
+			}
+		}
+		try {
+			Integer.decode(value);
+			return true;
+		} catch (NumberFormatException e) {
+			return false;
+		}
 	}
 
 	private static void addMissed(Map<String, Set<String>> missed, String target, String aspect) {
