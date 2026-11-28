@@ -1,5 +1,6 @@
 package com.easyuml.sync;
 
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,8 +26,6 @@ public final class BoxComments {
 	private static final Pattern LAYOUT = Pattern.compile(
 			"^\\s*%%\\s*@layout\\s+\\S+\\s+-?[0-9]+\\s+-?[0-9]+\\s*$");
 
-	private static final Pattern HEADER = Pattern.compile(
-			"^\\s*(?:classDiagram(?:-v2)?|sequenceDiagram)\\s*$");
 
 	private BoxComments() {}
 
@@ -99,7 +98,7 @@ public final class BoxComments {
 	 * Purpose:  손으로 바꾼 상자 하나의 크기를 원문에 기록한다.
 	 * Requires: source != null && 줄바꿈은 LF && name은 공백 없는 비어 있지 않은 모델 name
 	 *           && width >= 1 && height >= 1 (확대 100% 기준 px)
-	 *           && 유효한 @layout·@size·@font 줄이 없으면 다이어그램 선언 줄이 존재
+	 *           && 유효한 @layout·@size·@font 줄이 없으면 다이어그램 선언 줄(DiagramDeclaration.find)이 존재
 	 * Ensures:  readSizes(result)[name] == {width, height}
 	 *           && name의 첫 유효한 @size 줄이 있으면 그 줄의 숫자만 바뀜
 	 *           && 없으면 한 줄을 더함: 마지막 유효한 @size 줄 다음, 없으면 마지막 유효한 @layout·@font 줄 다음,
@@ -173,13 +172,13 @@ public final class BoxComments {
 	/**
 	 * Requires: lines는 원문을 "\n"으로 나눈 것
 	 * Ensures:  result == same 형식의 마지막 유효한 줄 번호(0부터), 없으면 마지막 유효한 @layout·@size·@font 줄,
-	 *           그것도 없으면 첫 다이어그램 선언 줄. 모두 없으면 -1
+	 *           그것도 없으면 다이어그램 선언 줄(DiagramDeclaration.find). 모두 없으면 -1
 	 * Effects:  없음
 	 */
 	private static int anchor(String[] lines, Pattern same) {
 		int lastSame = -1;
 		int lastAny = -1;
-		int header = -1;
+		int header = DiagramDeclaration.find(Arrays.asList(lines), false);
 		for (int i = 0; i < lines.length; i++) {
 			boolean size = isValid(SIZE, lines[i]);
 			boolean font = isValid(FONT, lines[i]);
@@ -188,9 +187,6 @@ public final class BoxComments {
 			}
 			if (size || font || LAYOUT.matcher(CommentSpace.edgesToAscii(lines[i])).matches()) {
 				lastAny = i;
-			}
-			if (header < 0 && HEADER.matcher(lines[i]).matches()) {
-				header = i;
 			}
 		}
 		return lastSame >= 0 ? lastSame : lastAny >= 0 ? lastAny : header;

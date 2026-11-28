@@ -27,7 +27,6 @@ public final class RouteComments {
 	private static final Pattern ORDINAL = Pattern.compile("[0-9]+");
 	private static final Pattern OTHER_BOX_COMMENT = Pattern.compile(
 			"^\\s*%%\\s*@(?:layout\\s+\\S+\\s+-?[0-9]+\\s+-?[0-9]+|size\\s+\\S+\\s+[0-9]+\\s+[0-9]+|font\\s+\\S+\\s+[0-9]+)\\s*$");
-	private static final Pattern HEADER = Pattern.compile("^\\s*(?:classDiagram(?:-v2)?|sequenceDiagram)\\s*$");
 	private static final int KEY_FIELDS = 6;
 
 	private RouteComments() {}
@@ -67,7 +66,7 @@ public final class RouteComments {
 	/**
 	 * Purpose:  여러 선의 경로를 한꺼번에 적거나 지운다(null은 자동 경로로 되돌림).
 	 * Requires: source != null && 줄바꿈은 LF && edits의 키는 RelationIds 형식의 ID
-	 *           && 새 줄을 더할 때 유효한 @route·@layout·@size·@font 줄이나 다이어그램 선언 줄이 존재
+	 *           && 새 줄을 더할 때 유효한 @route·@layout·@size·@font 줄이나 다이어그램 선언 줄(DiagramDeclaration.find)이 존재
 	 * Ensures:  ∀ (id, r) ∈ edits: r != null이면 read(result)[id] == r, r == null이면 !read(result).containsKey(id)
 	 *           && 값이 있는 id의 첫 유효한 줄이 있으면 그 줄의 앞부분(들여쓰기·`%% @route `)을 두고 나머지를 고침
 	 *           && 없으면 마지막 유효한 @route 줄 다음, 없으면 마지막 @layout·@size·@font 줄 다음, 그것도 없으면 선언 줄 다음에 더함
@@ -112,16 +111,13 @@ public final class RouteComments {
 		}
 		int lastRoute = -1;
 		int lastOther = -1;
-		int header = -1;
+		int header = DiagramDeclaration.find(lines, false);
 		for (int i = 0; i < lines.size(); i++) {
 			if (validId(lines.get(i)) != null) {
 				lastRoute = i;
 			}
 			if (OTHER_BOX_COMMENT.matcher(CommentSpace.edgesToAscii(lines.get(i))).matches()) {
 				lastOther = i;
-			}
-			if (header < 0 && HEADER.matcher(lines.get(i)).matches()) {
-				header = i;
 			}
 		}
 		int anchor = lastRoute >= 0 ? lastRoute : lastOther >= 0 ? lastOther : header;

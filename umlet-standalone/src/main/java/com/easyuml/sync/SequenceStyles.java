@@ -36,7 +36,6 @@ public final class SequenceStyles {
 	private static final Pattern STYLE = Pattern.compile("^(\\s*%%\\s*@style\\s+)(\\S+)(?:(\\s+)(.*?))?(\\s*)$");
 	private static final Pattern LAYOUT = Pattern.compile("^\\s*%%\\s*@layout\\s+\\S+\\s+-?[0-9]+\\s+-?[0-9]+\\s*$");
 	private static final Pattern SIZE_OR_FONT = Pattern.compile("^\\s*%%\\s*@(?:size\\s+\\S+\\s+[0-9]+\\s+[0-9]+|font\\s+\\S+\\s+[0-9]+)\\s*$");
-	private static final Pattern HEADER = Pattern.compile("^\\s*sequenceDiagram\\s*$");
 
 	private SequenceStyles() {}
 
@@ -172,7 +171,7 @@ public final class SequenceStyles {
 	 * Requires: source != null && 줄바꿈은 LF
 	 *           && edits[대상][BG|FG] == UMLet 색 값(bg=·fg= 값의 모양), null이면 기본 색으로 되돌림. 빠진 속성은 그대로 둠
 	 *           && 대상은 비어 있지 않고 공백이 없음
-	 *           && 새 줄을 더해야 하는데 유효한 @layout·@size·@font·@style 줄이 없으면 `sequenceDiagram` 줄이 존재
+	 *           && 새 줄을 더해야 하는데 유효한 @layout·@size·@font·@style 줄이 없으면 시퀀스 선언 줄(DiagramDeclaration.find)이 존재
 	 * Ensures:  ∀ 대상 t, 속성 p ∉ missed[t]: readSource(result)[t][p] == ColorText.toUmletColor(toMermaidColor(edits[t][p])),
 	 *              edits[t][p] == null이면 readSource(result)[t]에 p가 없다
 	 *           && 새 줄 == `%% @style <대상> fill:<색>,stroke:<색>`(있는 속성만, fill 먼저). 위치는
@@ -343,11 +342,11 @@ public final class SequenceStyles {
 		}
 	}
 
-	/** Ensures: 마지막 유효한 @style 줄 번호(0부터), 없으면 마지막 유효한 @layout·@size·@font 줄, 그것도 없으면 첫 선언 줄. 모두 없으면 -1 */
+	/** Ensures: 마지막 유효한 @style 줄 번호(0부터), 없으면 마지막 유효한 @layout·@size·@font 줄, 그것도 없으면 시퀀스 선언 줄(DiagramDeclaration.find). 모두 없으면 -1 */
 	private static int anchor(List<String> lines) {
 		int lastStyle = -1;
 		int lastAny = -1;
-		int header = -1;
+		int header = DiagramDeclaration.find(lines, true);
 		for (int i = 0; i < lines.size(); i++) {
 			String line = lines.get(i);
 			Matcher m = STYLE.matcher(CommentSpace.edgesToAscii(line));
@@ -357,9 +356,6 @@ public final class SequenceStyles {
 			}
 			if (style || LAYOUT.matcher(CommentSpace.edgesToAscii(line)).matches() || SIZE_OR_FONT.matcher(CommentSpace.edgesToAscii(line)).matches()) {
 				lastAny = i;
-			}
-			if (header < 0 && HEADER.matcher(line).matches()) {
-				header = i;
 			}
 		}
 		return lastStyle >= 0 ? lastStyle : lastAny >= 0 ? lastAny : header;

@@ -1,5 +1,6 @@
 package com.easyuml.sync;
 
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,8 +16,6 @@ public final class LayoutComments {
 	private static final Pattern LAYOUT = Pattern.compile(
 			"^(\\s*%%\\s*@layout\\s+)(\\S+)(\\s+)(-?[0-9]+)(\\s+)(-?[0-9]+)(\\s*)$");
 
-	private static final Pattern HEADER = Pattern.compile(
-			"^\\s*(?:classDiagram(?:-v2)?|sequenceDiagram)\\s*$");
 
 	private LayoutComments() {}
 
@@ -66,7 +65,7 @@ public final class LayoutComments {
 	 *           && name은 공백 없는 비어 있지 않은 모델 name
 	 *           && position != null
 	 *           && position은 상자 왼쪽 위, 확대 100% 기준 절대 px
-	 *           && 기존 배치 주석이 없으면 다이어그램 선언 줄이 존재
+	 *           && 기존 배치 주석이 없으면 다이어그램 선언 줄(DiagramDeclaration.find, 예: `sequenceDiagram;participant S`)이 존재
 	 * Ensures: readSource(result)[name] == position
 	 *           && Java int 범위를 넘는 좌표의 줄은 형식에 맞지 않는 줄로 봄
 	 *           && 기존 name 줄이 있으면 첫 유효한 줄의 숫자만 변경
@@ -83,7 +82,7 @@ public final class LayoutComments {
 
 		String[] lines = source.split("\n", -1);
 		int lastLayout = -1;
-		int header = -1;
+		int header = DiagramDeclaration.find(Arrays.asList(lines), false);
 
 		for (int i = 0; i < lines.length; i++) {
 			Matcher matcher = LAYOUT.matcher(CommentSpace.edgesToAscii(lines[i]));
@@ -96,9 +95,6 @@ public final class LayoutComments {
 							+ lines[i].substring(matcher.end(6));
 					return String.join("\n", lines);
 				}
-			}
-			if (header < 0 && HEADER.matcher(lines[i]).matches()) {
-				header = i;
 			}
 		}
 
