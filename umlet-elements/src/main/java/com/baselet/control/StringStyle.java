@@ -11,6 +11,13 @@ public class StringStyle {
 	public static final String ESCAPE_CHARACTER = "\\";
 	private static final String TEMP_REPLACEMENT = "§$§ä%§%ü/,";
 
+	/**
+	 * easy-uml #105 B7: 글 보호 표시(폭 없는 공백 U+200B).
+	 * 줄 앞이나 끝에 두면 설정·주석·구분선·서식·화살표 표기로 읽히지 않는다(그런 표기는 모두 줄 양끝을 본다).
+	 * analyzeFormatLabels가 서식을 뗀 뒤 양끝에서 하나씩 지우므로 그려지거나 폭에 들어가지 않는다.
+	 */
+	public static final String TEXT_GUARD = "\u200B";
+
 	private final Set<FormatLabels> format;
 	private final String stringWithoutMarkup;
 
@@ -53,7 +60,27 @@ public class StringStyle {
 				}
 			}
 		}
-		return new StringStyle(format, s);
+		return new StringStyle(format, removeGuard(s));
+	}
+
+	/**
+	 * Purpose:  easy-uml #105 B7. 서식을 뗀 뒤 남은 보호 표시를 지운다. 가운데의 U+200B는 사용자 글이므로 둔다.
+	 * Requires: 없음 (s == null 허용)
+	 * Ensures:  s == null이면 result == null.
+	 *           아니면 result == s에서 맨 앞 TEXT_GUARD 하나와 (남은 글의) 맨 끝 TEXT_GUARD 하나를 있으면 뺀 글
+	 * Effects:  없음
+	 */
+	static String removeGuard(String s) {
+		if (s == null) {
+			return null;
+		}
+		if (s.startsWith(TEXT_GUARD)) {
+			s = s.substring(TEXT_GUARD.length());
+		}
+		if (s.endsWith(TEXT_GUARD)) {
+			s = s.substring(0, s.length() - TEXT_GUARD.length());
+		}
+		return s;
 	}
 
 	public Set<FormatLabels> getFormat() {
