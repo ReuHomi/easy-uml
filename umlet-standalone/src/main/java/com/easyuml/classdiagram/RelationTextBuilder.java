@@ -22,7 +22,7 @@ public final class RelationTextBuilder {
 	 * Ensures:  result의 줄 == ["lt=" + RelationNotation.lineType(fromEnd, toEnd, line)]
 	 *                        ++ (end(from)가 비지 않으면 ["m1=" + end(from)])
 	 *                        ++ (end(to)가 비지 않으면 ["m2=" + end(to)])
-	 *                        ++ (label != null이면 [escapeQuotes(label)])
+	 *                        ++ (label != null이면 [PanelText.labelLine(label)])
 	 *           end(쪽) == 그 쪽 끝 표시가 lollipop이면 이름과 다중성을 공백으로 이은 것, 아니면 다중성.
 	 *           값에는 PanelText.escapeQuotes를 적용. 줄은 "\n"으로 잇고 끝 줄바꿈 없음
 	 * Effects:  없음
@@ -34,7 +34,7 @@ public final class RelationTextBuilder {
 		addEnd(lines, "m1=", relation.getFromEnd(), relation.getFrom(), relation.getFromCardinality());
 		addEnd(lines, "m2=", relation.getToEnd(), relation.getTo(), relation.getToCardinality());
 		if (relation.getLabel() != null) {
-			lines.add(PanelText.escapeQuotes(relation.getLabel()));
+			lines.add(PanelText.labelLine(relation.getLabel()));
 		}
 		return String.join("\n", lines);
 	}
